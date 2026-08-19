@@ -1,8 +1,0 @@
-{
-  "permissions": {
-    "allow": [
-      "Bash(git -C /Users/davideantipa/repo/alveos-api log --oneline -5)",
-      "Bash(git -C /Users/davideantipa/repo/alveos-api diff --stat README.md)"
-    ]
-  }
-}

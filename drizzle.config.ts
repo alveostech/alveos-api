@@ -1,4 +1,4 @@
-import db from "$env/db"
+import db from "$env"
 import type { Config } from "drizzle-kit"
 
 export default {

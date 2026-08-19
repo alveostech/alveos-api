@@ -9,9 +9,7 @@ import registerHealthRoute from "$routes/health"
 import registerSchemaRoute from "$routes/schema"
 import registerUsersRouter from "$routes/users/usersRouter"
 
-const {
-  PORT = "8000",
-} = process.env
+import env from "$env"
 
 const server = Fastify().withTypeProvider<JsonSchemaToTsProvider>()
 
@@ -38,11 +36,11 @@ void (async() => {
 
   await server.ready()
   await server.listen({
-    port: +PORT,
+    port: env.PORT,
     host: "0.0.0.0",
   })
 
-  console.log(`Server listening on http://localhost:${PORT}`)
+  console.log(`Server listening on http://localhost:${env.PORT}`)
 })()
   .catch((error: unknown) => {
     console.error("Error starting server", error)
