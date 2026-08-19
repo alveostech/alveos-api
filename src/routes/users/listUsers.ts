@@ -12,6 +12,11 @@ export default (server: JsonSchemaFastifyInstance) => {
       tags: ["users"],
       operationId: "listUsers",
       summary: "Get all users",
+      body: {
+        type: "object",
+        properties: {},
+        additionalProperties: false,
+      },
       response: {
         200: {
           type: "array",
