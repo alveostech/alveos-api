@@ -7,45 +7,43 @@ import type { JsonSchemaToTsProvider } from "@fastify/type-provider-json-schema-
 import registerDocsRoute from "$routes/docs"
 import registerHealthRoute from "$routes/health"
 import registerSchemaRoute from "$routes/schema"
-import registerGetUsersRoute from "$routes/users/getUsers"
-import registerGetUserRoute from "$routes/users/getUser"
+import registerUsersRouter from "$routes/users/usersRouter"
 
 const {
-    PORT = "8000"
+  PORT = "8000",
 } = process.env
 
 const server = Fastify().withTypeProvider<JsonSchemaToTsProvider>()
 
 server.register(fastifyStatic, {
-    root: `${__dirname}/public`
+  root: `${__dirname}/public`,
 })
 
-void (async () => {
-    await server.register(fastifySwagger, {
-        openapi: {
-            openapi: "3.1.0",
-            info: {
-                title: "Fastify typed API",
-                version: "1.0.0"
-            }
-        },
+void (async() => {
+  await server.register(fastifySwagger, {
+    openapi: {
+      openapi: "3.1.0",
+      info: {
+        title: "Fastify typed API",
+        version: "1.0.0",
+      },
+    },
 
-    })
+  })
 
-    registerDocsRoute(server)
-    registerHealthRoute(server)
-    registerSchemaRoute(server)
-    registerGetUsersRoute(server)
-    registerGetUserRoute(server)
+  registerDocsRoute(server)
+  registerHealthRoute(server)
+  registerSchemaRoute(server)
+  registerUsersRouter(server)
 
-    await server.ready()
-    await server.listen({
-        port: +PORT,
-        host: "0.0.0.0",
-    })
+  await server.ready()
+  await server.listen({
+    port: +PORT,
+    host: "0.0.0.0",
+  })
 
-    console.log(`Server listening on http://localhost:${PORT}`)
+  console.log(`Server listening on http://localhost:${PORT}`)
 })()
-    .catch((error) => {
-        console.error("Error starting server", error)
-    })
+  .catch((error: unknown) => {
+    console.error("Error starting server", error)
+  })

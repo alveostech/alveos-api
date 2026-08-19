@@ -1,31 +1,47 @@
 {
-  "extends": "@tsconfig/node20/tsconfig.json",
+  "extends": "@tsconfig/node24/tsconfig.json",
   "compilerOptions": {
     "noEmit": true,
+    "allowJs": true,
+    "noUncheckedIndexedAccess": true,
     "allowImportingTsExtensions": true,
     "esModuleInterop": true,
-    "baseUrl": ".",
     "paths": {
       "$types": [
-        "src/types/index.ts"
+        "./src/types/index.ts"
       ],
       "$types/*": [
-        "src/types/*"
+        "./src/types/*"
+      ],
+      "$env": [
+        "./src/env/index.ts"
+      ],
+      "$env/*": [
+        "./src/env/*"
+      ],
+      "$utils/*": [
+        "./src/utils/*"
+      ],
+      "$config/*": [
+        "./src/config/*"
+      ],
+      "$schemas": [
+        "./src/schemas/index.ts"
       ],
       "$schemas/*": [
-        "src/schemas/*"
+        "./src/schemas/*"
       ],
       "$services/*": [
-        "src/services/*"
+        "./src/services/*"
       ],
       "$routes/*": [
-        "src/routes/*"
+        "./src/routes/*"
       ],
       "$sdk/*": [
-        "sdk/*"
+        "./sdk/*"
       ],
       "$sdk": [
-        "sdk/client.ts"
+        "./sdk/client.ts"
       ],
     },
     "resolveJsonModule": true,
@@ -42,7 +58,8 @@
   },
   "include": [
     "**/*.ts",
-    "**/*.tsx"
+    "**/*.tsx",
+    "**/*.mjs"
   ],
   "exclude": [
     "node_modules"

@@ -202,19 +202,26 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
      * @tags users
      * @name ListUsers
      * @summary Get all users
-     * @request GET:/users
+     * @request POST:/users/list
      */
     listUsers: (params: RequestParams = {}) =>
       this.request<
         {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
           id: number;
+          /** @maxLength 255 */
           name: string;
+          /** @maxLength 255 */
           email: string;
+          creationTimestamp: any;
         }[],
         any
       >({
-        path: `/users`,
-        method: "GET",
+        path: `/users/list`,
+        method: "POST",
         format: "json",
         ...params,
       }),
@@ -225,21 +232,35 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
      * @tags users
      * @name GetUser
      * @summary Get user by id
-     * @request GET:/users/{id}
+     * @request POST:/users/get
      */
-    getUser: (id: number, params: RequestParams = {}) =>
+    getUser: (
+      data: {
+        id: number;
+      },
+      params: RequestParams = {},
+    ) =>
       this.request<
         {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
           id: number;
+          /** @maxLength 255 */
           name: string;
+          /** @maxLength 255 */
           email: string;
+          creationTimestamp: any;
         },
         {
           message: string;
         }
       >({
-        path: `/users/${id}`,
-        method: "GET",
+        path: `/users/get`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
         format: "json",
         ...params,
       }),

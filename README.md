@@ -1,8 +1,4 @@
-![header](./header.png)
-
-# Fastify Typed API
-
-This repository demonstrates how to build a Fastify API in TypeScript, achieving input validation, OpenAPI documentation, and request typing all through the use of JSON Schema. By utilizing JSON Schema, you ensure data validation, generate OpenAPI documentation, and enforce TypeScript types in a seamless and unified manner.
+# Alveos API
 
 ## Required Knowledge
 
@@ -17,15 +13,16 @@ To effectively use this repository, it is recommended that you have a basic unde
 
 ## Requirements
 
-- Node.js 20.x or higher
+- Node.js 24.x or higher
+- Docker (for Postgres and MinIO via `docker-compose.yml`)
 
 ## Setup
 
 1. Clone the repository
 
 ```bash
-git clone https://github.com/polarity-dev/fastify-typed-api.git
-cd fastify-typed-api
+git clone https://github.com/alveostech/alveos-api.git
+cd alveos-api
 ```
 
 2. Install dependencies
@@ -34,11 +31,31 @@ cd fastify-typed-api
 npm install
 ```
 
-3. Run the development server
- 
+3. Copy `.env.sample` to `.env` and adjust the values if needed (the defaults work with the `docker-compose.yml` services as-is)
+
+```bash
+cp .env.sample .env
+```
+
+4. Start Postgres and MinIO
+
+```bash
+docker compose up -d
+```
+
+5. Apply database migrations
+
+```bash
+npm run migrate
+```
+
+6. Run the development server
+
 ```bash
 npm run dev
-``` 
+```
+
+The server is now listening on `http://localhost:8000`. `npm run dev` watches `src/` and restarts on changes (via `nodemon`); use `npm start` instead for a single run without watching.
 
 ## Usage
 
@@ -49,8 +66,10 @@ The following routes are available on `http://localhost:8000`:
 - `GET /` - Health check route
 - `GET /docs` - OpenAPI web documentation with [Redoc](https://redocly.com/docs/redoc)
 - `GET /schema` - OpenAPI schema
-- `GET /users` - Get all users
-- `GET /users/:id` - Get a user by ID
+- `POST /users/list` - Get all users
+- `POST /users/get` - Get a user by id (`id` passed in the request body)
+
+Domain routes (everything under `/users`) follow a POST-only, action-named convention: every operation is a `POST` request with a descriptive path (`/list`, `/get`, ...) and all input — including what would otherwise be a URL param — goes in the request body. Infra routes (health check, docs, schema) stay `GET`, since they're not domain operations.
 
 ## SDK Generation
 
@@ -64,12 +83,49 @@ This command generates the sdk file in `sdk/api.ts` that contains all the routes
 
 The client used in the SDK is [axios](https://axios-http.com/) and can be configured in the `sdk/client.ts` file.
 
+## Database
+
+The repository uses [Drizzle ORM](https://orm.drizzle.team/) on Postgres, with a `CrudMixin` service factory (`src/utils/drizzle/CrudMixin.ts`) that generates typed CRUD services from Drizzle table schemas. Services are declared centrally in `src/config/services.ts` and accessed via `service("slug")` (`src/utils/service.ts`).
+
+Response JSON Schemas (used for Fastify validation/serialization and OpenAPI docs) don't need to be hand-written per entity: `tableToJsonSchema` (`src/utils/drizzle/jsonSchema.ts`) derives one from a Drizzle table via `drizzle-zod` + Zod's native `toJSONSchema()` (see `src/schemas/users.ts`). Because the derived schema isn't a `const`-literal, `json-schema-to-ts`'s `FromSchema<>` can't infer a precise TS type from it — for the compile-time type of what a service call returns, rely on the `CrudMixin` service's own inferred return type instead (e.g. `Awaited<ReturnType<typeof usersService.get>>`).
+
+Postgres itself and the initial migration are covered in [Setup](#setup) above. Day-to-day commands:
+
+- After changing a schema in `src/schemas/`, generate a new migration:
+
+```bash
+npm run makemigrations
+```
+
+- Inspect the database with Drizzle Studio:
+
+```bash
+npm run studio
+```
+
+## Object storage
+
+The repository includes a [MinIO](https://min.io/) service in `docker-compose.yml` (S3-compatible, for local development, started as part of [Setup](#setup)) and an `S3` abstraction (`src/utils/S3/`) that mirrors the `CrudMixin` pattern: buckets are declared in `src/config/buckets.ts` and accessed via `S3("slug")`.
+
+MinIO exposes the S3 API on `MINIO_API_PORT` (default `9000`) and the web console on `MINIO_CONSOLE_PORT` (default `9001`).
+
+`bucketConfigs` is empty by default — add an entry there once you have a real bucket to declare.
+
 ## Tests
 
 To run the tests, use the following command:
 
 ```bash
 npm test
+```
+
+## Linting
+
+The repository uses [ESLint](https://eslint.org/) with the same rule set as the Polarity v2 monorepo boilerplate (`typescript-eslint` strict type-checked + `@stylistic`), with JSX-specific rules dropped since this repo has no JSX.
+
+```bash
+npm run lint
+npm run lint:fix
 ```
 
 ## Additional Key Resources
