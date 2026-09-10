@@ -1,0 +1,34 @@
+import { JsonSchemaFastifyInstance } from "$types"
+import requireAuth from "$utils/auth/requireAuth"
+
+export default (server: JsonSchemaFastifyInstance) => {
+  server.route({
+    method: "POST",
+    url: "/logout",
+    preHandler: requireAuth,
+    schema: {
+      tags: ["auth"],
+      operationId: "logout",
+      summary: "Log out the current session",
+      body: {
+        type: "object",
+        properties: {},
+        additionalProperties: false,
+      },
+      response: {
+        200: {
+          type: "object",
+          properties: {
+            message: { type: "string" },
+          },
+          required: ["message"],
+          additionalProperties: false,
+        },
+      },
+    },
+    handler: async(req, reply) => {
+      await req.session.destroy()
+      return reply.send({ message: "Logged out" })
+    },
+  })
+}

@@ -6,6 +6,9 @@ const userSelectSchema = selectSchema(usersTable)
 
 export const userSchema = zodToJsonSchema(userSelectSchema)
 
+// public-facing user representation: never leak the password hash
+export const userPublicSchema = zodToJsonSchema(userSelectSchema.omit({ passwordHash: true }))
+
 // example: fewer columns exposed (e.g. for a route that shouldn't leak everything)
 export const userRestrictedSchema = zodToJsonSchema(
   userSelectSchema.pick({ id: true, name: true }),

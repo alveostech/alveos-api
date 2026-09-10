@@ -7,6 +7,7 @@ import type {
   FastifyBaseLogger,
   FastifyInstance,
 } from "fastify"
+import type { UserSchema } from "$schemas/UsersTable"
 
 export type JsonSchemaFastifyInstance = FastifyInstance<
   RawServerDefault,
@@ -15,3 +16,13 @@ export type JsonSchemaFastifyInstance = FastifyInstance<
   FastifyBaseLogger,
   JsonSchemaToTsProvider
 >
+
+declare module "fastify" {
+  interface Session {
+    userId?: number
+  }
+
+  interface FastifyRequest {
+    user: UserSchema | null
+  }
+}
