@@ -1,2 +1,6 @@
 export * from "./UsersTable"
 export * from "./SessionsTable"
+export * from "./OrganizationsTable"
+export * from "./OrganizationUsersTable"
+export * from "./DepartmentsTable"
+export * from "./DepartmentUsersTable"

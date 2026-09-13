@@ -10,6 +10,26 @@ const serviceConfigs = {
     target: "sessionsTable",
     pk: (id: string) => ({ id }),
   }),
+  organizations: CrudMixin({
+    target: "organizationsTable",
+    pk: (id: number) => ({ id }),
+    defaultOrder: ["id"],
+  }),
+  organizationUsers: CrudMixin({
+    target: "organizationUsersTable",
+    pk: (id: number) => ({ id }),
+    defaultOrder: ["id"],
+  }),
+  departments: CrudMixin({
+    target: "departmentsTable",
+    pk: (id: number) => ({ id }),
+    defaultOrder: ["id"],
+  }),
+  departmentUsers: CrudMixin({
+    target: "departmentUsersTable",
+    pk: (id: number) => ({ id }),
+    defaultOrder: ["id"],
+  }),
 }
 
 export default serviceConfigs

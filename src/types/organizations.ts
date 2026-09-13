@@ -1,0 +1,4 @@
+export enum ORGANIZATION_USER_ROLE {
+  ADMIN = "ADMIN",
+  MEMBER = "MEMBER",
+}

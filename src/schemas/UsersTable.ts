@@ -1,14 +1,14 @@
-import { boolean, pgTable, serial, timestamp, varchar } from "drizzle-orm/pg-core"
+import { boolean, pgEnum, pgTable, serial, timestamp, varchar } from "drizzle-orm/pg-core"
+import { USER_ROLE } from "$types/users"
 
-export const USER_ROLES = ["customer", "staff"] as const
-export type UserRole = typeof USER_ROLES[number]
+export const userRoleEnum = pgEnum("USER_ROLE", [USER_ROLE.CUSTOMER, USER_ROLE.STAFF])
 
 export const usersTable = pgTable("Users", {
   id: serial().primaryKey(),
   name: varchar({ length: 255 }).notNull(),
   email: varchar({ length: 255 }).notNull().unique(),
   passwordHash: varchar({ length: 255 }),
-  role: varchar({ length: 32 }).notNull().default("customer" satisfies UserRole),
+  role: userRoleEnum().notNull().default(USER_ROLE.CUSTOMER),
   blocked: boolean().notNull().default(false),
   creationTimestamp: timestamp({ withTimezone: true }).notNull().defaultNow(),
 })

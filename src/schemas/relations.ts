@@ -7,11 +7,59 @@ const relations = defineRelations(schemas, r => ({
       from: r.usersTable.id,
       to: r.sessionsTable.userId,
     }),
+    organizationUsers: r.many.organizationUsersTable({
+      from: r.usersTable.id,
+      to: r.organizationUsersTable.userId,
+    }),
   },
   sessionsTable: {
     user: r.one.usersTable({
       from: r.sessionsTable.userId,
       to: r.usersTable.id,
+    }),
+  },
+  organizationsTable: {
+    organizationUsers: r.many.organizationUsersTable({
+      from: r.organizationsTable.id,
+      to: r.organizationUsersTable.organizationId,
+    }),
+    departments: r.many.departmentsTable({
+      from: r.organizationsTable.id,
+      to: r.departmentsTable.organizationId,
+    }),
+  },
+  organizationUsersTable: {
+    organization: r.one.organizationsTable({
+      from: r.organizationUsersTable.organizationId,
+      to: r.organizationsTable.id,
+    }),
+    user: r.one.usersTable({
+      from: r.organizationUsersTable.userId,
+      to: r.usersTable.id,
+    }),
+    departmentUsers: r.many.departmentUsersTable({
+      from: r.organizationUsersTable.id,
+      to: r.departmentUsersTable.organizationUserId,
+    }),
+  },
+  departmentsTable: {
+    organization: r.one.organizationsTable({
+      from: r.departmentsTable.organizationId,
+      to: r.organizationsTable.id,
+    }),
+    departmentUsers: r.many.departmentUsersTable({
+      from: r.departmentsTable.id,
+      to: r.departmentUsersTable.departmentId,
+    }),
+  },
+  departmentUsersTable: {
+    department: r.one.departmentsTable({
+      from: r.departmentUsersTable.departmentId,
+      to: r.departmentsTable.id,
+    }),
+    organizationUser: r.one.organizationUsersTable({
+      from: r.departmentUsersTable.organizationUserId,
+      to: r.organizationUsersTable.id,
     }),
   },
 }))
