@@ -12,6 +12,7 @@ import registerHealthRoute from "$routes/health"
 import registerSchemaRoute from "$routes/schema"
 import registerUsersRouter from "$routes/users/usersRouter"
 import registerAuthRouter from "$routes/auth/authRouter"
+import registerInternalRouter from "$routes/internal/internalRouter"
 
 import env from "$env"
 import service from "$utils/service"
@@ -65,6 +66,10 @@ void (async() => {
   registerSchemaRoute(server)
   registerUsersRouter(server)
   registerAuthRouter(server)
+
+  if (env.ENVIRONMENT === "local") {
+    registerInternalRouter(server)
+  }
 
   await server.ready()
   await server.listen({

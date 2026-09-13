@@ -1,5 +1,6 @@
 import { JsonSchemaFastifyInstance } from "$types"
 import requireAuth from "$utils/auth/requireAuth"
+import { clearAuthMarkerCookie } from "$utils/auth/authMarkerCookie"
 
 export default (server: JsonSchemaFastifyInstance) => {
   server.route({
@@ -28,6 +29,7 @@ export default (server: JsonSchemaFastifyInstance) => {
     },
     handler: async(req, reply) => {
       await req.session.destroy()
+      clearAuthMarkerCookie(reply)
       return reply.send({ message: "Logged out" })
     },
   })

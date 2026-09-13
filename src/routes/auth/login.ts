@@ -2,6 +2,7 @@ import { userPublicSchema } from "$schemas/users"
 import { JsonSchemaFastifyInstance } from "$types"
 import service from "$utils/service"
 import { verifyPassword } from "$utils/auth/password"
+import { setAuthMarkerCookie } from "$utils/auth/authMarkerCookie"
 
 const usersService = service("users")
 
@@ -54,6 +55,7 @@ export default (server: JsonSchemaFastifyInstance) => {
 
       req.session.userId = user.id
       await req.session.save()
+      setAuthMarkerCookie(reply)
 
       return reply.send(user)
     },

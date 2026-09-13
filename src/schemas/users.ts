@@ -1,8 +1,12 @@
 import { usersTable } from "$schemas/UsersTable"
+import { organizationUsersTable } from "$schemas/OrganizationUsersTable"
+import { organizationsTable } from "$schemas/OrganizationsTable"
 import { selectSchema, zodToJsonSchema } from "$utils/drizzle/jsonSchema"
 import { z } from "zod"
 
 const userSelectSchema = selectSchema(usersTable)
+const organizationUserSelectSchema = selectSchema(organizationUsersTable)
+const organizationSelectSchema = selectSchema(organizationsTable)
 
 export const userSchema = zodToJsonSchema(userSelectSchema)
 
@@ -17,4 +21,15 @@ export const userRestrictedSchema = zodToJsonSchema(
 // example: extra, non-table fields added on top
 export const userExtendedSchema = zodToJsonSchema(
   userSelectSchema.extend({ displayName: z.string() }),
+)
+
+// dev/internal utility-login view: user + their organization memberships
+export const userWithOrganizationsSchema = zodToJsonSchema(
+  userSelectSchema.omit({ passwordHash: true }).extend({
+    organizationUsers: z.array(
+      organizationUserSelectSchema.omit({ userId: true }).extend({
+        organization: organizationSelectSchema,
+      }),
+    ),
+  }),
 )
