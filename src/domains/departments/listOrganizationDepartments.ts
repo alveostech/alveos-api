@@ -43,7 +43,7 @@ export default (server: JsonSchemaFastifyInstance) => {
     handler: async(req, reply) => {
       const { targetOrganizationId } = req.body.handler
       const departments = await departmentsService.list({ where: { organizationId: targetOrganizationId } })
-      reply.send(departments)
+      return reply.send(departments)
     },
   })
 }

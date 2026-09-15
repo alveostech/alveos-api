@@ -68,7 +68,7 @@ export default (server: JsonSchemaFastifyInstance) => {
         },
       })
 
-      reply.send(result)
+      return reply.send(result)
     },
   })
 }

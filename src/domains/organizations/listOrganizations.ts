@@ -31,7 +31,7 @@ export default (server: JsonSchemaFastifyInstance) => {
     },
     handler: async(_req, reply) => {
       const organizations = await organizationsService.list()
-      reply.send(organizations)
+      return reply.send(organizations)
     },
   })
 }

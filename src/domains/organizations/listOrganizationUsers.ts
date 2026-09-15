@@ -51,7 +51,7 @@ export default (server: JsonSchemaFastifyInstance) => {
         return [{ ...publicUser, role }]
       })
 
-      reply.send(users)
+      return reply.send(users)
     },
   })
 }
