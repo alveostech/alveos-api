@@ -1,4 +1,4 @@
-export enum USER_ROLE {
+export enum ACCOUNT_ROLE {
   CUSTOMER = "CUSTOMER",
   STAFF = "STAFF",
 }

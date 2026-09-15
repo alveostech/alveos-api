@@ -1,4 +1,4 @@
-import { organizationSchema } from "$schemas/organizations"
+import { organizationSchema } from "$domains/organizations/schema"
 import { JsonSchemaFastifyInstance } from "$types"
 import service from "$utils/service"
 

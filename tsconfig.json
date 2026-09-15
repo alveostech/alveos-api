@@ -37,6 +37,9 @@
       "$routes/*": [
         "./src/routes/*"
       ],
+      "$domains/*": [
+        "./src/domains/*"
+      ],
       "$sdk/*": [
         "./sdk/*"
       ],

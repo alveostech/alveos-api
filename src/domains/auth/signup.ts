@@ -1,6 +1,6 @@
-import { userPublicSchema } from "$schemas/users"
+import { userPublicSchema } from "$domains/users/schema"
 import { JsonSchemaFastifyInstance } from "$types"
-import { USER_ROLE } from "$types/users"
+import { ACCOUNT_ROLE } from "$types/users"
 import service from "$utils/service"
 import { hashPassword } from "$utils/auth/password"
 
@@ -45,7 +45,7 @@ export default (server: JsonSchemaFastifyInstance) => {
       }
 
       const passwordHash = await hashPassword(password)
-      const user = await usersService.insert({ name, email, passwordHash, role: USER_ROLE.CUSTOMER })
+      const user = await usersService.insert({ name, email, passwordHash, role: ACCOUNT_ROLE.CUSTOMER })
 
       return reply.send(user)
     },

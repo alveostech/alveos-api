@@ -1,4 +1,4 @@
-import { userWithOrganizationsSchema } from "$schemas/users"
+import { userWithOrganizationsSchema } from "$domains/users/schema"
 import { ORGANIZATION_USER_ROLE } from "$types/organizations"
 import { JsonSchemaFastifyInstance } from "$types"
 import service from "$utils/service"

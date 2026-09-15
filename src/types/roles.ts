@@ -1,0 +1,14 @@
+/**
+ * Request-scoped authorization roles used by `securityHook`/`config.security`.
+ * Distinct from `ACCOUNT_ROLE` (the DB-persisted `Users.role` column): `CUSTOMER_ACCOUNT`/`STAFF_ACCOUNT`
+ * mirror it statically from `req.user.role`, while `ORGANIZATION_ADMIN`/`DEPARTMENT_ADMIN` are computed
+ * per-request from `OrganizationUsers`/`DepartmentUsers` membership — never stored on a user row.
+ */
+export enum USER_ROLE {
+  CUSTOMER_ACCOUNT = "CUSTOMER_ACCOUNT",
+  STAFF_ACCOUNT = "STAFF_ACCOUNT",
+  ORGANIZATION_ADMIN = "ORGANIZATION_ADMIN",
+  DEPARTMENT_ADMIN = "DEPARTMENT_ADMIN",
+  ORGANIZATION_MEMBER = "ORGANIZATION_MEMBER",
+  DEPARTMENT_MEMBER = "DEPARTMENT_MEMBER",
+}

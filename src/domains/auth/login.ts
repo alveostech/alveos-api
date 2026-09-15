@@ -1,4 +1,4 @@
-import { userPublicSchema } from "$schemas/users"
+import { userPublicSchema } from "$domains/users/schema"
 import { JsonSchemaFastifyInstance } from "$types"
 import service from "$utils/service"
 import { verifyPassword } from "$utils/auth/password"

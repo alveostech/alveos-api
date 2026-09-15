@@ -8,23 +8,29 @@ const userSelectSchema = selectSchema(usersTable)
 const organizationUserSelectSchema = selectSchema(organizationUsersTable)
 const organizationSelectSchema = selectSchema(organizationsTable)
 
-export const userSchema = zodToJsonSchema(userSelectSchema)
+export const userSchema = zodToJsonSchema("userSchema", userSelectSchema)
 
 // public-facing user representation: never leak the password hash
-export const userPublicSchema = zodToJsonSchema(userSelectSchema.omit({ passwordHash: true }))
+export const userPublicSchema = zodToJsonSchema(
+  "userPublicSchema",
+  userSelectSchema.omit({ passwordHash: true }),
+)
 
 // example: fewer columns exposed (e.g. for a route that shouldn't leak everything)
 export const userRestrictedSchema = zodToJsonSchema(
+  "userRestrictedSchema",
   userSelectSchema.pick({ id: true, name: true }),
 )
 
 // example: extra, non-table fields added on top
 export const userExtendedSchema = zodToJsonSchema(
+  "userExtendedSchema",
   userSelectSchema.extend({ displayName: z.string() }),
 )
 
 // dev/internal utility-login view: user + their organization memberships
 export const userWithOrganizationsSchema = zodToJsonSchema(
+  "userWithOrganizationsSchema",
   userSelectSchema.omit({ passwordHash: true }).extend({
     organizationUsers: z.array(
       organizationUserSelectSchema.omit({ userId: true }).extend({
@@ -33,3 +39,11 @@ export const userWithOrganizationsSchema = zodToJsonSchema(
     ),
   }),
 )
+
+export const schemas = [
+  userSchema,
+  userPublicSchema,
+  userRestrictedSchema,
+  userExtendedSchema,
+  userWithOrganizationsSchema,
+]

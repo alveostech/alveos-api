@@ -1,6 +1,6 @@
-import { userWithOrganizationsSchema } from "$schemas/users"
+import { userWithOrganizationsSchema } from "$domains/users/schema"
 import { JsonSchemaFastifyInstance } from "$types"
-import requireAuth from "$utils/auth/requireAuth"
+import { requireAuth } from "$utils/auth/securityHook"
 import service from "$utils/service"
 
 const usersService = service("users")
@@ -9,7 +9,7 @@ export default (server: JsonSchemaFastifyInstance) => {
   server.route({
     method: "POST",
     url: "/me",
-    preHandler: requireAuth,
+    config: { security: requireAuth() },
     schema: {
       tags: ["auth"],
       operationId: "me",

@@ -1,4 +1,4 @@
-import { userSchema } from "$schemas/users"
+import { userSchema } from "./schema"
 import { JsonSchemaFastifyInstance } from "$types"
 import service from "$utils/service"
 

@@ -10,13 +10,18 @@ import type { JsonSchemaToTsProvider } from "@fastify/type-provider-json-schema-
 import registerDocsRoute from "$routes/docs"
 import registerHealthRoute from "$routes/health"
 import registerSchemaRoute from "$routes/schema"
-import registerUsersRouter from "$routes/users/usersRouter"
-import registerAuthRouter from "$routes/auth/authRouter"
-import registerInternalRouter from "$routes/internal/internalRouter"
+
+// DOMAINS
+import registerUsersDomain from "$domains/users/router"
+import registerAuthDomain from "$domains/auth/router"
+import registerInternalDomain from "$domains/internal/router"
+import registerOrganizationsDomain from "$domains/organizations/router"
+import registerDepartmentsDomain from "$domains/departments/router"
 
 import env from "$env"
 import service from "$utils/service"
 import DrizzleSessionStore from "$utils/auth/sessionStore"
+import { securityHook } from "$utils/auth/securityHook"
 
 const server = Fastify().withTypeProvider<JsonSchemaToTsProvider>()
 
@@ -31,7 +36,9 @@ void (async() => {
     origin: env.CORS_ORIGIN,
     credentials: true,
   })
+
   await server.register(fastifyCookie)
+
   await server.register(fastifySession, {
     secret: env.SESSION_SECRET,
     store: new DrizzleSessionStore(),
@@ -50,6 +57,8 @@ void (async() => {
     }
   })
 
+  server.addHook("preHandler", securityHook)
+
   await server.register(fastifySwagger, {
     openapi: {
       openapi: "3.1.0",
@@ -58,17 +67,24 @@ void (async() => {
         version: "1.0.0",
       },
     },
-
+    refResolver: {
+      buildLocalReference: (json, _baseUri, _fragment, i) => (json.$id as string | undefined) ?? `def-${i}`,
+    },
   })
 
+  /* Utility routes */
   registerDocsRoute(server)
   registerHealthRoute(server)
   registerSchemaRoute(server)
-  registerUsersRouter(server)
-  registerAuthRouter(server)
+
+  /* Domain routes and schemas */
+  registerUsersDomain(server)
+  registerAuthDomain(server)
+  registerOrganizationsDomain(server)
+  registerDepartmentsDomain(server)
 
   if (env.ENVIRONMENT === "local") {
-    registerInternalRouter(server)
+    registerInternalDomain(server)
   }
 
   await server.ready()
