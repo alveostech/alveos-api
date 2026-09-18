@@ -13,6 +13,15 @@ services:
       - ./pg-data:/var/lib/postgresql
     ports:
       - ${POSTGRES_PORT:-5432}:5432
+    networks:
+      alveos-net:
+        aliases:
+          - db
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-admin} -d ${POSTGRES_DB:-alveos}" ]
+      interval: 5s
+      timeout: 5s
+      retries: 12
 
   alveos-minio:
     platform: linux/amd64
@@ -26,3 +35,46 @@ services:
     ports:
       - ${MINIO_API_PORT:-9000}:9000
       - ${MINIO_CONSOLE_PORT:-9001}:9001
+    networks:
+      alveos-net:
+        aliases:
+          - minio
+    healthcheck:
+      test: [ "CMD", "mc", "ready", "local" ]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  api:
+    build:
+      context: .
+      target: dev
+    container_name: alveos_api
+    env_file: .env
+    environment:
+      # Inside the network Postgres and MinIO answer on their alias, not on
+      # localhost — these override the host-oriented values coming from .env.
+      POSTGRES_HOST: db
+      AWS_ENDPOINT_URL_S3: http://minio:9000
+    volumes:
+      - .:/app
+      # Anonymous volume: keeps the Linux-built node_modules, which the bind
+      # mount above would otherwise shadow with the host (Windows) ones.
+      - /app/node_modules
+    ports:
+      - ${PORT:-8000}:8000
+      # Drizzle Studio, when run with `docker compose exec api npm run studio`.
+      - ${DRIZZLE_STUDIO_PORT:-4983}:4983
+    depends_on:
+      alveos_postgres:
+        condition: service_healthy
+      # Started, not healthy: nothing in the API touches S3 at boot, so a slow
+      # or flaky MinIO shouldn't hold up the dev server.
+      alveos-minio:
+        condition: service_started
+    networks:
+      - alveos-net
+
+networks:
+  alveos-net:
+    external: true

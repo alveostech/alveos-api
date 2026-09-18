@@ -1,6 +1,9 @@
 node_modules
 .git
+.claude
 pg-data
 s3-data
 .env
 dist
+*.md
+header.png
