@@ -58,15 +58,16 @@ export default (server: JsonSchemaFastifyInstance) => {
           : {}),
       }
 
-      const result = await usersService.paginatedList({
-        page,
-        where,
-        with: {
-          organizationUsers: {
-            with: { organization: true },
+      const result = await usersService.paginatedList(
+        { page, where },
+        {
+          with: {
+            organizationUsers: {
+              with: { organization: true },
+            },
           },
         },
-      })
+      )
 
       return reply.send(result)
     },

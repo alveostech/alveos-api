@@ -389,21 +389,34 @@ export default function CrudMixin<
       return total
     },
 
+    // Pagination/where/orderBy live in their own first argument, separate from
+    // the rest of the query config (`with`/`columns`/`extras`/...) in the
+    // second. They can't be merged into one intersected object: TypeScript
+    // only infers `TConfig` from `with`/`columns` through a *naked*
+    // `KnownKeysOnly<TConfig, ...>` member (mapped types over a bare type
+    // parameter are the one shape it infers backward through); intersecting
+    // extra sibling keys (`page`, `nItems`, not real FindManyConfig keys) into
+    // that same object gets THEM swallowed into TConfig's inference too, where
+    // `KnownKeysOnly` then maps them to `never` and rejects the real values.
+    // Wrapping the generic side in `Omit<...>` instead (the previous approach)
+    // avoids that but breaks inference entirely, since `Omit`/`Pick` over a
+    // naked type parameter isn't homomorphic. Two separate parameters sidesteps
+    // both failure modes.
     async paginatedList<TConfig extends FindManyConfig<TTable>>(
-      config: {
+      pagination: {
         page?: number | undefined
         nItems?: number | undefined
         where?: Where<TTable>
         orderBy?: OrderBy<TTable> | SortableField<TTable>[]
-      } & Omit<KnownKeysOnly<TConfig, FindManyConfig<TTable>>, "limit" | "offset" | "where" | "orderBy">,
+      },
+      queryConfig?: KnownKeysOnly<TConfig, FindManyConfig<TTable>>,
     ): Promise<PaginatedResult<Row<TTable, TConfig>>> {
       const {
         page = 1,
         nItems = LIST_PAGINATED_N_ITEMS,
         where,
         orderBy,
-        ...rest
-      } = config
+      } = pagination
 
       const totalItems = await service.count({ where })
       const totalPages = Math.max(1, Math.ceil(totalItems / nItems))
@@ -411,7 +424,7 @@ export default function CrudMixin<
       const offset = Math.max(0, (normalizedPage - 1) * nItems)
 
       const items = await findMany<TConfig>({
-        ...(rest as FindManyConfig<TTable>),
+        ...(queryConfig as FindManyConfig<TTable>),
         where,
         orderBy: resolveOrderBy(orderBy),
         limit: nItems,

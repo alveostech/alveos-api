@@ -31,7 +31,10 @@ export default (server: JsonSchemaFastifyInstance) => {
       const user = await usersService.getOrFail(req.user.id, {
         with: {
           organizationUsers: {
-            with: { organization: true },
+            with: {
+              organization: true,
+              departmentUsers: { with: { department: true } },
+            },
           },
         },
       })

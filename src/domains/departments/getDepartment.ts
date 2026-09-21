@@ -12,9 +12,8 @@ export default (server: JsonSchemaFastifyInstance) => {
     url: "/get",
     config: {
       security: requireRole(
-        USER_ROLE.DEPARTMENT_MEMBER,
+        USER_ROLE.DEPARTMENT_ADMIN,
         USER_ROLE.STAFF_ACCOUNT,
-        USER_ROLE.ORGANIZATION_ADMIN,
       ),
     },
     schema: {

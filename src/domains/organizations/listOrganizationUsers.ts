@@ -3,8 +3,13 @@ import { JsonSchemaFastifyInstance } from "$types"
 import { requireRole } from "$utils/auth/securityHook"
 import { USER_ROLE } from "$types/roles"
 import service from "$utils/service"
+import { SortableField } from "$utils/drizzle/CrudMixin"
 
-const organizationUsersService = service("organizationUsers")
+const usersService = service("users")
+
+const SORTABLE_FIELDS = ["name", "email", "creationTimestamp"] as const
+type UsersSorter = SortableField<"usersTable">
+const SORTER_ENUM = SORTABLE_FIELDS.flatMap(field => [field, `-${field}`]) as UsersSorter[]
 
 export default (server: JsonSchemaFastifyInstance) => {
   server.route({
@@ -25,33 +30,57 @@ export default (server: JsonSchemaFastifyInstance) => {
             },
             required: ["targetOrganizationId"],
           },
+          page: { type: "number" },
+          nItems: { type: "number" },
+          sorter: { type: "string", enum: SORTER_ENUM },
         },
         required: ["handler"],
       },
       response: {
         200: {
-          type: "array",
-          items: organizationUserPublicSchema,
+          type: "object",
+          properties: {
+            items: { type: "array", items: organizationUserPublicSchema },
+            pagination: {
+              type: "object",
+              properties: {
+                page: { type: "number" },
+                totalPages: { type: "number" },
+                totalItems: { type: "number" },
+                nItems: { type: "number" },
+              },
+              required: ["page", "totalPages", "totalItems", "nItems"],
+            },
+          },
+          required: ["items", "pagination"],
         },
       },
     },
     handler: async(req, reply) => {
       const { targetOrganizationId } = req.body.handler
+      const { page, nItems, sorter } = req.body
 
-      const memberships = await organizationUsersService.list({
-        where: { organizationId: targetOrganizationId },
-        with: { user: true },
-      })
+      const { items, pagination } = await usersService.paginatedList(
+        {
+          where: { organizationUsers: { organizationId: targetOrganizationId } },
+          page,
+          nItems,
+          orderBy: sorter ? [sorter] : undefined,
+        },
+        {
+          with: { organizationUsers: { where: { organizationId: targetOrganizationId }, columns: { role: true } } },
+        },
+      )
 
-      const users = memberships.flatMap(({ user, role }) => {
-        if (!user) {
+      const users = items.flatMap(({ organizationUsers, passwordHash: _passwordHash, ...publicUser }) => {
+        const membership = organizationUsers[0]
+        if (!membership) {
           return []
         }
-        const { passwordHash: _passwordHash, ...publicUser } = user
-        return [{ ...publicUser, role }]
+        return [{ ...publicUser, role: membership.role }]
       })
 
-      return reply.send(users)
+      return reply.send({ items: users, pagination })
     },
   })
 }

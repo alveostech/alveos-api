@@ -3,14 +3,19 @@ import { JsonSchemaFastifyInstance } from "$types"
 import { requireRole } from "$utils/auth/securityHook"
 import { USER_ROLE } from "$types/roles"
 import service from "$utils/service"
+import { SortableField } from "$utils/drizzle/CrudMixin"
 
-const departmentUsersService = service("departmentUsers")
+const usersService = service("users")
+
+const SORTABLE_FIELDS = ["name", "email", "creationTimestamp"] as const
+type DepartmentUsersSorter = SortableField<"usersTable">
+const SORTER_ENUM = SORTABLE_FIELDS.flatMap(field => [field, `-${field}`]) as DepartmentUsersSorter[]
 
 export default (server: JsonSchemaFastifyInstance) => {
   server.route({
     method: "POST",
     url: "/list-users",
-    config: { security: requireRole(USER_ROLE.DEPARTMENT_MEMBER, USER_ROLE.STAFF_ACCOUNT) },
+    config: { security: requireRole(USER_ROLE.DEPARTMENT_ADMIN, USER_ROLE.STAFF_ACCOUNT) },
     schema: {
       tags: ["departments"],
       operationId: "listDepartmentUsers",
@@ -25,34 +30,62 @@ export default (server: JsonSchemaFastifyInstance) => {
             },
             required: ["targetDepartmentId"],
           },
+          page: { type: "number" },
+          nItems: { type: "number" },
+          sorter: { type: "string", enum: SORTER_ENUM },
         },
         required: ["handler"],
       },
       response: {
         200: {
-          type: "array",
-          items: departmentUserPublicSchema,
+          type: "object",
+          properties: {
+            items: { type: "array", items: departmentUserPublicSchema },
+            pagination: {
+              type: "object",
+              properties: {
+                page: { type: "number" },
+                totalPages: { type: "number" },
+                totalItems: { type: "number" },
+                nItems: { type: "number" },
+              },
+              required: ["page", "totalPages", "totalItems", "nItems"],
+            },
+          },
+          required: ["items", "pagination"],
         },
       },
     },
     handler: async(req, reply) => {
       const { targetDepartmentId } = req.body.handler
+      const { page, nItems, sorter } = req.body
 
-      const memberships = await departmentUsersService.list({
-        where: { departmentId: targetDepartmentId },
-        with: { organizationUser: { with: { user: true } } },
-      })
+      const { items, pagination } = await usersService.paginatedList(
+        {
+          where: { organizationUsers: { departmentUsers: { departmentId: targetDepartmentId } } },
+          page,
+          nItems,
+          orderBy: sorter ? [sorter] : undefined,
+        },
+        {
+          with: {
+            organizationUsers: {
+              with: { departmentUsers: { where: { departmentId: targetDepartmentId }, columns: { role: true } } },
+            },
+          },
+        },
+      )
 
-      const users = memberships.flatMap(({ organizationUser, role }) => {
-        const user = organizationUser?.user
-        if (!user) {
+      const users = items.flatMap(({ organizationUsers, passwordHash: _passwordHash, ...publicUser }) => {
+        const membership = organizationUsers
+          .flatMap(organizationUser => organizationUser.departmentUsers)[0]
+        if (!membership) {
           return []
         }
-        const { passwordHash: _passwordHash, ...publicUser } = user
-        return [{ ...publicUser, role }]
+        return [{ ...publicUser, role: membership.role }]
       })
 
-      return reply.send(users)
+      return reply.send({ items: users, pagination })
     },
   })
 }
