@@ -63,7 +63,10 @@ export default (server: JsonSchemaFastifyInstance) => {
         {
           with: {
             organizationUsers: {
-              with: { organization: true },
+              with: {
+                organization: true,
+                departmentUsers: { with: { department: true } },
+              },
             },
           },
         },

@@ -4,6 +4,9 @@
       "Read(//Users/davideantipa/.claude/**)",
       "Bash(npm run *)",
       "Bash(echo \"exit:$?\")"
+    ],
+    "additionalDirectories": [
+      "/Users/davideantipa/.claude/alveos-claude-guidelines/frontend/components"
     ]
   }
 }
