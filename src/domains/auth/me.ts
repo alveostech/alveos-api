@@ -30,7 +30,9 @@ export default (server: JsonSchemaFastifyInstance) => {
 
       const user = await usersService.getOrFail(req.user.id, {
         with: {
+          // blocked memberships are hidden: the organization shouldn't appear in the switcher
           organizationUsers: {
+            where: { blocked: false },
             with: {
               organization: true,
               departmentUsers: { with: { department: true } },

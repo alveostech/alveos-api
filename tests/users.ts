@@ -14,7 +14,7 @@ void describe("users", () => {
   })
 
   void it("listUsers:200", async() => {
-    const { status } = await client.users.listUsers()
+    const { status } = await client.users.listUsers({})
     assert.strictEqual(status, 200)
   })
 })

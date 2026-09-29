@@ -3,6 +3,10 @@ import { JsonSchemaFastifyInstance } from "$types"
 import registerListOrganizationsRoute from "./listOrganizations"
 import registerGetOrganizationRoute from "./getOrganization"
 import registerListOrganizationUsersRoute from "./listOrganizationUsers"
+import registerUpdateOrganizationUserRoute from "./updateOrganizationUser"
+import registerSetOrganizationUserDepartmentsRoute from "./setOrganizationUserDepartments"
+import registerRemoveOrganizationUserRoute from "./removeOrganizationUser"
+import registerGetOrganizationSummaryRoute from "./getOrganizationSummary"
 
 const prefix = "/organizations"
 
@@ -13,5 +17,9 @@ export default (server: JsonSchemaFastifyInstance) => {
     registerListOrganizationsRoute(instance)
     registerGetOrganizationRoute(instance)
     registerListOrganizationUsersRoute(instance)
+    registerUpdateOrganizationUserRoute(instance)
+    registerSetOrganizationUserDepartmentsRoute(instance)
+    registerRemoveOrganizationUserRoute(instance)
+    registerGetOrganizationSummaryRoute(instance)
   }, { prefix })
 }

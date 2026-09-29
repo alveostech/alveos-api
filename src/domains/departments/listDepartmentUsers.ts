@@ -70,19 +70,21 @@ export default (server: JsonSchemaFastifyInstance) => {
         {
           with: {
             organizationUsers: {
+              columns: { blocked: true },
               with: { departmentUsers: { where: { departmentId: targetDepartmentId }, columns: { role: true } } },
             },
           },
         },
       )
 
-      const users = items.flatMap(({ organizationUsers, passwordHash: _passwordHash, ...publicUser }) => {
-        const membership = organizationUsers
-          .flatMap(organizationUser => organizationUser.departmentUsers)[0]
-        if (!membership) {
+      const users = items.flatMap(({ organizationUsers, passwordHash: _passwordHash, blocked: _accountBlocked, ...publicUser }) => {
+        // the organization membership that holds this department's membership
+        const organizationUser = organizationUsers.find(({ departmentUsers }) => departmentUsers.length > 0)
+        const membership = organizationUser?.departmentUsers[0]
+        if (!organizationUser || !membership) {
           return []
         }
-        return [{ ...publicUser, role: membership.role }]
+        return [{ ...publicUser, role: membership.role, blocked: organizationUser.blocked }]
       })
 
       return reply.send({ items: users, pagination })

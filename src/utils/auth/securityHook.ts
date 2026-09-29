@@ -17,9 +17,10 @@ const getHandlerTarget = (req: FastifyRequest): HandlerTarget => {
   return body?.handler ?? {}
 }
 
+// A blocked membership grants no organization or department role.
 async function isOrganizationMember(userId: number, organizationId: number): Promise<boolean> {
   const [membership] = await service("organizationUsers").list({
-    where: { userId, organizationId },
+    where: { userId, organizationId, blocked: false },
     limit: 1,
   })
   return !!membership
@@ -27,7 +28,7 @@ async function isOrganizationMember(userId: number, organizationId: number): Pro
 
 async function isOrganizationAdmin(userId: number, organizationId: number): Promise<boolean> {
   const [membership] = await service("organizationUsers").list({
-    where: { userId, organizationId, role: ORGANIZATION_USER_ROLE.ADMIN },
+    where: { userId, organizationId, role: ORGANIZATION_USER_ROLE.ADMIN, blocked: false },
     limit: 1,
   })
   return !!membership
@@ -35,7 +36,7 @@ async function isOrganizationAdmin(userId: number, organizationId: number): Prom
 
 async function isDepartmentMember(userId: number, departmentId: number): Promise<boolean> {
   const [membership] = await service("departmentUsers").list({
-    where: { departmentId, organizationUser: { userId } },
+    where: { departmentId, organizationUser: { userId, blocked: false } },
     limit: 1,
   })
   return !!membership
@@ -43,7 +44,7 @@ async function isDepartmentMember(userId: number, departmentId: number): Promise
 
 async function isDepartmentAdmin(userId: number, departmentId: number): Promise<boolean> {
   const [directMembership] = await service("departmentUsers").list({
-    where: { departmentId, role: DEPARTMENT_USER_ROLE.ADMIN, organizationUser: { userId } },
+    where: { departmentId, role: DEPARTMENT_USER_ROLE.ADMIN, organizationUser: { userId, blocked: false } },
     limit: 1,
   })
   if (directMembership) {
@@ -115,16 +116,17 @@ function evaluate(node: SecurityNode, userRoles: USER_ROLE[]): boolean {
  * Global preHandler enforcing route-level authorization.
  * Reads `routeOptions.config.security` — routes without it stay public.
  */
-export async function securityHook(req: FastifyRequest, reply: FastifyReply): Promise<void> {
+export async function securityHook(req: FastifyRequest, reply: FastifyReply): Promise<FastifyReply | undefined> {
   const security = req.routeOptions.config.security
 
   if (!security) {
     return
   }
 
+  // In an async hook, returning the reply is what stops the request: a bare `reply.send()`
+  // answers 401/403 but lets Fastify go on and still run the route's handler.
   if (!req.user) {
-    reply.status(401).send({ message: "Unauthorized" })
-    return
+    return reply.status(401).send({ message: "Unauthorized" })
   }
 
   if (security === true) {
@@ -137,7 +139,7 @@ export async function securityHook(req: FastifyRequest, reply: FastifyReply): Pr
     return
   }
 
-  reply.status(403).send({ message: "Forbidden" })
+  return reply.status(403).send({ message: "Forbidden" })
 }
 
 // #region Helpers

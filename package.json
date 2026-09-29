@@ -8,7 +8,7 @@
   "scripts": {
     "start": "node --import tsx .",
     "dev": "nodemon",
-    "generate:sdk": "swagger-typescript-api -p http://localhost:8000/schema -o ./sdk -n api.ts --axios --module-name-first-tag",
+    "generate:sdk": "swagger-typescript-api generate -p http://localhost:8000/schema -o ./sdk -n api.ts --axios --module-name-first-tag",
     "test": "if [ -z \"$npm_config_name\" ]; then node --import tsx --test ./tests/*.ts; else node --import tsx --test-name-pattern=\"$npm_config_name\" --test ./tests/*.ts; fi",
     "makemigrations": "drizzle-kit generate",
     "migrate": "drizzle-kit migrate",

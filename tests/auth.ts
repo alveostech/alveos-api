@@ -13,10 +13,13 @@ client.instance.interceptors.request.use(config => {
   return config
 })
 
+// Login also sets the `is_authenticated` marker cookie, so pick the session one by name
+// (`sessionId`, @fastify/session's default cookie name).
 client.instance.interceptors.response.use(res => {
   const setCookie = res.headers["set-cookie"]
-  if (setCookie?.[0]) {
-    sessionCookie = setCookie[0].split(";")[0]
+  const session = setCookie?.find(cookie => cookie.startsWith("sessionId="))
+  if (session) {
+    sessionCookie = session.split(";")[0]
   }
   return res
 })

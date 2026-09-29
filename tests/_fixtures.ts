@@ -1,0 +1,83 @@
+// Shared setup for tests that need an organization with members (no tests of its own).
+// The seed is random, so each suite creates its own organization and accounts.
+import client from "$sdk/client"
+import service from "$utils/service"
+import { ORGANIZATION_USER_ROLE } from "$types/organizations"
+
+// The SDK's axios instance has no cookie jar, so the session cookie set by
+// `login` must be captured and replayed manually on subsequent calls.
+let sessionCookie: string | undefined
+
+client.instance.interceptors.request.use(config => {
+  if (sessionCookie) {
+    config.headers.set("Cookie", sessionCookie)
+  }
+  return config
+})
+
+// Login also sets the `is_authenticated` marker cookie, so pick the session one by name
+// (`sessionId`, @fastify/session's default cookie name).
+client.instance.interceptors.response.use(res => {
+  const setCookie = res.headers["set-cookie"]
+  const session = setCookie?.find(cookie => cookie.startsWith("sessionId="))
+  if (session) {
+    sessionCookie = session.split(";")[0]
+  }
+  return res
+})
+
+const PASSWORD = "password123"
+
+/** Switches the SDK's session to the given account. */
+export const loginAs = async(email: string) => {
+  sessionCookie = undefined
+  const { status } = await client.auth.login({ email, password: PASSWORD })
+  if (status !== 200) {
+    throw new Error(`Login as ${email} failed with status ${status}`)
+  }
+}
+
+const createAccount = async(label: string) => {
+  const email = `${label}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`
+  const { status, data } = await client.auth.signup({ name: label, email, password: PASSWORD })
+  if (status !== 200) {
+    throw new Error(`Signup of ${email} failed with status ${status}`)
+  }
+  return { id: data.id, email }
+}
+
+/**
+ * An organization with one admin and one member, created directly through the services
+ * (there's no route to create organizations yet). Accounts go through the SDK's signup.
+ * `cleanup` deletes the organization; memberships and departments go with it (cascade).
+ */
+export const createOrganizationFixture = async() => {
+  const admin = await createAccount("org-admin")
+  const member = await createAccount("org-member")
+
+  const organization = await service("organizations").insert({ name: `Test organization ${Date.now()}` })
+  await service("organizationUsers").insert([
+    { organizationId: organization.id, userId: admin.id, role: ORGANIZATION_USER_ROLE.ADMIN },
+    { organizationId: organization.id, userId: member.id, role: ORGANIZATION_USER_ROLE.MEMBER },
+  ])
+
+  return {
+    organizationId: organization.id,
+    admin,
+    member,
+    cleanup: async() => {
+      await service("organizations").delete(organization.id)
+    },
+  }
+}
+
+/** One more account, made a plain member of the organization — for tests that need a third person. */
+export const addOrganizationMember = async(organizationId: number, label: string) => {
+  const account = await createAccount(label)
+  await service("organizationUsers").insert({
+    organizationId,
+    userId: account.id,
+    role: ORGANIZATION_USER_ROLE.MEMBER,
+  })
+  return account
+}

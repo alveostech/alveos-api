@@ -1,7 +1,8 @@
-import { departmentSchema } from "./schema"
+import { departmentSummarySchema } from "./schema"
 import { JsonSchemaFastifyInstance } from "$types"
 import { requireRole } from "$utils/auth/securityHook"
 import { USER_ROLE } from "$types/roles"
+import { DEPARTMENT_USER_ROLE } from "$types/departments"
 import service from "$utils/service"
 import { SortableField } from "$utils/drizzle/CrudMixin"
 
@@ -24,7 +25,7 @@ export default (server: JsonSchemaFastifyInstance) => {
     schema: {
       tags: ["departments"],
       operationId: "listOrganizationDepartments",
-      summary: "Get all departments for an organization",
+      summary: "Get all departments for an organization, with their member count and admins",
       body: {
         type: "object",
         properties: {
@@ -45,7 +46,7 @@ export default (server: JsonSchemaFastifyInstance) => {
         200: {
           type: "object",
           properties: {
-            items: { type: "array", items: departmentSchema },
+            items: { type: "array", items: departmentSummarySchema },
             pagination: {
               type: "object",
               properties: {
@@ -65,14 +66,39 @@ export default (server: JsonSchemaFastifyInstance) => {
       const { targetOrganizationId } = req.body.handler
       const { page, nItems, sorter } = req.body
 
-      const result = await departmentsService.paginatedList({
-        where: { organizationId: targetOrganizationId },
-        page,
-        nItems,
-        orderBy: sorter ? [sorter] : undefined,
+      const { items, pagination } = await departmentsService.paginatedList(
+        {
+          where: { organizationId: targetOrganizationId },
+          page,
+          nItems,
+          orderBy: sorter ? [sorter] : undefined,
+        },
+        {
+          with: {
+            departmentUsers: {
+              columns: { role: true },
+              with: {
+                organizationUser: {
+                  columns: { blocked: true },
+                  with: { user: { columns: { id: true, name: true } } },
+                },
+              },
+            },
+          },
+        },
+      )
+
+      const departments = items.map(({ departmentUsers, ...department }) => {
+        const activeMembers = departmentUsers.flatMap(({ role, organizationUser }) =>
+          organizationUser && !organizationUser.blocked ? [{ role, user: organizationUser.user }] : [],
+        )
+        const admins = activeMembers
+          .filter(({ role }) => role === DEPARTMENT_USER_ROLE.ADMIN)
+          .map(({ user }) => user)
+        return { ...department, memberCount: activeMembers.length, admins }
       })
 
-      return reply.send(result)
+      return reply.send({ items: departments, pagination })
     },
   })
 }

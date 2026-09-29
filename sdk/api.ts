@@ -1,5 +1,6 @@
 /* eslint-disable */
 /* tslint:disable */
+// @ts-nocheck
 /*
  * ---------------------------------------------------------------
  * ## THIS FILE WAS GENERATED VIA SWAGGER-TYPESCRIPT-API        ##
@@ -9,12 +10,239 @@
  * ---------------------------------------------------------------
  */
 
-import type { AxiosInstance, AxiosRequestConfig, AxiosResponse, HeadersDefaults, ResponseType } from "axios";
+export interface UserSchema {
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  id: number;
+  /** @maxLength 255 */
+  name: string;
+  /** @maxLength 255 */
+  email: string;
+  passwordHash: string | null;
+  role: "CUSTOMER" | "STAFF";
+  blocked: boolean;
+  creationTimestamp: any;
+}
+
+export interface UserPublicSchema {
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  id: number;
+  /** @maxLength 255 */
+  name: string;
+  /** @maxLength 255 */
+  email: string;
+  role: "CUSTOMER" | "STAFF";
+  blocked: boolean;
+  creationTimestamp: any;
+}
+
+export interface UserRestrictedSchema {
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  id: number;
+  /** @maxLength 255 */
+  name: string;
+}
+
+export interface UserExtendedSchema {
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  id: number;
+  /** @maxLength 255 */
+  name: string;
+  /** @maxLength 255 */
+  email: string;
+  passwordHash: string | null;
+  role: "CUSTOMER" | "STAFF";
+  blocked: boolean;
+  creationTimestamp: any;
+  displayName: string;
+}
+
+export interface UserWithOrganizationsSchema {
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  id: number;
+  /** @maxLength 255 */
+  name: string;
+  /** @maxLength 255 */
+  email: string;
+  role: "CUSTOMER" | "STAFF";
+  blocked: boolean;
+  creationTimestamp: any;
+  organizationUsers: {
+    /**
+     * @min -2147483648
+     * @max 2147483647
+     */
+    id: number;
+    /**
+     * @min -2147483648
+     * @max 2147483647
+     */
+    organizationId: number;
+    role: "ADMIN" | "MEMBER";
+    blocked: boolean;
+    creationTimestamp: any;
+    organization: {
+      /**
+       * @min -2147483648
+       * @max 2147483647
+       */
+      id: number;
+      /** @maxLength 255 */
+      name: string;
+      creationTimestamp: any;
+    };
+    departmentUsers: {
+      /**
+       * @min -2147483648
+       * @max 2147483647
+       */
+      id: number;
+      /**
+       * @min -2147483648
+       * @max 2147483647
+       */
+      departmentId: number;
+      role: "ADMIN" | "MEMBER";
+      creationTimestamp: any;
+      department: {
+        /**
+         * @min -2147483648
+         * @max 2147483647
+         */
+        id: number;
+        /**
+         * @min -2147483648
+         * @max 2147483647
+         */
+        organizationId: number;
+        /** @maxLength 255 */
+        name: string;
+        creationTimestamp: any;
+      };
+    }[];
+  }[];
+}
+
+export interface OrganizationSchema {
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  id: number;
+  /** @maxLength 255 */
+  name: string;
+  creationTimestamp: any;
+}
+
+export interface OrganizationUserPublicSchema {
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  id: number;
+  /** @maxLength 255 */
+  name: string;
+  /** @maxLength 255 */
+  email: string;
+  role: "ADMIN" | "MEMBER";
+  creationTimestamp: any;
+  blocked: boolean;
+  departments: {
+    /**
+     * @min -2147483648
+     * @max 2147483647
+     */
+    id: number;
+    /** @maxLength 255 */
+    name: string;
+    role: "ADMIN" | "MEMBER";
+  }[];
+}
+
+export interface DepartmentSchema {
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  id: number;
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  organizationId: number;
+  /** @maxLength 255 */
+  name: string;
+  creationTimestamp: any;
+}
+
+export interface DepartmentSummarySchema {
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  id: number;
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  organizationId: number;
+  /** @maxLength 255 */
+  name: string;
+  creationTimestamp: any;
+  memberCount: number;
+  admins: {
+    /**
+     * @min -2147483648
+     * @max 2147483647
+     */
+    id: number;
+    /** @maxLength 255 */
+    name: string;
+  }[];
+}
+
+export interface DepartmentUserPublicSchema {
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  id: number;
+  /** @maxLength 255 */
+  name: string;
+  /** @maxLength 255 */
+  email: string;
+  role: "ADMIN" | "MEMBER";
+  creationTimestamp: any;
+  blocked: boolean;
+}
+
+import type {
+  AxiosInstance,
+  AxiosRequestConfig,
+  AxiosResponse,
+  HeadersDefaults,
+  ResponseType,
+} from "axios";
 import axios from "axios";
 
 export type QueryParamsType = Record<string | number, any>;
 
-export interface FullRequestParams extends Omit<AxiosRequestConfig, "data" | "params" | "url" | "responseType"> {
+export interface FullRequestParams
+  extends Omit<AxiosRequestConfig, "data" | "params" | "url" | "responseType"> {
   /** set parameter to `true` for call `securityWorker` for this request */
   secure?: boolean;
   /** request path */
@@ -29,9 +257,13 @@ export interface FullRequestParams extends Omit<AxiosRequestConfig, "data" | "pa
   body?: unknown;
 }
 
-export type RequestParams = Omit<FullRequestParams, "body" | "method" | "query" | "path">;
+export type RequestParams = Omit<
+  FullRequestParams,
+  "body" | "method" | "query" | "path"
+>;
 
-export interface ApiConfig<SecurityDataType = unknown> extends Omit<AxiosRequestConfig, "data" | "cancelToken"> {
+export interface ApiConfig<SecurityDataType = unknown>
+  extends Omit<AxiosRequestConfig, "data" | "cancelToken"> {
   securityWorker?: (
     securityData: SecurityDataType | null,
   ) => Promise<AxiosRequestConfig | void> | AxiosRequestConfig | void;
@@ -41,6 +273,7 @@ export interface ApiConfig<SecurityDataType = unknown> extends Omit<AxiosRequest
 
 export enum ContentType {
   Json = "application/json",
+  JsonApi = "application/vnd.api+json",
   FormData = "multipart/form-data",
   UrlEncoded = "application/x-www-form-urlencoded",
   Text = "text/plain",
@@ -53,8 +286,16 @@ export class HttpClient<SecurityDataType = unknown> {
   private secure?: boolean;
   private format?: ResponseType;
 
-  constructor({ securityWorker, secure, format, ...axiosConfig }: ApiConfig<SecurityDataType> = {}) {
-    this.instance = axios.create({ ...axiosConfig, baseURL: axiosConfig.baseURL || "" });
+  constructor({
+    securityWorker,
+    secure,
+    format,
+    ...axiosConfig
+  }: ApiConfig<SecurityDataType> = {}) {
+    this.instance = axios.create({
+      ...axiosConfig,
+      baseURL: axiosConfig.baseURL || "",
+    });
     this.secure = secure;
     this.format = format;
     this.securityWorker = securityWorker;
@@ -64,7 +305,10 @@ export class HttpClient<SecurityDataType = unknown> {
     this.securityData = data;
   };
 
-  protected mergeRequestParams(params1: AxiosRequestConfig, params2?: AxiosRequestConfig): AxiosRequestConfig {
+  protected mergeRequestParams(
+    params1: AxiosRequestConfig,
+    params2?: AxiosRequestConfig,
+  ): AxiosRequestConfig {
     const method = params1.method || (params2 && params2.method);
 
     return {
@@ -72,7 +316,11 @@ export class HttpClient<SecurityDataType = unknown> {
       ...params1,
       ...(params2 || {}),
       headers: {
-        ...((method && this.instance.defaults.headers[method.toLowerCase() as keyof HeadersDefaults]) || {}),
+        ...((method &&
+          this.instance.defaults.headers[
+            method.toLowerCase() as keyof HeadersDefaults
+          ]) ||
+          {}),
         ...(params1.headers || {}),
         ...((params2 && params2.headers) || {}),
       },
@@ -93,11 +341,15 @@ export class HttpClient<SecurityDataType = unknown> {
     }
     return Object.keys(input || {}).reduce((formData, key) => {
       const property = input[key];
-      const propertyContent: any[] = property instanceof Array ? property : [property];
+      const propertyContent: any[] =
+        property instanceof Array ? property : [property];
 
       for (const formItem of propertyContent) {
         const isFileType = formItem instanceof Blob || formItem instanceof File;
-        formData.append(key, isFileType ? formItem : this.stringifyFormItem(formItem));
+        formData.append(
+          key,
+          isFileType ? formItem : this.stringifyFormItem(formItem),
+        );
       }
 
       return formData;
@@ -121,11 +373,21 @@ export class HttpClient<SecurityDataType = unknown> {
     const requestParams = this.mergeRequestParams(params, secureParams);
     const responseFormat = format || this.format || undefined;
 
-    if (type === ContentType.FormData && body && body !== null && typeof body === "object") {
+    if (
+      type === ContentType.FormData &&
+      body &&
+      body !== null &&
+      typeof body === "object"
+    ) {
       body = this.createFormData(body as Record<string, unknown>);
     }
 
-    if (type === ContentType.Text && body && body !== null && typeof body !== "string") {
+    if (
+      type === ContentType.Text &&
+      body &&
+      body !== null &&
+      typeof body !== "string"
+    ) {
       body = JSON.stringify(body);
     }
 
@@ -147,7 +409,9 @@ export class HttpClient<SecurityDataType = unknown> {
  * @title Fastify typed API
  * @version 1.0.0
  */
-export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDataType> {
+export class Api<
+  SecurityDataType extends unknown,
+> extends HttpClient<SecurityDataType> {
   common = {
     /**
      * No description
@@ -204,7 +468,7 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
      * @summary Get all users
      * @request POST:/users/list
      */
-    listUsers: (params: RequestParams = {}) =>
+    listUsers: (data: object, params: RequestParams = {}) =>
       this.request<
         {
           /**
@@ -216,12 +480,17 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
           name: string;
           /** @maxLength 255 */
           email: string;
+          passwordHash: string | null;
+          role: "CUSTOMER" | "STAFF";
+          blocked: boolean;
           creationTimestamp: any;
         }[],
         any
       >({
         path: `/users/list`,
         method: "POST",
+        body: data,
+        type: ContentType.Json,
         format: "json",
         ...params,
       }),
@@ -251,6 +520,9 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
           name: string;
           /** @maxLength 255 */
           email: string;
+          passwordHash: string | null;
+          role: "CUSTOMER" | "STAFF";
+          blocked: boolean;
           creationTimestamp: any;
         },
         {
@@ -258,6 +530,1062 @@ export class Api<SecurityDataType extends unknown> extends HttpClient<SecurityDa
         }
       >({
         path: `/users/get`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+  };
+  auth = {
+    /**
+     * No description
+     *
+     * @tags auth
+     * @name Signup
+     * @summary Create a customer account
+     * @request POST:/auth/signup
+     */
+    signup: (
+      data: {
+        name: string;
+        email: string;
+        /** @minLength 8 */
+        password: string;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          id: number;
+          /** @maxLength 255 */
+          name: string;
+          /** @maxLength 255 */
+          email: string;
+          role: "CUSTOMER" | "STAFF";
+          blocked: boolean;
+          creationTimestamp: any;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/auth/signup`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags auth
+     * @name Login
+     * @summary Log in with email and password
+     * @request POST:/auth/login
+     */
+    login: (
+      data: {
+        email: string;
+        password: string;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          id: number;
+          /** @maxLength 255 */
+          name: string;
+          /** @maxLength 255 */
+          email: string;
+          role: "CUSTOMER" | "STAFF";
+          blocked: boolean;
+          creationTimestamp: any;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/auth/login`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags auth
+     * @name Logout
+     * @summary Log out the current session
+     * @request POST:/auth/logout
+     */
+    logout: (data: object, params: RequestParams = {}) =>
+      this.request<
+        {
+          message: string;
+        },
+        any
+      >({
+        path: `/auth/logout`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags auth
+     * @name Me
+     * @summary Get the current logged-in user, with their organization memberships
+     * @request POST:/auth/me
+     */
+    me: (data: object, params: RequestParams = {}) =>
+      this.request<
+        {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          id: number;
+          /** @maxLength 255 */
+          name: string;
+          /** @maxLength 255 */
+          email: string;
+          role: "CUSTOMER" | "STAFF";
+          blocked: boolean;
+          creationTimestamp: any;
+          organizationUsers: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            organizationId: number;
+            role: "ADMIN" | "MEMBER";
+            blocked: boolean;
+            creationTimestamp: any;
+            organization: {
+              /**
+               * @min -2147483648
+               * @max 2147483647
+               */
+              id: number;
+              /** @maxLength 255 */
+              name: string;
+              creationTimestamp: any;
+            };
+            departmentUsers: {
+              /**
+               * @min -2147483648
+               * @max 2147483647
+               */
+              id: number;
+              /**
+               * @min -2147483648
+               * @max 2147483647
+               */
+              departmentId: number;
+              role: "ADMIN" | "MEMBER";
+              creationTimestamp: any;
+              department: {
+                /**
+                 * @min -2147483648
+                 * @max 2147483647
+                 */
+                id: number;
+                /**
+                 * @min -2147483648
+                 * @max 2147483647
+                 */
+                organizationId: number;
+                /** @maxLength 255 */
+                name: string;
+                creationTimestamp: any;
+              };
+            }[];
+          }[];
+        },
+        any
+      >({
+        path: `/auth/me`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+  };
+  organizations = {
+    /**
+     * No description
+     *
+     * @tags organizations
+     * @name ListOrganizations
+     * @summary Get all organizations
+     * @request POST:/organizations/list
+     */
+    listOrganizations: (data: object, params: RequestParams = {}) =>
+      this.request<
+        {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          id: number;
+          /** @maxLength 255 */
+          name: string;
+          creationTimestamp: any;
+        }[],
+        any
+      >({
+        path: `/organizations/list`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags organizations
+     * @name GetOrganization
+     * @summary Get organization by id
+     * @request POST:/organizations/get
+     */
+    getOrganization: (
+      data: {
+        handler: {
+          targetOrganizationId: number;
+        };
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          id: number;
+          /** @maxLength 255 */
+          name: string;
+          creationTimestamp: any;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/organizations/get`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags organizations
+     * @name ListOrganizationUsers
+     * @summary Get the users belonging to an organization, with their membership role, block state and departments
+     * @request POST:/organizations/list-users
+     */
+    listOrganizationUsers: (
+      data: {
+        handler: {
+          targetOrganizationId: number;
+        };
+        page?: number;
+        nItems?: number;
+        sorter?:
+          | "name"
+          | "-name"
+          | "email"
+          | "-email"
+          | "creationTimestamp"
+          | "-creationTimestamp";
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          items: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+            /** @maxLength 255 */
+            email: string;
+            role: "ADMIN" | "MEMBER";
+            creationTimestamp: any;
+            blocked: boolean;
+            departments: {
+              /**
+               * @min -2147483648
+               * @max 2147483647
+               */
+              id: number;
+              /** @maxLength 255 */
+              name: string;
+              role: "ADMIN" | "MEMBER";
+            }[];
+          }[];
+          pagination: {
+            page: number;
+            totalPages: number;
+            totalItems: number;
+            nItems: number;
+          };
+        },
+        any
+      >({
+        path: `/organizations/list-users`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags organizations
+     * @name UpdateOrganizationUser
+     * @summary Change a member's organization role and/or block them in the organization
+     * @request POST:/organizations/update-user
+     */
+    updateOrganizationUser: (
+      data: {
+        handler: {
+          targetOrganizationId: number;
+        };
+        userId: number;
+        role?: "ADMIN" | "MEMBER";
+        blocked?: boolean;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          userId: number;
+          role: "ADMIN" | "MEMBER";
+          blocked: boolean;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/organizations/update-user`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags organizations
+     * @name SetOrganizationUserDepartments
+     * @summary Replace a member's department memberships (and their role in each) with the given list
+     * @request POST:/organizations/set-user-departments
+     */
+    setOrganizationUserDepartments: (
+      data: {
+        handler: {
+          targetOrganizationId: number;
+        };
+        userId: number;
+        departments: {
+          departmentId: number;
+          role: "ADMIN" | "MEMBER";
+        }[];
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          departments: {
+            id: number;
+            name: string;
+            role: "ADMIN" | "MEMBER";
+          }[];
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/organizations/set-user-departments`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags organizations
+     * @name RemoveOrganizationUser
+     * @summary Remove a member from the organization, with all their department memberships
+     * @request POST:/organizations/remove-user
+     */
+    removeOrganizationUser: (
+      data: {
+        handler: {
+          targetOrganizationId: number;
+        };
+        userId: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          userId: number;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/organizations/remove-user`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags organizations
+     * @name GetOrganizationSummary
+     * @summary Get the organization's headline counts: members, active admins, blocked members, departments
+     * @request POST:/organizations/summary
+     */
+    getOrganizationSummary: (
+      data: {
+        handler: {
+          targetOrganizationId: number;
+        };
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          users: number;
+          admins: number;
+          blocked: number;
+          departments: number;
+        },
+        any
+      >({
+        path: `/organizations/summary`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+  };
+  departments = {
+    /**
+     * No description
+     *
+     * @tags departments
+     * @name ListOrganizationDepartments
+     * @summary Get all departments for an organization, with their member count and admins
+     * @request POST:/departments/list-by-organization
+     */
+    listOrganizationDepartments: (
+      data: {
+        handler: {
+          targetOrganizationId: number;
+        };
+        page?: number;
+        nItems?: number;
+        sorter?: "name" | "-name" | "creationTimestamp" | "-creationTimestamp";
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          items: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            organizationId: number;
+            /** @maxLength 255 */
+            name: string;
+            creationTimestamp: any;
+            memberCount: number;
+            admins: {
+              /**
+               * @min -2147483648
+               * @max 2147483647
+               */
+              id: number;
+              /** @maxLength 255 */
+              name: string;
+            }[];
+          }[];
+          pagination: {
+            page: number;
+            totalPages: number;
+            totalItems: number;
+            nItems: number;
+          };
+        },
+        any
+      >({
+        path: `/departments/list-by-organization`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags departments
+     * @name GetDepartment
+     * @summary Get department by id
+     * @request POST:/departments/get
+     */
+    getDepartment: (
+      data: {
+        handler: {
+          targetDepartmentId: number;
+        };
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          id: number;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          organizationId: number;
+          /** @maxLength 255 */
+          name: string;
+          creationTimestamp: any;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/departments/get`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags departments
+     * @name ListDepartmentUsers
+     * @summary Get the users belonging to a department, with their membership role
+     * @request POST:/departments/list-users
+     */
+    listDepartmentUsers: (
+      data: {
+        handler: {
+          targetDepartmentId: number;
+        };
+        page?: number;
+        nItems?: number;
+        sorter?:
+          | "name"
+          | "-name"
+          | "email"
+          | "-email"
+          | "creationTimestamp"
+          | "-creationTimestamp";
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          items: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+            /** @maxLength 255 */
+            email: string;
+            role: "ADMIN" | "MEMBER";
+            creationTimestamp: any;
+            blocked: boolean;
+          }[];
+          pagination: {
+            page: number;
+            totalPages: number;
+            totalItems: number;
+            nItems: number;
+          };
+        },
+        any
+      >({
+        path: `/departments/list-users`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags departments
+     * @name CreateDepartment
+     * @summary Create a department in an organization
+     * @request POST:/departments/create
+     */
+    createDepartment: (
+      data: {
+        handler: {
+          targetOrganizationId: number;
+        };
+        /**
+         * @maxLength 255
+         * @pattern \S
+         */
+        name: string;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          id: number;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          organizationId: number;
+          /** @maxLength 255 */
+          name: string;
+          creationTimestamp: any;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/departments/create`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags departments
+     * @name UpdateDepartment
+     * @summary Rename a department
+     * @request POST:/departments/update
+     */
+    updateDepartment: (
+      data: {
+        handler: {
+          targetDepartmentId: number;
+        };
+        /**
+         * @maxLength 255
+         * @pattern \S
+         */
+        name: string;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          id: number;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          organizationId: number;
+          /** @maxLength 255 */
+          name: string;
+          creationTimestamp: any;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/departments/update`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags departments
+     * @name DeleteDepartment
+     * @summary Delete a department of an organization, with all its memberships
+     * @request POST:/departments/delete
+     */
+    deleteDepartment: (
+      data: {
+        handler: {
+          targetOrganizationId: number;
+        };
+        departmentId: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          id: number;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/departments/delete`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags departments
+     * @name AddDepartmentUsers
+     * @summary Add members of the department's organization to the department, all with the same role
+     * @request POST:/departments/add-users
+     */
+    addDepartmentUsers: (
+      data: {
+        handler: {
+          targetDepartmentId: number;
+        };
+        /** @minItems 1 */
+        userIds: number[];
+        role: "ADMIN" | "MEMBER";
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          addedUserIds: number[];
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/departments/add-users`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags departments
+     * @name UpdateDepartmentUser
+     * @summary Change a member's role in the department
+     * @request POST:/departments/update-user
+     */
+    updateDepartmentUser: (
+      data: {
+        handler: {
+          targetDepartmentId: number;
+        };
+        userId: number;
+        role: "ADMIN" | "MEMBER";
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          userId: number;
+          role: "ADMIN" | "MEMBER";
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/departments/update-user`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags departments
+     * @name RemoveDepartmentUser
+     * @summary Remove a member from the department (they stay in the organization)
+     * @request POST:/departments/remove-user
+     */
+    removeDepartmentUser: (
+      data: {
+        handler: {
+          targetDepartmentId: number;
+        };
+        userId: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          userId: number;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/departments/remove-user`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+  };
+  internal = {
+    /**
+     * No description
+     *
+     * @tags internal
+     * @name InternalListUsers
+     * @summary [dev] Search/filter users, with their organization memberships
+     * @request POST:/internal/users/list
+     */
+    internalListUsers: (
+      data: {
+        page?: number;
+        search?: string;
+        organizationId?: number;
+        organizationRole?: "ADMIN" | "MEMBER";
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          items: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+            /** @maxLength 255 */
+            email: string;
+            role: "CUSTOMER" | "STAFF";
+            blocked: boolean;
+            creationTimestamp: any;
+            organizationUsers: {
+              /**
+               * @min -2147483648
+               * @max 2147483647
+               */
+              id: number;
+              /**
+               * @min -2147483648
+               * @max 2147483647
+               */
+              organizationId: number;
+              role: "ADMIN" | "MEMBER";
+              blocked: boolean;
+              creationTimestamp: any;
+              organization: {
+                /**
+                 * @min -2147483648
+                 * @max 2147483647
+                 */
+                id: number;
+                /** @maxLength 255 */
+                name: string;
+                creationTimestamp: any;
+              };
+              departmentUsers: {
+                /**
+                 * @min -2147483648
+                 * @max 2147483647
+                 */
+                id: number;
+                /**
+                 * @min -2147483648
+                 * @max 2147483647
+                 */
+                departmentId: number;
+                role: "ADMIN" | "MEMBER";
+                creationTimestamp: any;
+                department: {
+                  /**
+                   * @min -2147483648
+                   * @max 2147483647
+                   */
+                  id: number;
+                  /**
+                   * @min -2147483648
+                   * @max 2147483647
+                   */
+                  organizationId: number;
+                  /** @maxLength 255 */
+                  name: string;
+                  creationTimestamp: any;
+                };
+              }[];
+            }[];
+          }[];
+          pagination: {
+            page: number;
+            totalPages: number;
+            totalItems: number;
+            nItems: number;
+          };
+        },
+        any
+      >({
+        path: `/internal/users/list`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags internal
+     * @name InternalListOrganizations
+     * @summary [dev] Get all organizations
+     * @request POST:/internal/organizations/list
+     */
+    internalListOrganizations: (data: object, params: RequestParams = {}) =>
+      this.request<
+        {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          id: number;
+          /** @maxLength 255 */
+          name: string;
+          creationTimestamp: any;
+        }[],
+        any
+      >({
+        path: `/internal/organizations/list`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags internal
+     * @name InternalLoginAsUser
+     * @summary [dev] Log in as any user, no password check
+     * @request POST:/internal/users/login-as
+     */
+    internalLoginAsUser: (
+      data: {
+        userId: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          id: number;
+          /** @maxLength 255 */
+          name: string;
+          /** @maxLength 255 */
+          email: string;
+          role: "CUSTOMER" | "STAFF";
+          blocked: boolean;
+          creationTimestamp: any;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/internal/users/login-as`,
         method: "POST",
         body: data,
         type: ContentType.Json,

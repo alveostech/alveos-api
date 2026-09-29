@@ -19,7 +19,7 @@ export default (server: JsonSchemaFastifyInstance) => {
     schema: {
       tags: ["organizations"],
       operationId: "listOrganizationUsers",
-      summary: "Get the users belonging to an organization, with their membership role",
+      summary: "Get the users belonging to an organization, with their membership role, block state and departments",
       body: {
         type: "object",
         properties: {
@@ -68,16 +68,28 @@ export default (server: JsonSchemaFastifyInstance) => {
           orderBy: sorter ? [sorter] : undefined,
         },
         {
-          with: { organizationUsers: { where: { organizationId: targetOrganizationId }, columns: { role: true } } },
+          with: {
+            organizationUsers: {
+              where: { organizationId: targetOrganizationId },
+              columns: { role: true, blocked: true },
+              with: {
+                departmentUsers: {
+                  columns: { role: true },
+                  with: { department: { columns: { id: true, name: true } } },
+                },
+              },
+            },
+          },
         },
       )
 
-      const users = items.flatMap(({ organizationUsers, passwordHash: _passwordHash, ...publicUser }) => {
+      const users = items.flatMap(({ organizationUsers, passwordHash: _passwordHash, blocked: _accountBlocked, ...publicUser }) => {
         const membership = organizationUsers[0]
         if (!membership) {
           return []
         }
-        return [{ ...publicUser, role: membership.role }]
+        const departments = membership.departmentUsers.map(({ role, department }) => ({ ...department, role }))
+        return [{ ...publicUser, role: membership.role, blocked: membership.blocked, departments }]
       })
 
       return reply.send({ items: users, pagination })

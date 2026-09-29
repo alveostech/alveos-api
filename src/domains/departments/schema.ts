@@ -1,20 +1,35 @@
 import { departmentsTable } from "$schemas/DepartmentsTable"
 import { usersTable } from "$schemas/UsersTable"
 import { departmentUsersTable } from "$schemas/DepartmentUsersTable"
+import { organizationUsersTable } from "$schemas/OrganizationUsersTable"
 import { selectSchema, zodToJsonSchema } from "$utils/drizzle/jsonSchema"
+import { z } from "zod"
 
 const departmentSelectSchema = selectSchema(departmentsTable)
 const userSelectSchema = selectSchema(usersTable)
 const departmentUserSelectSchema = selectSchema(departmentUsersTable)
+const organizationUserSelectSchema = selectSchema(organizationUsersTable)
 
 export const departmentSchema = zodToJsonSchema("departmentSchema", departmentSelectSchema)
 
-// a member of a department: public user fields + their membership role, membership itself hidden
-export const departmentUserPublicSchema = zodToJsonSchema(
-  "departmentUserPublicSchema",
-  userSelectSchema.omit({ passwordHash: true }).extend({
-    role: departmentUserSelectSchema.shape.role,
+// a department as listed on the organization page: its fields + how many members it has and who its admins are
+// (members blocked in the organization are left out of both, since they have no access)
+export const departmentSummarySchema = zodToJsonSchema(
+  "departmentSummarySchema",
+  departmentSelectSchema.extend({
+    memberCount: z.number(),
+    admins: z.array(userSelectSchema.pick({ id: true, name: true })),
   }),
 )
 
-export const schemas = [departmentSchema, departmentUserPublicSchema]
+// a member of a department: public user fields + their department role, membership itself hidden.
+// `blocked` is the org-scoped one (OrganizationUsers.blocked), as in organizationUserPublicSchema
+export const departmentUserPublicSchema = zodToJsonSchema(
+  "departmentUserPublicSchema",
+  userSelectSchema.omit({ passwordHash: true, blocked: true }).extend({
+    role: departmentUserSelectSchema.shape.role,
+    blocked: organizationUserSelectSchema.shape.blocked,
+  }),
+)
+
+export const schemas = [departmentSchema, departmentSummarySchema, departmentUserPublicSchema]

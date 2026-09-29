@@ -1,19 +1,32 @@
 import { organizationsTable } from "$schemas/OrganizationsTable"
 import { usersTable } from "$schemas/UsersTable"
 import { organizationUsersTable } from "$schemas/OrganizationUsersTable"
+import { departmentsTable } from "$schemas/DepartmentsTable"
+import { departmentUsersTable } from "$schemas/DepartmentUsersTable"
 import { selectSchema, zodToJsonSchema } from "$utils/drizzle/jsonSchema"
+import { z } from "zod"
 
 const organizationSelectSchema = selectSchema(organizationsTable)
 const userSelectSchema = selectSchema(usersTable)
 const organizationUserSelectSchema = selectSchema(organizationUsersTable)
+const departmentSelectSchema = selectSchema(departmentsTable)
+const departmentUserSelectSchema = selectSchema(departmentUsersTable)
 
 export const organizationSchema = zodToJsonSchema("organizationSchema", organizationSelectSchema)
 
-// a member of an organization: public user fields + their membership role, membership itself hidden
+// a member of an organization: public user fields + their membership role/block, membership itself hidden.
+// `blocked` is the org-scoped one (OrganizationUsers.blocked), the account-wide Users.blocked is omitted
+// so the two can't be confused
 export const organizationUserPublicSchema = zodToJsonSchema(
   "organizationUserPublicSchema",
-  userSelectSchema.omit({ passwordHash: true }).extend({
+  userSelectSchema.omit({ passwordHash: true, blocked: true }).extend({
     role: organizationUserSelectSchema.shape.role,
+    blocked: organizationUserSelectSchema.shape.blocked,
+    departments: z.array(
+      departmentSelectSchema.pick({ id: true, name: true }).extend({
+        role: departmentUserSelectSchema.shape.role,
+      }),
+    ),
   }),
 )
 
