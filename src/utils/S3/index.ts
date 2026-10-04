@@ -2,6 +2,7 @@ import bucketConfigs from "$config/buckets"
 import type { S3Client } from "@aws-sdk/client-s3"
 import { join } from "path"
 import S3BucketClient from "./S3Bucket"
+import defaultS3Client from "./client"
 import type { BucketConfigEntry } from "./types"
 
 type BucketConfigs = typeof bucketConfigs
@@ -16,7 +17,7 @@ function S3<N extends BucketSlug>(
   const config = bucketConfigs[slug] as BucketConfigEntry
   const bucket = new S3BucketClient({
     bucketName: config.bucketName,
-    s3Client,
+    s3Client: s3Client ?? defaultS3Client,
   })
 
   const resolveKey = (...args: KeyArgs<N>) => {

@@ -30,6 +30,16 @@ const serviceConfigs = {
     pk: (id: number) => ({ id }),
     defaultOrder: ["id"],
   }),
+  knowledgeFolders: CrudMixin({
+    target: "knowledgeFoldersTable",
+    pk: (id: number) => ({ id }),
+    defaultOrder: ["name"],
+  }),
+  knowledgeItems: CrudMixin({
+    target: "knowledgeItemsTable",
+    pk: (id: number) => ({ id }),
+    defaultOrder: ["title"],
+  }),
 }
 
 export default serviceConfigs

@@ -13,6 +13,13 @@ export const envSchema = z.object({
   SESSION_MAX_AGE_DAYS: z.coerce.number().default(7),
   AUTH_PASSWORD_PEPPER: z.string(),
   CORS_ORIGIN: z.string().default("http://localhost:3000"),
+  // Local MinIO only; unset on AWS, where the SDK resolves endpoint and credentials (IAM role) itself
+  S3_ENDPOINT: z.url().optional(),
+  S3_REGION: z.string().default("eu-central-1"),
+  // Credentials for the local MinIO, used only together with S3_ENDPOINT
+  MINIO_ROOT_USER: z.string().optional(),
+  MINIO_ROOT_PASSWORD: z.string().optional(),
+  KNOWLEDGE_BUCKET_NAME: z.string().default("knowledge-documents"),
 })
 
 export type Env = z.infer<typeof envSchema>
