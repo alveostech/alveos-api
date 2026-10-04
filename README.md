@@ -28,7 +28,7 @@ cd alveos-api
 2. Install dependencies
 
 ```bash
-npm install
+pnpm install
 ```
 
 3. Copy `.env.sample` to `.env` and adjust the values if needed (the defaults work with the `docker-compose.yml` services as-is)
@@ -46,16 +46,16 @@ docker compose up -d
 5. Apply database migrations
 
 ```bash
-npm run migrate
+pnpm migrate
 ```
 
 6. Run the development server
 
 ```bash
-npm run dev
+pnpm dev
 ```
 
-The server is now listening on `http://localhost:8000`. `npm run dev` watches `src/` and restarts on changes (via `nodemon`); use `npm start` instead for a single run without watching.
+The server is now listening on `http://localhost:8000`. `pnpm dev` watches `src/` and restarts on changes (via `nodemon`); use `pnpm start` instead for a single run without watching.
 
 ## Usage
 
@@ -76,7 +76,7 @@ Domain routes (everything under `/users`) follow a POST-only, action-named conve
 The repository includes a script to generate an SDK based on the OpenAPI schema. To generate the SDK, run the following command:
 
 ```bash
-npm run generate:sdk
+pnpm generate:sdk
 ```
 
 This command generates the sdk file in `sdk/api.ts` that contains all the routes and types defined in the OpenAPI schema.
@@ -94,13 +94,13 @@ Postgres itself and the initial migration are covered in [Setup](#setup) above. 
 - After changing a schema in `src/schemas/`, generate a new migration:
 
 ```bash
-npm run makemigrations
+pnpm makemigrations
 ```
 
 - Inspect the database with Drizzle Studio:
 
 ```bash
-npm run studio
+pnpm studio
 ```
 
 ## Object storage
@@ -116,7 +116,7 @@ MinIO exposes the S3 API on `MINIO_API_PORT` (default `9000`) and the web consol
 To run the tests, use the following command:
 
 ```bash
-npm test
+pnpm test
 ```
 
 ## Linting
@@ -124,8 +124,8 @@ npm test
 The repository uses [ESLint](https://eslint.org/) with the same rule set as the Polarity v2 monorepo boilerplate (`typescript-eslint` strict type-checked + `@stylistic`), with JSX-specific rules dropped since this repo has no JSX.
 
 ```bash
-npm run lint
-npm run lint:fix
+pnpm lint
+pnpm lint:fix
 ```
 
 ## Additional Key Resources
