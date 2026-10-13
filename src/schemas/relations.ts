@@ -98,6 +98,7 @@ const relations = defineRelations(schemas, r => ({
       to: r.usersTable.id,
     }),
   },
+  oidcModelsTable: {},
 }))
 
 export default relations

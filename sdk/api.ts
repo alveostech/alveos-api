@@ -350,6 +350,26 @@ export interface KnowledgeArticleSchema {
   content: string;
 }
 
+export interface OauthInteractionSchema {
+  uid: string;
+  prompt: "login" | "consent";
+  client: {
+    id: string;
+    name: string;
+  };
+  scopes: (
+    | "users:read"
+    | "organizations:read"
+    | "departments:read"
+    | "knowledge:read"
+    | "knowledge:write"
+  )[];
+}
+
+export interface OauthRedirectSchema {
+  redirectTo: string;
+}
+
 import type {
   AxiosInstance,
   AxiosRequestConfig,
@@ -2871,6 +2891,147 @@ export class Api<
         }
       >({
         path: `/knowledge/websites/create`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+  };
+  oauth = {
+    /**
+     * No description
+     *
+     * @tags oauth
+     * @name GetOauthInteractionDetails
+     * @summary Get the pending OAuth authorization request (client, prompt, scopes to consent to)
+     * @request POST:/oauth/interaction/details
+     */
+    getOauthInteractionDetails: (
+      data: {
+        uid: string;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          uid: string;
+          prompt: "login" | "consent";
+          client: {
+            id: string;
+            name: string;
+          };
+          scopes: (
+            | "users:read"
+            | "organizations:read"
+            | "departments:read"
+            | "knowledge:read"
+            | "knowledge:write"
+          )[];
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/oauth/interaction/details`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags oauth
+     * @name LoginOauthInteraction
+     * @summary Complete the login prompt of an OAuth authorization request with the signed-in user
+     * @request POST:/oauth/interaction/login
+     */
+    loginOauthInteraction: (
+      data: {
+        uid: string;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          redirectTo: string;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/oauth/interaction/login`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags oauth
+     * @name ConsentOauthInteraction
+     * @summary Grant the client the selected scopes and reject the others
+     * @request POST:/oauth/interaction/consent
+     */
+    consentOauthInteraction: (
+      data: {
+        uid: string;
+        /** @uniqueItems true */
+        scopes: (
+          | "users:read"
+          | "organizations:read"
+          | "departments:read"
+          | "knowledge:read"
+          | "knowledge:write"
+        )[];
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          redirectTo: string;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/oauth/interaction/consent`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags oauth
+     * @name AbortOauthInteraction
+     * @summary Deny an OAuth authorization request: the client gets an access_denied error
+     * @request POST:/oauth/interaction/abort
+     */
+    abortOauthInteraction: (
+      data: {
+        uid: string;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          redirectTo: string;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/oauth/interaction/abort`,
         method: "POST",
         body: data,
         type: ContentType.Json,

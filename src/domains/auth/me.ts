@@ -1,9 +1,7 @@
 import { userWithOrganizationsSchema } from "$domains/users/schema"
+import { getUserWithOrganizations } from "$domains/users/userWithOrganizations"
 import { JsonSchemaFastifyInstance } from "$types"
 import { requireAuth } from "$utils/auth/securityHook"
-import service from "$utils/service"
-
-const usersService = service("users")
 
 export default (server: JsonSchemaFastifyInstance) => {
   server.route({
@@ -36,18 +34,7 @@ export default (server: JsonSchemaFastifyInstance) => {
         return reply.status(401).send({ message: "Unauthorized" })
       }
 
-      const user = await usersService.getOrFail(req.user.id, {
-        with: {
-          // blocked memberships are hidden: the organization shouldn't appear in the switcher
-          organizationUsers: {
-            where: { blocked: false },
-            with: {
-              organization: true,
-              departmentUsers: { with: { department: true } },
-            },
-          },
-        },
-      })
+      const user = await getUserWithOrganizations(req.user.id)
       return reply.send(user)
     },
   })

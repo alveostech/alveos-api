@@ -9,9 +9,12 @@ import { hashPassword } from "$utils/auth/password"
 // `login` must be captured and replayed manually on subsequent calls.
 let sessionCookie: string | undefined
 
+// Cookies passed on a single call (e.g. the OIDC provider's `_interaction`) are kept next to the session.
 client.instance.interceptors.request.use(config => {
-  if (sessionCookie) {
-    config.headers.set("Cookie", sessionCookie)
+  const callCookies = config.headers.get("Cookie")
+  const cookies = [sessionCookie, typeof callCookies === "string" ? callCookies : undefined].filter(Boolean)
+  if (cookies.length) {
+    config.headers.set("Cookie", cookies.join("; "))
   }
   return config
 })

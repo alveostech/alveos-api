@@ -1,6 +1,7 @@
 import { lt } from "drizzle-orm"
 import { db } from "$utils/drizzle"
 import { sessionsTable } from "$schemas/SessionsTable"
+import { deleteExpiredOidcModels } from "$utils/oidc/DrizzleOidcAdapter"
 
 const CLEANUP_INTERVAL_MS = 60 * 60 * 1000
 
@@ -10,10 +11,14 @@ export const deleteExpiredSessions = async() => {
   return deleted.length
 }
 
-/** Runs the cleanup now and then hourly; a failed run is logged and retried at the next one. */
+/**
+ * Runs the cleanup (app sessions and OIDC models) now and then hourly; a failed run is logged and
+ * retried at the next one.
+ */
 export const startExpiredSessionsCleanup = () => {
   const run = () => {
     deleteExpiredSessions().catch((error: unknown) => console.error("Expired sessions cleanup failed", error))
+    deleteExpiredOidcModels().catch((error: unknown) => console.error("Expired OIDC models cleanup failed", error))
   }
   run()
   // doesn't keep the process alive on its own

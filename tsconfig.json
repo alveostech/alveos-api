@@ -52,6 +52,9 @@
       "$i18n/*": [
         "./src/i18n/*"
       ],
+      "$mcp/*": [
+        "./src/mcp/*"
+      ],
     },
     "resolveJsonModule": true,
     "skipLibCheck": true,

@@ -25,6 +25,12 @@ export const envSchema = z.object({
   KNOWLEDGE_BUCKET_NAME: z.string().default("knowledge-documents"),
   // Emails: links in them point to the frontend at APP_BASE_URL
   APP_BASE_URL: z.url(),
+  // Public URL of this API: the OIDC issuer and the MCP resource are built on it
+  API_BASE_URL: z.url(),
+  // RS256 private key (PEM) signing the OIDC/MCP access tokens; escaped "\n"s are accepted for one-line values
+  OIDC_PRIVATE_KEY: z.string().transform(value => value.replace(/\\n/g, "\n")),
+  // Comma-separated keys signing the OIDC provider's cookies; the first one signs, all of them verify
+  OIDC_COOKIE_KEYS: z.string().transform(value => value.split(",").map(key => key.trim()).filter(Boolean)).pipe(z.array(z.string()).min(1)),
   EMAIL_FROM: z.string(),
   // SES region on AWS (credentials from the IAM role); locally emails go to MailHog instead
   AWS_REGION: z.string().default("eu-central-1"),

@@ -12,6 +12,10 @@ import type { JsonSchemaToTsProvider } from "@fastify/type-provider-json-schema-
 import registerDocsRoute from "$routes/docs"
 import registerHealthRoute from "$routes/health"
 import registerSchemaRoute from "$routes/schema"
+import registerOauthMetadataRoutes from "$routes/oauthMetadata"
+
+// MCP
+import registerMcpServer from "$mcp/server"
 
 // DOMAINS
 import registerUsersDomain from "$domains/users/router"
@@ -20,6 +24,7 @@ import registerInternalDomain from "$domains/internal/router"
 import registerOrganizationsDomain from "$domains/organizations/router"
 import registerDepartmentsDomain from "$domains/departments/router"
 import registerKnowledgeDomain from "$domains/knowledge/router"
+import registerOauthDomain from "$domains/oauth/router"
 
 import env from "$env"
 import service from "$utils/service"
@@ -27,6 +32,7 @@ import DrizzleSessionStore from "$utils/auth/sessionStore"
 import { securityHook } from "$utils/auth/securityHook"
 import { AUTH_MARKER_COOKIE, clearAuthMarkerCookie, setAuthMarkerCookie } from "$utils/auth/authMarkerCookie"
 import { startExpiredSessionsCleanup } from "$utils/auth/sessionCleanup"
+import { registerOidcProvider } from "$utils/oidc/provider"
 import { DEFAULT_LOCALE, parseAcceptLanguage } from "$utils/i18n"
 import S3, { bucketConfigs } from "$utils/S3"
 
@@ -39,6 +45,9 @@ server.register(fastifyStatic, {
 server.decorateRequest("user", null)
 
 void (async() => {
+  // first: the OIDC provider answers its own requests, before the hooks below (CORS, session) run
+  await registerOidcProvider(server)
+
   await server.register(fastifyCors, {
     origin: env.CORS_ORIGIN,
     credentials: true,
@@ -113,6 +122,10 @@ void (async() => {
   registerDocsRoute(server)
   registerHealthRoute(server)
   registerSchemaRoute(server)
+  registerOauthMetadataRoutes(server)
+
+  /* MCP server (Bearer access tokens from the OIDC provider) */
+  registerMcpServer(server)
 
   /* Domain routes and schemas */
   registerUsersDomain(server)
@@ -120,6 +133,7 @@ void (async() => {
   registerOrganizationsDomain(server)
   registerDepartmentsDomain(server)
   registerKnowledgeDomain(server)
+  registerOauthDomain(server)
 
   if (env.ENVIRONMENT === "local") {
     registerInternalDomain(server)
