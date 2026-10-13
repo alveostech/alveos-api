@@ -1,15 +1,14 @@
 import { userPublicSchema } from "$domains/users/schema"
 import { JsonSchemaFastifyInstance } from "$types"
-import service from "$utils/service"
-import { verifyPassword } from "$utils/auth/password"
-import { setAuthMarkerCookie } from "$utils/auth/authMarkerCookie"
-
-const usersService = service("users")
+import { findUserByEmail } from "$utils/auth/email"
+import { verifyAgainstDummyHash, verifyPassword } from "$utils/auth/password"
+import { authRateLimit, tooManyRequestsSchema } from "$utils/auth/rateLimit"
 
 export default (server: JsonSchemaFastifyInstance) => {
   server.route({
     method: "POST",
     url: "/login",
+    config: { rateLimit: authRateLimit },
     schema: {
       tags: ["auth"],
       operationId: "login",
@@ -32,32 +31,32 @@ export default (server: JsonSchemaFastifyInstance) => {
           required: ["message"],
           additionalProperties: false,
         },
+        429: tooManyRequestsSchema,
       },
     },
     handler: async(req, reply) => {
       const { email, password } = req.body
 
-      const invalid = () => reply.status(401).send({ message: "Invalid email or password" })
+      const user = await findUserByEmail(email)
 
-      const [user] = await usersService.list({ where: { email }, limit: 1 })
-      if (!user || !user.passwordHash) {
-        return invalid()
+      // Always pay for one argon2 verification, even without an account to check against:
+      // answering faster for unknown emails would tell which ones are registered.
+      const validPassword = user?.passwordHash
+        ? await verifyPassword(user.passwordHash, password)
+        : await verifyAgainstDummyHash(password)
+
+      if (!user || !validPassword || user.blocked) {
+        return reply.status(401).send({ message: "Invalid email or password" })
       }
 
-      if (user.blocked) {
-        return invalid()
-      }
-
-      const validPassword = await verifyPassword(user.passwordHash, password)
-      if (!validPassword) {
-        return invalid()
-      }
-
+      // a fresh session id at every login, so an id known before it (session fixation) is worthless after
+      // (saved by the session plugin when the reply is sent: saving here too would make it send a
+      // stray Set-Cookie clearing the old id next to the new one)
+      await req.session.regenerate()
       req.session.userId = user.id
-      await req.session.save()
-      setAuthMarkerCookie(reply)
 
-      return reply.send(user)
+      const { passwordHash: _passwordHash, ...publicUser } = user
+      return reply.send(publicUser)
     },
   })
 }

@@ -829,7 +829,15 @@ export class Api<
      */
     signup: (
       data: {
+        /**
+         * @maxLength 255
+         * @pattern \S
+         */
         name: string;
+        /**
+         * @format email
+         * @maxLength 255
+         */
         email: string;
         /** @minLength 8 */
         password: string;
@@ -1033,7 +1041,9 @@ export class Api<
             }[];
           }[];
         },
-        any
+        {
+          message: string;
+        }
       >({
         path: `/auth/me`,
         method: "POST",
@@ -2834,6 +2844,35 @@ export class Api<
         }
       >({
         path: `/internal/users/login-as`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags internal
+     * @name InternalSendSampleEmail
+     * @summary [dev] Send the sample email (in the request's Accept-Language) to check rendering and delivery
+     * @request POST:/internal/emails/send-sample
+     */
+    internalSendSampleEmail: (
+      data: {
+        /** @format email */
+        to: string;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          message: string;
+        },
+        any
+      >({
+        path: `/internal/emails/send-sample`,
         method: "POST",
         body: data,
         type: ContentType.Json,

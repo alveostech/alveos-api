@@ -1,4 +1,5 @@
-import { boolean, pgEnum, pgTable, serial, timestamp, varchar } from "drizzle-orm/pg-core"
+import { sql } from "drizzle-orm"
+import { boolean, pgEnum, pgTable, serial, timestamp, uniqueIndex, varchar } from "drizzle-orm/pg-core"
 import { ACCOUNT_ROLE, AVATAR_COLOR } from "$types/users"
 
 export const userRoleEnum = pgEnum("USER_ROLE", [ACCOUNT_ROLE.CUSTOMER, ACCOUNT_ROLE.STAFF])
@@ -24,7 +25,10 @@ export const usersTable = pgTable("Users", {
   // signup picks one at random; accounts created before the column existed are BLUE
   avatarColor: avatarColorEnum().notNull().default(AVATAR_COLOR.BLUE),
   creationTimestamp: timestamp({ withTimezone: true }).notNull().defaultNow(),
-})
+}, table => [
+  // one account per email in any case — see `findUserByEmail`
+  uniqueIndex("Users_email_lower_unique").on(sql`lower(${table.email})`),
+])
 
 export type UserSchema = typeof usersTable.$inferSelect
 export type NewUserSchema = typeof usersTable.$inferInsert

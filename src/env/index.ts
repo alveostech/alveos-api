@@ -8,11 +8,14 @@ export const envSchema = z.object({
   POSTGRES_PASSWORD: z.string(),
   POSTGRES_DB: z.string(),
   PORT: z.coerce.number().default(8000),
-  ENVIRONMENT: z.enum(["local", "production"]).default("local"),
+  // no default: "local" registers the dev-only routes (e.g. log in as anyone), so it must never be implied
+  ENVIRONMENT: z.enum(["local", "production"]),
   SESSION_SECRET: z.string(),
   SESSION_MAX_AGE_DAYS: z.coerce.number().default(7),
   AUTH_PASSWORD_PEPPER: z.string(),
   CORS_ORIGIN: z.string().default("http://localhost:3000"),
+  // login and signup attempts per IP per 15 minutes; raise it locally, where the tests log in a lot
+  AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
   // Local MinIO only; unset on AWS, where the SDK resolves endpoint and credentials (IAM role) itself
   S3_ENDPOINT: z.url().optional(),
   S3_REGION: z.string().default("eu-central-1"),
@@ -20,6 +23,15 @@ export const envSchema = z.object({
   MINIO_ROOT_USER: z.string().optional(),
   MINIO_ROOT_PASSWORD: z.string().optional(),
   KNOWLEDGE_BUCKET_NAME: z.string().default("knowledge-documents"),
+  // Emails: links in them point to the frontend at APP_BASE_URL
+  APP_BASE_URL: z.url(),
+  EMAIL_FROM: z.string(),
+  // SES region on AWS (credentials from the IAM role); locally emails go to MailHog instead
+  AWS_REGION: z.string().default("eu-central-1"),
+  MAILHOG_HOST: z.string().default("127.0.0.1"),
+  MAILHOG_SMTP_PORT: z.coerce.number().default(1025),
+  // MailHog's inbox and API (the tests read the emails sent through it)
+  MAILHOG_UI_PORT: z.coerce.number().default(8025),
 })
 
 export type Env = z.infer<typeof envSchema>

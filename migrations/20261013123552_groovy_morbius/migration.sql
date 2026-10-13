@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "Users_email_lower_unique" ON "Users" (lower("email"));

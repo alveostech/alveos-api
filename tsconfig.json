@@ -46,6 +46,12 @@
       "$sdk": [
         "./sdk/client.ts"
       ],
+      "$emails/*": [
+        "./src/emails/*"
+      ],
+      "$i18n/*": [
+        "./src/i18n/*"
+      ],
     },
     "resolveJsonModule": true,
     "skipLibCheck": true,
@@ -58,6 +64,9 @@
     "incremental": true,
     "tsBuildInfoFile": ".tsbuildinfo",
     "sourceRoot": "/",
+    // only the email templates (src/emails) use JSX, rendered by react-email
+    "jsx": "react-jsx",
+    "jsxImportSource": "react",
   },
   "include": [
     "**/*.ts",

@@ -3,7 +3,11 @@
     "allow": [
       "Read(//Users/davideantipa/.claude/**)",
       "Bash(npm run *)",
-      "Bash(echo \"exit:$?\")"
+      "Bash(echo \"exit:$?\")",
+      "Bash(cd ~/repo/avis-monolith; cat src/config/jobQueues.ts src/config/buckets.ts; grep -rln \"jobQueues\\\\|jobQueue\\(\" src | head; grep -n \"pg-boss\\\\|bullmq\\\\|graphile\\\\|queue\" package.json)",
+      "Read(//Users/davideantipa/repo/avis-monolith/**)",
+      "Bash(cd ~/repo/avis-monolith; grep -n \"sendTemplateEmail\\\\|jwt\\\\|sign\\(\\\\|verify\\(\\\\|token\\\\|ResetPassword\\\\|InviteUser\\\\|expires\" src/routers/authRouter.tsx src/routers/usersRouter.tsx | head -50; cat src/config/jwt.ts)",
+      "Bash(cd ~/repo/avis-monolith; sed -n 30,60p src/routers/authRouter.tsx; sed -n 460,630p src/routers/authRouter.tsx; sed -n 850,900p src/routers/usersRouter.tsx)"
     ],
     "additionalDirectories": [
       "/Users/davideantipa/.claude/alveos-claude-guidelines/frontend/components"

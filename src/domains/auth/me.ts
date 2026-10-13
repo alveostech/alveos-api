@@ -21,11 +21,19 @@ export default (server: JsonSchemaFastifyInstance) => {
       },
       response: {
         200: userWithOrganizationsSchema,
+        401: {
+          type: "object",
+          properties: {
+            message: { type: "string" },
+          },
+          required: ["message"],
+          additionalProperties: false,
+        },
       },
     },
     handler: async(req, reply) => {
       if (!req.user) {
-        return reply.status(401).send()
+        return reply.status(401).send({ message: "Unauthorized" })
       }
 
       const user = await usersService.getOrFail(req.user.id, {

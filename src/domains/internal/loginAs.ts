@@ -1,7 +1,6 @@
 import { userPublicSchema } from "$domains/users/schema"
 import { JsonSchemaFastifyInstance } from "$types"
 import service from "$utils/service"
-import { setAuthMarkerCookie } from "$utils/auth/authMarkerCookie"
 
 const usersService = service("users")
 
@@ -53,9 +52,9 @@ export default (server: JsonSchemaFastifyInstance) => {
         return reply.status(403).send({ message: "User is blocked" })
       }
 
+      // saved by the session plugin when the reply is sent (see login)
+      await req.session.regenerate()
       req.session.userId = user.id
-      await req.session.save()
-      setAuthMarkerCookie(reply)
 
       return reply.send(user)
     },

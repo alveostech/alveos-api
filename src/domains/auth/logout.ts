@@ -1,12 +1,11 @@
 import { JsonSchemaFastifyInstance } from "$types"
-import { requireAuth } from "$utils/auth/securityHook"
-import { clearAuthMarkerCookie } from "$utils/auth/authMarkerCookie"
 
 export default (server: JsonSchemaFastifyInstance) => {
   server.route({
     method: "POST",
     url: "/logout",
-    config: { security: requireAuth() },
+    // public on purpose: a client whose session already expired must still be able to log out,
+    // so the marker cookie it holds gets cleared (done for every response without a session)
     schema: {
       tags: ["auth"],
       operationId: "logout",
@@ -28,8 +27,9 @@ export default (server: JsonSchemaFastifyInstance) => {
       },
     },
     handler: async(req, reply) => {
-      await req.session.destroy()
-      clearAuthMarkerCookie(reply)
+      if (req.session.userId !== undefined) {
+        await req.session.destroy()
+      }
       return reply.send({ message: "Logged out" })
     },
   })

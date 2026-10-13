@@ -11,6 +11,16 @@ const relations = defineRelations(schemas, r => ({
       from: r.usersTable.id,
       to: r.organizationUsersTable.userId,
     }),
+    codes: r.many.codesTable({
+      from: r.usersTable.id,
+      to: r.codesTable.userId,
+    }),
+  },
+  codesTable: {
+    user: r.one.usersTable({
+      from: r.codesTable.userId,
+      to: r.usersTable.id,
+    }),
   },
   sessionsTable: {
     user: r.one.usersTable({

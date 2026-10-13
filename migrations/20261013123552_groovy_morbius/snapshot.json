@@ -1,0 +1,1296 @@
+{
+  "version": "8",
+  "dialect": "postgres",
+  "id": "c8e35ed5-cd4b-44ce-8631-59a093d3e5e8",
+  "prevIds": [
+    "f8223b04-cd56-4fe6-b9a3-8bbc070f06d1"
+  ],
+  "ddl": [
+    {
+      "values": [
+        "BLUE",
+        "CYAN",
+        "VIOLET",
+        "PINK",
+        "EMERALD",
+        "ORANGE",
+        "SKY",
+        "PURPLE"
+      ],
+      "name": "AVATAR_COLOR",
+      "entityType": "enums",
+      "schema": "public"
+    },
+    {
+      "values": [
+        "CUSTOMER",
+        "STAFF"
+      ],
+      "name": "USER_ROLE",
+      "entityType": "enums",
+      "schema": "public"
+    },
+    {
+      "values": [
+        "ADMIN",
+        "MEMBER"
+      ],
+      "name": "ORGANIZATION_USER_ROLE",
+      "entityType": "enums",
+      "schema": "public"
+    },
+    {
+      "values": [
+        "ADMIN",
+        "MEMBER"
+      ],
+      "name": "DEPARTMENT_USER_ROLE",
+      "entityType": "enums",
+      "schema": "public"
+    },
+    {
+      "values": [
+        "PENDING",
+        "READY"
+      ],
+      "name": "KNOWLEDGE_DOCUMENT_STATUS",
+      "entityType": "enums",
+      "schema": "public"
+    },
+    {
+      "values": [
+        "ARTICLE",
+        "DOCUMENT",
+        "WEBSITE"
+      ],
+      "name": "KNOWLEDGE_ITEM_TYPE",
+      "entityType": "enums",
+      "schema": "public"
+    },
+    {
+      "isRlsEnabled": false,
+      "name": "Users",
+      "entityType": "tables",
+      "schema": "public"
+    },
+    {
+      "isRlsEnabled": false,
+      "name": "Sessions",
+      "entityType": "tables",
+      "schema": "public"
+    },
+    {
+      "isRlsEnabled": false,
+      "name": "Organizations",
+      "entityType": "tables",
+      "schema": "public"
+    },
+    {
+      "isRlsEnabled": false,
+      "name": "OrganizationUsers",
+      "entityType": "tables",
+      "schema": "public"
+    },
+    {
+      "isRlsEnabled": false,
+      "name": "Departments",
+      "entityType": "tables",
+      "schema": "public"
+    },
+    {
+      "isRlsEnabled": false,
+      "name": "DepartmentUsers",
+      "entityType": "tables",
+      "schema": "public"
+    },
+    {
+      "isRlsEnabled": false,
+      "name": "KnowledgeFolders",
+      "entityType": "tables",
+      "schema": "public"
+    },
+    {
+      "isRlsEnabled": false,
+      "name": "KnowledgeItems",
+      "entityType": "tables",
+      "schema": "public"
+    },
+    {
+      "type": "serial",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "id",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "Users"
+    },
+    {
+      "type": "varchar(255)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "name",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "Users"
+    },
+    {
+      "type": "varchar(255)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "email",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "Users"
+    },
+    {
+      "type": "varchar(255)",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "passwordHash",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "Users"
+    },
+    {
+      "type": "USER_ROLE",
+      "typeSchema": "public",
+      "notNull": true,
+      "dimensions": 0,
+      "default": "'CUSTOMER'",
+      "generated": null,
+      "identity": null,
+      "name": "role",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "Users"
+    },
+    {
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "false",
+      "generated": null,
+      "identity": null,
+      "name": "blocked",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "Users"
+    },
+    {
+      "type": "AVATAR_COLOR",
+      "typeSchema": "public",
+      "notNull": true,
+      "dimensions": 0,
+      "default": "'BLUE'",
+      "generated": null,
+      "identity": null,
+      "name": "avatarColor",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "Users"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "name": "creationTimestamp",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "Users"
+    },
+    {
+      "type": "varchar(128)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "id",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "Sessions"
+    },
+    {
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "userId",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "Sessions"
+    },
+    {
+      "type": "jsonb",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "cookie",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "Sessions"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "expiresAt",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "Sessions"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "name": "createdAt",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "Sessions"
+    },
+    {
+      "type": "serial",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "id",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "Organizations"
+    },
+    {
+      "type": "varchar(255)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "name",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "Organizations"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "name": "creationTimestamp",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "Organizations"
+    },
+    {
+      "type": "serial",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "id",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "OrganizationUsers"
+    },
+    {
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "organizationId",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "OrganizationUsers"
+    },
+    {
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "userId",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "OrganizationUsers"
+    },
+    {
+      "type": "ORGANIZATION_USER_ROLE",
+      "typeSchema": "public",
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "role",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "OrganizationUsers"
+    },
+    {
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "false",
+      "generated": null,
+      "identity": null,
+      "name": "blocked",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "OrganizationUsers"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "name": "creationTimestamp",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "OrganizationUsers"
+    },
+    {
+      "type": "serial",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "id",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "Departments"
+    },
+    {
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "organizationId",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "Departments"
+    },
+    {
+      "type": "varchar(255)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "name",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "Departments"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "name": "creationTimestamp",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "Departments"
+    },
+    {
+      "type": "serial",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "id",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "DepartmentUsers"
+    },
+    {
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "departmentId",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "DepartmentUsers"
+    },
+    {
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "organizationUserId",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "DepartmentUsers"
+    },
+    {
+      "type": "DEPARTMENT_USER_ROLE",
+      "typeSchema": "public",
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "role",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "DepartmentUsers"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "name": "creationTimestamp",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "DepartmentUsers"
+    },
+    {
+      "type": "serial",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "id",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "KnowledgeFolders"
+    },
+    {
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "organizationId",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "KnowledgeFolders"
+    },
+    {
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "departmentId",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "KnowledgeFolders"
+    },
+    {
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "parentId",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "KnowledgeFolders"
+    },
+    {
+      "type": "varchar(255)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "name",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "KnowledgeFolders"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "name": "creationTimestamp",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "KnowledgeFolders"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "name": "updateTimestamp",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "KnowledgeFolders"
+    },
+    {
+      "type": "serial",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "id",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "KnowledgeItems"
+    },
+    {
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "organizationId",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "KnowledgeItems"
+    },
+    {
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "departmentId",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "KnowledgeItems"
+    },
+    {
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "folderId",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "KnowledgeItems"
+    },
+    {
+      "type": "KNOWLEDGE_ITEM_TYPE",
+      "typeSchema": "public",
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "type",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "KnowledgeItems"
+    },
+    {
+      "type": "varchar(255)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "title",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "KnowledgeItems"
+    },
+    {
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "authorId",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "KnowledgeItems"
+    },
+    {
+      "type": "varchar(1024)",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "s3Key",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "KnowledgeItems"
+    },
+    {
+      "type": "varchar(255)",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "mimeType",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "KnowledgeItems"
+    },
+    {
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "size",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "KnowledgeItems"
+    },
+    {
+      "type": "KNOWLEDGE_DOCUMENT_STATUS",
+      "typeSchema": "public",
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "documentStatus",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "KnowledgeItems"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "content",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "KnowledgeItems"
+    },
+    {
+      "type": "varchar(2048)",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "url",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "KnowledgeItems"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "name": "creationTimestamp",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "KnowledgeItems"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "name": "updateTimestamp",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "KnowledgeItems"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "lower(\"email\")",
+          "isExpression": true,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": true,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "Users_email_lower_unique",
+      "entityType": "indexes",
+      "schema": "public",
+      "table": "Users"
+    },
+    {
+      "nameExplicit": false,
+      "columns": [
+        {
+          "value": "organizationId",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "departmentId",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "KnowledgeFolders_organizationId_departmentId_index",
+      "entityType": "indexes",
+      "schema": "public",
+      "table": "KnowledgeFolders"
+    },
+    {
+      "nameExplicit": false,
+      "columns": [
+        {
+          "value": "parentId",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "KnowledgeFolders_parentId_index",
+      "entityType": "indexes",
+      "schema": "public",
+      "table": "KnowledgeFolders"
+    },
+    {
+      "nameExplicit": false,
+      "columns": [
+        {
+          "value": "organizationId",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "departmentId",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "KnowledgeItems_organizationId_departmentId_index",
+      "entityType": "indexes",
+      "schema": "public",
+      "table": "KnowledgeItems"
+    },
+    {
+      "nameExplicit": false,
+      "columns": [
+        {
+          "value": "folderId",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "KnowledgeItems_folderId_index",
+      "entityType": "indexes",
+      "schema": "public",
+      "table": "KnowledgeItems"
+    },
+    {
+      "nameExplicit": false,
+      "columns": [
+        "userId"
+      ],
+      "schemaTo": "public",
+      "tableTo": "Users",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "name": "Sessions_userId_Users_id_fkey",
+      "entityType": "fks",
+      "schema": "public",
+      "table": "Sessions"
+    },
+    {
+      "nameExplicit": false,
+      "columns": [
+        "organizationId"
+      ],
+      "schemaTo": "public",
+      "tableTo": "Organizations",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "name": "OrganizationUsers_organizationId_Organizations_id_fkey",
+      "entityType": "fks",
+      "schema": "public",
+      "table": "OrganizationUsers"
+    },
+    {
+      "nameExplicit": false,
+      "columns": [
+        "userId"
+      ],
+      "schemaTo": "public",
+      "tableTo": "Users",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "name": "OrganizationUsers_userId_Users_id_fkey",
+      "entityType": "fks",
+      "schema": "public",
+      "table": "OrganizationUsers"
+    },
+    {
+      "nameExplicit": false,
+      "columns": [
+        "organizationId"
+      ],
+      "schemaTo": "public",
+      "tableTo": "Organizations",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "name": "Departments_organizationId_Organizations_id_fkey",
+      "entityType": "fks",
+      "schema": "public",
+      "table": "Departments"
+    },
+    {
+      "nameExplicit": false,
+      "columns": [
+        "departmentId"
+      ],
+      "schemaTo": "public",
+      "tableTo": "Departments",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "name": "DepartmentUsers_departmentId_Departments_id_fkey",
+      "entityType": "fks",
+      "schema": "public",
+      "table": "DepartmentUsers"
+    },
+    {
+      "nameExplicit": false,
+      "columns": [
+        "organizationUserId"
+      ],
+      "schemaTo": "public",
+      "tableTo": "OrganizationUsers",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "name": "DepartmentUsers_organizationUserId_OrganizationUsers_id_fkey",
+      "entityType": "fks",
+      "schema": "public",
+      "table": "DepartmentUsers"
+    },
+    {
+      "nameExplicit": false,
+      "columns": [
+        "organizationId"
+      ],
+      "schemaTo": "public",
+      "tableTo": "Organizations",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "name": "KnowledgeFolders_organizationId_Organizations_id_fkey",
+      "entityType": "fks",
+      "schema": "public",
+      "table": "KnowledgeFolders"
+    },
+    {
+      "nameExplicit": false,
+      "columns": [
+        "departmentId"
+      ],
+      "schemaTo": "public",
+      "tableTo": "Departments",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "name": "KnowledgeFolders_departmentId_Departments_id_fkey",
+      "entityType": "fks",
+      "schema": "public",
+      "table": "KnowledgeFolders"
+    },
+    {
+      "nameExplicit": false,
+      "columns": [
+        "parentId"
+      ],
+      "schemaTo": "public",
+      "tableTo": "KnowledgeFolders",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "name": "KnowledgeFolders_parentId_KnowledgeFolders_id_fkey",
+      "entityType": "fks",
+      "schema": "public",
+      "table": "KnowledgeFolders"
+    },
+    {
+      "nameExplicit": false,
+      "columns": [
+        "organizationId"
+      ],
+      "schemaTo": "public",
+      "tableTo": "Organizations",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "name": "KnowledgeItems_organizationId_Organizations_id_fkey",
+      "entityType": "fks",
+      "schema": "public",
+      "table": "KnowledgeItems"
+    },
+    {
+      "nameExplicit": false,
+      "columns": [
+        "departmentId"
+      ],
+      "schemaTo": "public",
+      "tableTo": "Departments",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "name": "KnowledgeItems_departmentId_Departments_id_fkey",
+      "entityType": "fks",
+      "schema": "public",
+      "table": "KnowledgeItems"
+    },
+    {
+      "nameExplicit": false,
+      "columns": [
+        "folderId"
+      ],
+      "schemaTo": "public",
+      "tableTo": "KnowledgeFolders",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "name": "KnowledgeItems_folderId_KnowledgeFolders_id_fkey",
+      "entityType": "fks",
+      "schema": "public",
+      "table": "KnowledgeItems"
+    },
+    {
+      "nameExplicit": false,
+      "columns": [
+        "authorId"
+      ],
+      "schemaTo": "public",
+      "tableTo": "Users",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "SET NULL",
+      "name": "KnowledgeItems_authorId_Users_id_fkey",
+      "entityType": "fks",
+      "schema": "public",
+      "table": "KnowledgeItems"
+    },
+    {
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "name": "Users_pkey",
+      "schema": "public",
+      "table": "Users",
+      "entityType": "pks"
+    },
+    {
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "name": "Sessions_pkey",
+      "schema": "public",
+      "table": "Sessions",
+      "entityType": "pks"
+    },
+    {
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "name": "Organizations_pkey",
+      "schema": "public",
+      "table": "Organizations",
+      "entityType": "pks"
+    },
+    {
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "name": "OrganizationUsers_pkey",
+      "schema": "public",
+      "table": "OrganizationUsers",
+      "entityType": "pks"
+    },
+    {
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "name": "Departments_pkey",
+      "schema": "public",
+      "table": "Departments",
+      "entityType": "pks"
+    },
+    {
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "name": "DepartmentUsers_pkey",
+      "schema": "public",
+      "table": "DepartmentUsers",
+      "entityType": "pks"
+    },
+    {
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "name": "KnowledgeFolders_pkey",
+      "schema": "public",
+      "table": "KnowledgeFolders",
+      "entityType": "pks"
+    },
+    {
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "name": "KnowledgeItems_pkey",
+      "schema": "public",
+      "table": "KnowledgeItems",
+      "entityType": "pks"
+    },
+    {
+      "nameExplicit": false,
+      "columns": [
+        "organizationId",
+        "userId"
+      ],
+      "nullsNotDistinct": false,
+      "name": "OrganizationUsers_organizationId_userId_unique",
+      "entityType": "uniques",
+      "schema": "public",
+      "table": "OrganizationUsers"
+    },
+    {
+      "nameExplicit": false,
+      "columns": [
+        "departmentId",
+        "organizationUserId"
+      ],
+      "nullsNotDistinct": false,
+      "name": "DepartmentUsers_departmentId_organizationUserId_unique",
+      "entityType": "uniques",
+      "schema": "public",
+      "table": "DepartmentUsers"
+    },
+    {
+      "nameExplicit": false,
+      "columns": [
+        "email"
+      ],
+      "nullsNotDistinct": false,
+      "name": "Users_email_key",
+      "schema": "public",
+      "table": "Users",
+      "entityType": "uniques"
+    },
+    {
+      "nameExplicit": false,
+      "columns": [
+        "s3Key"
+      ],
+      "nullsNotDistinct": false,
+      "name": "KnowledgeItems_s3Key_key",
+      "schema": "public",
+      "table": "KnowledgeItems",
+      "entityType": "uniques"
+    },
+    {
+      "value": "\"type\" <> 'DOCUMENT' OR (\"s3Key\" IS NOT NULL AND \"mimeType\" IS NOT NULL AND \"size\" IS NOT NULL AND \"documentStatus\" IS NOT NULL)",
+      "name": "KnowledgeItems_document_fields",
+      "entityType": "checks",
+      "schema": "public",
+      "table": "KnowledgeItems"
+    },
+    {
+      "value": "\"type\" <> 'ARTICLE' OR \"content\" IS NOT NULL",
+      "name": "KnowledgeItems_article_fields",
+      "entityType": "checks",
+      "schema": "public",
+      "table": "KnowledgeItems"
+    },
+    {
+      "value": "\"type\" <> 'WEBSITE' OR \"url\" IS NOT NULL",
+      "name": "KnowledgeItems_website_fields",
+      "entityType": "checks",
+      "schema": "public",
+      "table": "KnowledgeItems"
+    }
+  ],
+  "renames": []
+}

@@ -4,6 +4,8 @@ import fastifyStatic from "@fastify/static"
 import fastifyCookie from "@fastify/cookie"
 import fastifySession from "@fastify/session"
 import fastifyCors from "@fastify/cors"
+import fastifyRateLimit from "@fastify/rate-limit"
+import { fastifyRequestContext } from "@fastify/request-context"
 import type { JsonSchemaToTsProvider } from "@fastify/type-provider-json-schema-to-ts"
 
 // ROUTES
@@ -23,6 +25,9 @@ import env from "$env"
 import service from "$utils/service"
 import DrizzleSessionStore from "$utils/auth/sessionStore"
 import { securityHook } from "$utils/auth/securityHook"
+import { AUTH_MARKER_COOKIE, clearAuthMarkerCookie, setAuthMarkerCookie } from "$utils/auth/authMarkerCookie"
+import { startExpiredSessionsCleanup } from "$utils/auth/sessionCleanup"
+import { DEFAULT_LOCALE, parseAcceptLanguage } from "$utils/i18n"
 import S3, { bucketConfigs } from "$utils/S3"
 
 const server = Fastify().withTypeProvider<JsonSchemaToTsProvider>()
@@ -41,6 +46,15 @@ void (async() => {
 
   await server.register(fastifyCookie)
 
+  // per-request locale for `t()` (emails): the frontend sends the language in use as Accept-Language
+  await server.register(fastifyRequestContext, { defaultStoreValues: { locale: DEFAULT_LOCALE } })
+  server.addHook("onRequest", async req => {
+    req.requestContext.set("locale", parseAcceptLanguage(req.headers["accept-language"]))
+  })
+
+  // only routes that opt in with `config.rateLimit` are limited (see `authRateLimit`)
+  await server.register(fastifyRateLimit, { global: false })
+
   await server.register(fastifySession, {
     secret: env.SESSION_SECRET,
     store: new DrizzleSessionStore(),
@@ -54,8 +68,29 @@ void (async() => {
   })
 
   server.addHook("preHandler", async req => {
-    if (req.session.userId !== undefined) {
-      req.user = await service("users").get(req.session.userId)
+    if (req.session.userId === undefined) {
+      return
+    }
+    const user = await service("users").get(req.session.userId)
+    // a deleted or blocked account loses its sessions right away, not only at its next login
+    if (!user || user.blocked) {
+      await req.session.destroy()
+      return
+    }
+    req.user = user
+  })
+
+  // The marker cookie follows the session: renewed with it on every signed-in response (the
+  // session cookie rolls), cleared as soon as there's no session left (expired, ended, logged out).
+  server.addHook("onSend", async(req, reply) => {
+    // Both can be missing: `session.destroy()` sets the session to null, and a CORS preflight is
+    // answered by @fastify/cors before the cookie and session plugins ever run.
+    const session = req.session as typeof req.session | null | undefined
+    const cookies = req.cookies as typeof req.cookies | undefined
+    if (session?.userId !== undefined) {
+      setAuthMarkerCookie(reply)
+    } else if (cookies?.[AUTH_MARKER_COOKIE]) {
+      clearAuthMarkerCookie(reply)
     }
   })
 
@@ -104,6 +139,8 @@ void (async() => {
   })
 
   console.log(`Server listening on http://localhost:${env.PORT}`)
+
+  startExpiredSessionsCleanup()
 })()
   .catch((error: unknown) => {
     console.error("Error starting server", error)
