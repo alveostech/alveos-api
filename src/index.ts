@@ -17,11 +17,13 @@ import registerAuthDomain from "$domains/auth/router"
 import registerInternalDomain from "$domains/internal/router"
 import registerOrganizationsDomain from "$domains/organizations/router"
 import registerDepartmentsDomain from "$domains/departments/router"
+import registerKnowledgeDomain from "$domains/knowledge/router"
 
 import env from "$env"
 import service from "$utils/service"
 import DrizzleSessionStore from "$utils/auth/sessionStore"
 import { securityHook } from "$utils/auth/securityHook"
+import S3, { bucketConfigs } from "$utils/S3"
 
 const server = Fastify().withTypeProvider<JsonSchemaToTsProvider>()
 
@@ -82,9 +84,17 @@ void (async() => {
   registerAuthDomain(server)
   registerOrganizationsDomain(server)
   registerDepartmentsDomain(server)
+  registerKnowledgeDomain(server)
 
   if (env.ENVIRONMENT === "local") {
     registerInternalDomain(server)
+  }
+
+  // Local MinIO starts empty: create every configured bucket (no-op if it already exists)
+  if (env.S3_ENDPOINT) {
+    for (const slug of Object.keys(bucketConfigs) as (keyof typeof bucketConfigs)[]) {
+      await S3(slug).tryBucketCreation()
+    }
   }
 
   await server.ready()

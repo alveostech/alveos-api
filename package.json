@@ -2,6 +2,7 @@
   "name": "fastify-typed-api",
   "version": "1.0.0",
   "main": "src/index.ts",
+  "packageManager": "pnpm@12.5.1",
   "engines": {
     "node": ">=24"
   },

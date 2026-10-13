@@ -62,6 +62,32 @@ const relations = defineRelations(schemas, r => ({
       to: r.organizationUsersTable.id,
     }),
   },
+  knowledgeFoldersTable: {
+    parent: r.one.knowledgeFoldersTable({
+      from: r.knowledgeFoldersTable.parentId,
+      to: r.knowledgeFoldersTable.id,
+      alias: "folderParent",
+    }),
+    children: r.many.knowledgeFoldersTable({
+      from: r.knowledgeFoldersTable.id,
+      to: r.knowledgeFoldersTable.parentId,
+      alias: "folderParent",
+    }),
+    items: r.many.knowledgeItemsTable({
+      from: r.knowledgeFoldersTable.id,
+      to: r.knowledgeItemsTable.folderId,
+    }),
+  },
+  knowledgeItemsTable: {
+    folder: r.one.knowledgeFoldersTable({
+      from: r.knowledgeItemsTable.folderId,
+      to: r.knowledgeFoldersTable.id,
+    }),
+    author: r.one.usersTable({
+      from: r.knowledgeItemsTable.authorId,
+      to: r.usersTable.id,
+    }),
+  },
 }))
 
 export default relations
