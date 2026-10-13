@@ -72,6 +72,8 @@ void describe("invites", () => {
     const me = await client.auth.me({})
     assert.strictEqual(me.data.email, lowercase)
     assert.strictEqual(me.data.organizationUsers[0]?.organizationId, fixture.organizationId)
+    // links are for signed-out people: sign out before trying it again
+    logout()
     const reused = await client.auth.completeAccount({ code, name: "Ada", password: "another-pass" })
     assert.strictEqual(reused.status, 404)
     assert.strictEqual(reasonOf(reused.data), "ALREADY_USED")
@@ -112,10 +114,13 @@ void describe("invites", () => {
     const secondCode = await inviteCode(email)
     assert.notStrictEqual(secondCode, firstCode)
 
+    // as the invited person (signed out) would open them
+    logout()
     assert.strictEqual((await client.auth.getInvite({ code: firstCode })).status, 404)
     assert.strictEqual((await client.auth.getInvite({ code: secondCode })).status, 200)
 
     // nothing to resend once the account is complete
+    await loginAs(fixture.admin.email)
     const completedMember = await client.organizations.resendOrganizationInvite({ handler, userId: fixture.member.id })
     assert.strictEqual(completedMember.status, 404)
   })
@@ -129,12 +134,14 @@ void describe("invites", () => {
     assert.strictEqual(removed.status, 200)
     assert.strictEqual(await service("users").get(invited.data.userId), null)
 
+    logout()
     const details = await client.auth.getInvite({ code })
     assert.strictEqual(details.status, 404)
     assert.strictEqual(reasonOf(details.data), "NOT_FOUND")
   })
 
   void it("getInvite:404 NOT_FOUND for a made-up code", async() => {
+    logout()
     const { status, data } = await client.auth.getInvite({ code: "0".repeat(64) })
     assert.strictEqual(status, 404)
     assert.strictEqual(reasonOf(data), "NOT_FOUND")

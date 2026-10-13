@@ -6,6 +6,7 @@ import { INVALID_CODE_REASON, findValidCode, useCode } from "$utils/auth/codes"
 import { notifyPasswordChanged } from "$utils/auth/notifyPasswordChanged"
 import { hashPassword } from "$utils/auth/password"
 import { authRateLimit, tooManyRequestsSchema } from "$utils/auth/rateLimit"
+import { requireGuest } from "$utils/auth/securityHook"
 import { transaction } from "$utils/drizzle/transaction"
 import service from "$utils/service"
 import { invalidCodeSchema } from "./invites"
@@ -16,8 +17,8 @@ export default (server: JsonSchemaFastifyInstance) => {
   server.route({
     method: "POST",
     url: "/password-reset/confirm",
-    // public: the code from the reset email is the credential
-    config: { rateLimit: authRateLimit },
+    // signed out only: the code from the reset email is the credential
+    config: { security: requireGuest(), rateLimit: authRateLimit },
     schema: {
       tags: ["auth"],
       operationId: "resetPassword",

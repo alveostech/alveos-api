@@ -1,5 +1,6 @@
 import { JsonSchemaFastifyInstance } from "$types"
 import { authRateLimit, tooManyRequestsSchema } from "$utils/auth/rateLimit"
+import { requireGuest } from "$utils/auth/securityHook"
 import service from "$utils/service"
 import { findInvite, invalidCodeSchema } from "./invites"
 
@@ -9,8 +10,8 @@ export default (server: JsonSchemaFastifyInstance) => {
   server.route({
     method: "POST",
     url: "/invite",
-    // public: the code from the email is the credential
-    config: { rateLimit: authRateLimit },
+    // signed out only: the code from the email is the credential
+    config: { security: requireGuest(), rateLimit: authRateLimit },
     schema: {
       tags: ["auth"],
       operationId: "getInvite",

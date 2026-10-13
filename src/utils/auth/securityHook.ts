@@ -123,6 +123,11 @@ export async function securityHook(req: FastifyRequest, reply: FastifyReply): Pr
     return
   }
 
+  // signed-out only: someone signed in has no business logging in or using an invite/reset link
+  if (security === "guest") {
+    return req.user ? reply.status(403).send({ message: "Already signed in" }) : undefined
+  }
+
   // In an async hook, returning the reply is what stops the request: a bare `reply.send()`
   // answers 401/403 but lets Fastify go on and still run the route's handler.
   if (!req.user) {
@@ -171,3 +176,6 @@ export const requireRole = (...roles: USER_ROLE[]): SecurityNode => or(...roles.
 
 /** `config: { security: requireAuth() }` — require auth only, any role. */
 export const requireAuth = (): true => true
+
+/** `config: { security: requireGuest() }` — signed-out callers only (403 when signed in), e.g. login. */
+export const requireGuest = (): "guest" => "guest"

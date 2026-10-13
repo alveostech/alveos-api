@@ -4,6 +4,7 @@ import { appLinks } from "$utils/appLinks"
 import { createCode } from "$utils/auth/codes"
 import { findUserByEmail } from "$utils/auth/email"
 import { authRateLimit, tooManyRequestsSchema } from "$utils/auth/rateLimit"
+import { requireGuest } from "$utils/auth/securityHook"
 import { sendTemplateEmail } from "$emails/index"
 
 /** Emails a reset link if `email` belongs to an active account with a password. */
@@ -21,7 +22,7 @@ export default (server: JsonSchemaFastifyInstance) => {
   server.route({
     method: "POST",
     url: "/password-reset/request",
-    config: { rateLimit: authRateLimit },
+    config: { security: requireGuest(), rateLimit: authRateLimit },
     schema: {
       tags: ["auth"],
       operationId: "requestPasswordReset",

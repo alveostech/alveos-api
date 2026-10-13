@@ -103,6 +103,8 @@ void describe("users", () => {
       assert.strictEqual((await client.auth.me({})).status, 200)
       assert.strictEqual(await meStatusWith(elsewhere), 401)
 
+      // logging in is for signed-out people
+      logout()
       const oldLogin = await client.auth.login({ email: account.email, password: PASSWORD })
       assert.strictEqual(oldLogin.status, 401)
       const newLogin = await client.auth.login({ email: account.email, password: "brand-new-pass" })

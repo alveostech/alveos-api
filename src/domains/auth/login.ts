@@ -3,12 +3,13 @@ import { JsonSchemaFastifyInstance } from "$types"
 import { findUserByEmail } from "$utils/auth/email"
 import { verifyAgainstDummyHash, verifyPassword } from "$utils/auth/password"
 import { authRateLimit, tooManyRequestsSchema } from "$utils/auth/rateLimit"
+import { requireGuest } from "$utils/auth/securityHook"
 
 export default (server: JsonSchemaFastifyInstance) => {
   server.route({
     method: "POST",
     url: "/login",
-    config: { rateLimit: authRateLimit },
+    config: { security: requireGuest(), rateLimit: authRateLimit },
     schema: {
       tags: ["auth"],
       operationId: "login",

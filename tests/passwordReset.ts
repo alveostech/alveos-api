@@ -1,4 +1,4 @@
-import { after, describe, it } from "node:test"
+import { after, beforeEach, describe, it } from "node:test"
 import assert from "node:assert"
 import client from "$sdk/client"
 import service from "$utils/service"
@@ -18,6 +18,11 @@ const resetCode = async(email: string) => {
 }
 
 void describe("password reset", () => {
+  // the reset routes are for signed-out people
+  beforeEach(() => {
+    logout()
+  })
+
   after(async() => {
     await postgresInstance.end()
   })
@@ -66,6 +71,7 @@ void describe("password reset", () => {
     assert.strictEqual(await meStatusWith(elsewhere), 401)
     assert.match((await latestEmailTo(account.email))?.subject ?? "", /password was changed/)
 
+    logout()
     const reused = await client.auth.resetPassword({ code, password: "another-pass" })
     assert.strictEqual(reused.status, 404)
     assert.strictEqual(reasonOf(reused.data), "ALREADY_USED")

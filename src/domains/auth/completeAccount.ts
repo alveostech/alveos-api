@@ -3,6 +3,7 @@ import { JsonSchemaFastifyInstance } from "$types"
 import { hashPassword } from "$utils/auth/password"
 import { useCode } from "$utils/auth/codes"
 import { authRateLimit, tooManyRequestsSchema } from "$utils/auth/rateLimit"
+import { requireGuest } from "$utils/auth/securityHook"
 import { transaction } from "$utils/drizzle/transaction"
 import service from "$utils/service"
 import { findInvite, invalidCodeSchema } from "./invites"
@@ -13,8 +14,8 @@ export default (server: JsonSchemaFastifyInstance) => {
   server.route({
     method: "POST",
     url: "/complete-account",
-    // public: the code from the invite email is the credential
-    config: { rateLimit: authRateLimit },
+    // signed out only: the code from the invite email is the credential
+    config: { security: requireGuest(), rateLimit: authRateLimit },
     schema: {
       tags: ["auth"],
       operationId: "completeAccount",

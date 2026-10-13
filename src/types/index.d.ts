@@ -51,7 +51,10 @@ declare module "fastify" {
   }
 
   interface FastifyContextConfig {
-    /** A `SecurityNode` tree, or `true` to require authentication only (any role). Absent = public. */
-    security?: SecurityNode | true
+    /**
+     * A `SecurityNode` tree, `true` to require authentication only (any role), or `"guest"` for
+     * signed-out callers only (login, invite and reset links). Absent = public.
+     */
+    security?: SecurityNode | true | "guest"
   }
 }

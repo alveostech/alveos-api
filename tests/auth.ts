@@ -71,18 +71,24 @@ void describe("auth", () => {
       await postgresInstance.end()
     })
 
-    void it("login gives a new session id every time, and the previous one stops working", async() => {
-      const first = await post("/auth/login", { email, password })
-      const firstSession = cookie(first.cookies, "sessionId")
-      assert.ok(firstSession)
+    void it("login, invite and reset routes refuse a signed-in caller (403); the session stays", async() => {
+      const login = await post("/auth/login", { email, password })
+      const session = cookie(login.cookies, "sessionId")
+      assert.ok(session)
 
-      const second = await post("/auth/login", { email, password }, firstSession)
-      const secondSession = cookie(second.cookies, "sessionId")
-      assert.ok(secondSession)
-      assert.notStrictEqual(secondSession, firstSession)
+      // valid bodies: the body is validated before the security check runs
+      const guestOnly: [string, object][] = [
+        ["/auth/login", { email, password }],
+        ["/auth/invite", { code: "unused" }],
+        ["/auth/complete-account", { code: "unused", name: "Someone", password: "password123" }],
+        ["/auth/password-reset/request", { email }],
+        ["/auth/password-reset/confirm", { code: "unused", password: "password123" }],
+      ]
+      for (const [path, body] of guestOnly) {
+        assert.strictEqual((await post(path, body, session)).status, 403, path)
+      }
 
-      assert.strictEqual((await post("/auth/me", {}, firstSession)).status, 401)
-      assert.strictEqual((await post("/auth/me", {}, secondSession)).status, 200)
+      assert.strictEqual((await post("/auth/me", {}, session)).status, 200)
     })
 
     void it("the marker cookie is renewed on signed-in responses and cleared once the session is gone", async() => {
