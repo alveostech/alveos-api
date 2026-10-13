@@ -1,6 +1,6 @@
 import { userPublicSchema } from "$domains/users/schema"
 import { JsonSchemaFastifyInstance } from "$types"
-import { ACCOUNT_ROLE } from "$types/users"
+import { ACCOUNT_ROLE, AVATAR_COLOR } from "$types/users"
 import service from "$utils/service"
 import { hashPassword } from "$utils/auth/password"
 
@@ -45,7 +45,10 @@ export default (server: JsonSchemaFastifyInstance) => {
       }
 
       const passwordHash = await hashPassword(password)
-      const user = await usersService.insert({ name, email, passwordHash, role: ACCOUNT_ROLE.CUSTOMER })
+      // a random colour, so avatars tell people apart from the start; changeable from the profile
+      const avatarColors = Object.values(AVATAR_COLOR)
+      const avatarColor = avatarColors[Math.floor(Math.random() * avatarColors.length)]
+      const user = await usersService.insert({ name, email, passwordHash, role: ACCOUNT_ROLE.CUSTOMER, avatarColor })
 
       return reply.send(user)
     },

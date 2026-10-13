@@ -12,8 +12,6 @@ const organizationSelectSchema = selectSchema(organizationsTable)
 const departmentUserSelectSchema = selectSchema(departmentUsersTable)
 const departmentSelectSchema = selectSchema(departmentsTable)
 
-export const userSchema = zodToJsonSchema("userSchema", userSelectSchema)
-
 // public-facing user representation: never leak the password hash
 export const userPublicSchema = zodToJsonSchema(
   "userPublicSchema",
@@ -53,7 +51,6 @@ export const userWithOrganizationsSchema = zodToJsonSchema(
 )
 
 export const schemas = [
-  userSchema,
   userPublicSchema,
   userRestrictedSchema,
   userExtendedSchema,

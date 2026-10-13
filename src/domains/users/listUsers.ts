@@ -1,5 +1,7 @@
-import { userSchema } from "./schema"
+import { userPublicSchema } from "./schema"
 import { JsonSchemaFastifyInstance } from "$types"
+import { USER_ROLE } from "$types/roles"
+import { requireRole } from "$utils/auth/securityHook"
 import service from "$utils/service"
 
 const usersService = service("users")
@@ -8,6 +10,8 @@ export default (server: JsonSchemaFastifyInstance) => {
   server.route({
     method: "POST",
     url: "/list",
+    // every account, across organizations: Alveos staff only
+    config: { security: requireRole(USER_ROLE.STAFF_ACCOUNT) },
     schema: {
       tags: ["users"],
       operationId: "listUsers",
@@ -20,12 +24,12 @@ export default (server: JsonSchemaFastifyInstance) => {
       response: {
         200: {
           type: "array",
-          items: userSchema,
+          items: userPublicSchema,
         },
       },
     },
     handler: async(_req, reply) => {
-      const users = await usersService.list()
+      const users = await usersService.list({ columns: { passwordHash: false } })
       return reply.send(users)
     },
   })

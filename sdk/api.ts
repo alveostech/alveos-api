@@ -10,22 +10,6 @@
  * ---------------------------------------------------------------
  */
 
-export interface UserSchema {
-  /**
-   * @min -2147483648
-   * @max 2147483647
-   */
-  id: number;
-  /** @maxLength 255 */
-  name: string;
-  /** @maxLength 255 */
-  email: string;
-  passwordHash: string | null;
-  role: "CUSTOMER" | "STAFF";
-  blocked: boolean;
-  creationTimestamp: any;
-}
-
 export interface UserPublicSchema {
   /**
    * @min -2147483648
@@ -38,6 +22,15 @@ export interface UserPublicSchema {
   email: string;
   role: "CUSTOMER" | "STAFF";
   blocked: boolean;
+  avatarColor:
+    | "BLUE"
+    | "CYAN"
+    | "VIOLET"
+    | "PINK"
+    | "EMERALD"
+    | "ORANGE"
+    | "SKY"
+    | "PURPLE";
   creationTimestamp: any;
 }
 
@@ -64,6 +57,15 @@ export interface UserExtendedSchema {
   passwordHash: string | null;
   role: "CUSTOMER" | "STAFF";
   blocked: boolean;
+  avatarColor:
+    | "BLUE"
+    | "CYAN"
+    | "VIOLET"
+    | "PINK"
+    | "EMERALD"
+    | "ORANGE"
+    | "SKY"
+    | "PURPLE";
   creationTimestamp: any;
   displayName: string;
 }
@@ -80,6 +82,15 @@ export interface UserWithOrganizationsSchema {
   email: string;
   role: "CUSTOMER" | "STAFF";
   blocked: boolean;
+  avatarColor:
+    | "BLUE"
+    | "CYAN"
+    | "VIOLET"
+    | "PINK"
+    | "EMERALD"
+    | "ORANGE"
+    | "SKY"
+    | "PURPLE";
   creationTimestamp: any;
   organizationUsers: {
     /**
@@ -159,6 +170,15 @@ export interface OrganizationUserPublicSchema {
   /** @maxLength 255 */
   email: string;
   role: "ADMIN" | "MEMBER";
+  avatarColor:
+    | "BLUE"
+    | "CYAN"
+    | "VIOLET"
+    | "PINK"
+    | "EMERALD"
+    | "ORANGE"
+    | "SKY"
+    | "PURPLE";
   creationTimestamp: any;
   blocked: boolean;
   departments: {
@@ -226,6 +246,15 @@ export interface DepartmentUserPublicSchema {
   /** @maxLength 255 */
   email: string;
   role: "ADMIN" | "MEMBER";
+  avatarColor:
+    | "BLUE"
+    | "CYAN"
+    | "VIOLET"
+    | "PINK"
+    | "EMERALD"
+    | "ORANGE"
+    | "SKY"
+    | "PURPLE";
   creationTimestamp: any;
   blocked: boolean;
 }
@@ -566,9 +595,17 @@ export class Api<
           name: string;
           /** @maxLength 255 */
           email: string;
-          passwordHash: string | null;
           role: "CUSTOMER" | "STAFF";
           blocked: boolean;
+          avatarColor:
+            | "BLUE"
+            | "CYAN"
+            | "VIOLET"
+            | "PINK"
+            | "EMERALD"
+            | "ORANGE"
+            | "SKY"
+            | "PURPLE";
           creationTimestamp: any;
         }[],
         any
@@ -606,9 +643,17 @@ export class Api<
           name: string;
           /** @maxLength 255 */
           email: string;
-          passwordHash: string | null;
           role: "CUSTOMER" | "STAFF";
           blocked: boolean;
+          avatarColor:
+            | "BLUE"
+            | "CYAN"
+            | "VIOLET"
+            | "PINK"
+            | "EMERALD"
+            | "ORANGE"
+            | "SKY"
+            | "PURPLE";
           creationTimestamp: any;
         },
         {
@@ -616,6 +661,156 @@ export class Api<
         }
       >({
         path: `/users/get`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags users
+     * @name UpdateMyProfile
+     * @summary Update the current user's own profile
+     * @request POST:/users/me/update
+     */
+    updateMyProfile: (
+      data: {
+        /**
+         * @maxLength 255
+         * @pattern \S
+         */
+        name: string;
+        avatarColor?:
+          | "BLUE"
+          | "CYAN"
+          | "VIOLET"
+          | "PINK"
+          | "EMERALD"
+          | "ORANGE"
+          | "SKY"
+          | "PURPLE";
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          id: number;
+          /** @maxLength 255 */
+          name: string;
+          /** @maxLength 255 */
+          email: string;
+          role: "CUSTOMER" | "STAFF";
+          blocked: boolean;
+          avatarColor:
+            | "BLUE"
+            | "CYAN"
+            | "VIOLET"
+            | "PINK"
+            | "EMERALD"
+            | "ORANGE"
+            | "SKY"
+            | "PURPLE";
+          creationTimestamp: any;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/users/me/update`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Every other session of the user ends; the current one stays signed in.
+     *
+     * @tags users
+     * @name ChangeMyPassword
+     * @summary Change the current user's password
+     * @request POST:/users/me/change-password
+     */
+    changeMyPassword: (
+      data: {
+        currentPassword: string;
+        /** @minLength 8 */
+        newPassword: string;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          endedSessions: number;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/users/me/change-password`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags users
+     * @name EndMyOtherSessions
+     * @summary Sign the current user out everywhere except this session
+     * @request POST:/users/me/sessions/end-others
+     */
+    endMyOtherSessions: (data: object, params: RequestParams = {}) =>
+      this.request<
+        {
+          endedSessions: number;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/users/me/sessions/end-others`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags users
+     * @name GetMyStats
+     * @summary Get the current user's personal stats, across every organization they belong to
+     * @request POST:/users/me/stats
+     */
+    getMyStats: (data: object, params: RequestParams = {}) =>
+      this.request<
+        {
+          organizations: number;
+          departments: number;
+          knowledgeItems: number;
+          activeSessions: number;
+          /** @format date-time */
+          memberSince: string;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/users/me/stats`,
         method: "POST",
         body: data,
         type: ContentType.Json,
@@ -654,6 +849,15 @@ export class Api<
           email: string;
           role: "CUSTOMER" | "STAFF";
           blocked: boolean;
+          avatarColor:
+            | "BLUE"
+            | "CYAN"
+            | "VIOLET"
+            | "PINK"
+            | "EMERALD"
+            | "ORANGE"
+            | "SKY"
+            | "PURPLE";
           creationTimestamp: any;
         },
         {
@@ -696,6 +900,15 @@ export class Api<
           email: string;
           role: "CUSTOMER" | "STAFF";
           blocked: boolean;
+          avatarColor:
+            | "BLUE"
+            | "CYAN"
+            | "VIOLET"
+            | "PINK"
+            | "EMERALD"
+            | "ORANGE"
+            | "SKY"
+            | "PURPLE";
           creationTimestamp: any;
         },
         {
@@ -755,6 +968,15 @@ export class Api<
           email: string;
           role: "CUSTOMER" | "STAFF";
           blocked: boolean;
+          avatarColor:
+            | "BLUE"
+            | "CYAN"
+            | "VIOLET"
+            | "PINK"
+            | "EMERALD"
+            | "ORANGE"
+            | "SKY"
+            | "PURPLE";
           creationTimestamp: any;
           organizationUsers: {
             /**
@@ -929,6 +1151,15 @@ export class Api<
             /** @maxLength 255 */
             email: string;
             role: "ADMIN" | "MEMBER";
+            avatarColor:
+              | "BLUE"
+              | "CYAN"
+              | "VIOLET"
+              | "PINK"
+              | "EMERALD"
+              | "ORANGE"
+              | "SKY"
+              | "PURPLE";
             creationTimestamp: any;
             blocked: boolean;
             departments: {
@@ -1249,6 +1480,15 @@ export class Api<
             /** @maxLength 255 */
             email: string;
             role: "ADMIN" | "MEMBER";
+            avatarColor:
+              | "BLUE"
+              | "CYAN"
+              | "VIOLET"
+              | "PINK"
+              | "EMERALD"
+              | "ORANGE"
+              | "SKY"
+              | "PURPLE";
             creationTimestamp: any;
             blocked: boolean;
           }[];
@@ -2439,6 +2679,15 @@ export class Api<
             email: string;
             role: "CUSTOMER" | "STAFF";
             blocked: boolean;
+            avatarColor:
+              | "BLUE"
+              | "CYAN"
+              | "VIOLET"
+              | "PINK"
+              | "EMERALD"
+              | "ORANGE"
+              | "SKY"
+              | "PURPLE";
             creationTimestamp: any;
             organizationUsers: {
               /**
@@ -2569,6 +2818,15 @@ export class Api<
           email: string;
           role: "CUSTOMER" | "STAFF";
           blocked: boolean;
+          avatarColor:
+            | "BLUE"
+            | "CYAN"
+            | "VIOLET"
+            | "PINK"
+            | "EMERALD"
+            | "ORANGE"
+            | "SKY"
+            | "PURPLE";
           creationTimestamp: any;
         },
         {

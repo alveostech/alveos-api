@@ -26,7 +26,7 @@ client.instance.interceptors.response.use(res => {
   return res
 })
 
-const PASSWORD = "password123"
+export const PASSWORD = "password123"
 
 /** Switches the SDK's session to the given account. */
 export const loginAs = async(email: string) => {
@@ -37,7 +37,13 @@ export const loginAs = async(email: string) => {
   }
 }
 
-const createAccount = async(label: string) => {
+/** Drops the SDK's session: the next calls are anonymous. */
+export const logout = () => {
+  sessionCookie = undefined
+}
+
+/** A fresh account (password `PASSWORD`), in no organization. */
+export const createAccount = async(label: string) => {
   const email = `${label}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`
   const { status, data } = await client.auth.signup({ name: label, email, password: PASSWORD })
   if (status !== 200) {

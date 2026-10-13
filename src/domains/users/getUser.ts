@@ -1,5 +1,7 @@
-import { userSchema } from "./schema"
+import { userPublicSchema } from "./schema"
 import { JsonSchemaFastifyInstance } from "$types"
+import { USER_ROLE } from "$types/roles"
+import { requireRole } from "$utils/auth/securityHook"
 import service from "$utils/service"
 
 const usersService = service("users")
@@ -8,6 +10,8 @@ export default (server: JsonSchemaFastifyInstance) => {
   server.route({
     method: "POST",
     url: "/get",
+    // any account, across organizations: Alveos staff only
+    config: { security: requireRole(USER_ROLE.STAFF_ACCOUNT) },
     schema: {
       tags: ["users"],
       operationId: "getUser",
@@ -20,7 +24,7 @@ export default (server: JsonSchemaFastifyInstance) => {
       },
       summary: "Get user by id",
       response: {
-        200: userSchema,
+        200: userPublicSchema,
         404: {
           type: "object",
           properties: {
@@ -36,11 +40,11 @@ export default (server: JsonSchemaFastifyInstance) => {
       const user = await usersService.get(id)
 
       if (!user) {
-        reply.status(404).send({ message: `User ${id} not found` })
-        return
+        return reply.status(404).send({ message: `User ${id} not found` })
       }
 
-      return reply.send(user)
+      const { passwordHash: _passwordHash, ...publicUser } = user
+      return reply.send(publicUser)
     },
   })
 }
