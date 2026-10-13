@@ -268,6 +268,7 @@ export interface KnowledgeItemSchema {
   mimeType: string | null;
   size: number | null;
   documentStatus: "PENDING" | "READY" | null;
+  url: string | null;
   creationTimestamp: any;
   updateTimestamp: any;
   author: {
@@ -279,6 +280,40 @@ export interface KnowledgeItemSchema {
     /** @maxLength 255 */
     name: string;
   } | null;
+}
+
+export interface KnowledgeArticleSchema {
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  id: number;
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  organizationId: number;
+  departmentId: number | null;
+  folderId: number | null;
+  type: "ARTICLE" | "DOCUMENT" | "WEBSITE";
+  /** @maxLength 255 */
+  title: string;
+  mimeType: string | null;
+  size: number | null;
+  documentStatus: "PENDING" | "READY" | null;
+  url: string | null;
+  creationTimestamp: any;
+  updateTimestamp: any;
+  author: {
+    /**
+     * @min -2147483648
+     * @max 2147483647
+     */
+    id: number;
+    /** @maxLength 255 */
+    name: string;
+  } | null;
+  content: string;
 }
 
 import type {
@@ -1742,6 +1777,7 @@ export class Api<
             mimeType: string | null;
             size: number | null;
             documentStatus: "PENDING" | "READY" | null;
+            url: string | null;
             creationTimestamp: any;
             updateTimestamp: any;
             author: {
@@ -1778,7 +1814,7 @@ export class Api<
      *
      * @tags knowledge
      * @name SearchKnowledge
-     * @summary Search folder names and item titles across every knowledge space the user reads in an organization
+     * @summary Search folder names, item titles, article contents and website URLs across every knowledge space the user reads in an organization
      * @request POST:/knowledge/search
      */
     searchKnowledge: (
@@ -1842,6 +1878,7 @@ export class Api<
             mimeType: string | null;
             size: number | null;
             documentStatus: "PENDING" | "READY" | null;
+            url: string | null;
             creationTimestamp: any;
             updateTimestamp: any;
             author: {
@@ -1961,6 +1998,7 @@ export class Api<
             mimeType: string | null;
             size: number | null;
             documentStatus: "PENDING" | "READY" | null;
+            url: string | null;
             creationTimestamp: any;
             updateTimestamp: any;
             author: {
@@ -2025,6 +2063,7 @@ export class Api<
           mimeType: string | null;
           size: number | null;
           documentStatus: "PENDING" | "READY" | null;
+          url: string | null;
           creationTimestamp: any;
           updateTimestamp: any;
           author: {
@@ -2076,6 +2115,291 @@ export class Api<
         }
       >({
         path: `/knowledge/documents/download-url`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags knowledge
+     * @name CreateKnowledgeArticle
+     * @summary Write a Markdown article in a knowledge space
+     * @request POST:/knowledge/articles/create
+     */
+    createKnowledgeArticle: (
+      data: {
+        handler: {
+          targetOrganizationId?: number;
+          targetDepartmentId?: number;
+        };
+        folderId?: number | null;
+        /**
+         * @maxLength 255
+         * @pattern \S
+         */
+        title: string;
+        /**
+         * @maxLength 200000
+         * @pattern \S
+         */
+        content: string;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          id: number;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          organizationId: number;
+          departmentId: number | null;
+          folderId: number | null;
+          type: "ARTICLE" | "DOCUMENT" | "WEBSITE";
+          /** @maxLength 255 */
+          title: string;
+          mimeType: string | null;
+          size: number | null;
+          documentStatus: "PENDING" | "READY" | null;
+          url: string | null;
+          creationTimestamp: any;
+          updateTimestamp: any;
+          author: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+          } | null;
+          content: string;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/knowledge/articles/create`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags knowledge
+     * @name GetKnowledgeArticle
+     * @summary Get an article of a knowledge space, with its content
+     * @request POST:/knowledge/articles/get
+     */
+    getKnowledgeArticle: (
+      data: {
+        handler: {
+          targetOrganizationId?: number;
+          targetDepartmentId?: number;
+        };
+        itemId: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          id: number;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          organizationId: number;
+          departmentId: number | null;
+          folderId: number | null;
+          type: "ARTICLE" | "DOCUMENT" | "WEBSITE";
+          /** @maxLength 255 */
+          title: string;
+          mimeType: string | null;
+          size: number | null;
+          documentStatus: "PENDING" | "READY" | null;
+          url: string | null;
+          creationTimestamp: any;
+          updateTimestamp: any;
+          author: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+          } | null;
+          content: string;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/knowledge/articles/get`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags knowledge
+     * @name UpdateKnowledgeArticle
+     * @summary Edit the title and content of an article of a knowledge space
+     * @request POST:/knowledge/articles/update
+     */
+    updateKnowledgeArticle: (
+      data: {
+        handler: {
+          targetOrganizationId?: number;
+          targetDepartmentId?: number;
+        };
+        itemId: number;
+        /**
+         * @maxLength 255
+         * @pattern \S
+         */
+        title: string;
+        /**
+         * @maxLength 200000
+         * @pattern \S
+         */
+        content: string;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          id: number;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          organizationId: number;
+          departmentId: number | null;
+          folderId: number | null;
+          type: "ARTICLE" | "DOCUMENT" | "WEBSITE";
+          /** @maxLength 255 */
+          title: string;
+          mimeType: string | null;
+          size: number | null;
+          documentStatus: "PENDING" | "READY" | null;
+          url: string | null;
+          creationTimestamp: any;
+          updateTimestamp: any;
+          author: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+          } | null;
+          content: string;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/knowledge/articles/update`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags knowledge
+     * @name CreateKnowledgeWebsite
+     * @summary Add a website (a reference to its URL) to a knowledge space
+     * @request POST:/knowledge/websites/create
+     */
+    createKnowledgeWebsite: (
+      data: {
+        handler: {
+          targetOrganizationId?: number;
+          targetDepartmentId?: number;
+        };
+        folderId?: number | null;
+        /**
+         * @maxLength 255
+         * @pattern \S
+         */
+        title: string;
+        /**
+         * @maxLength 2048
+         * @pattern ^https?://\S+$
+         */
+        url: string;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          id: number;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          organizationId: number;
+          departmentId: number | null;
+          folderId: number | null;
+          type: "ARTICLE" | "DOCUMENT" | "WEBSITE";
+          /** @maxLength 255 */
+          title: string;
+          mimeType: string | null;
+          size: number | null;
+          documentStatus: "PENDING" | "READY" | null;
+          url: string | null;
+          creationTimestamp: any;
+          updateTimestamp: any;
+          author: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+          } | null;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/knowledge/websites/create`,
         method: "POST",
         body: data,
         type: ContentType.Json,

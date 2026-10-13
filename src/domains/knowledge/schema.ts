@@ -1,3 +1,4 @@
+import { z } from "zod"
 import { knowledgeFoldersTable } from "$schemas/KnowledgeFoldersTable"
 import { knowledgeItemsTable } from "$schemas/KnowledgeItemsTable"
 import { usersTable } from "$schemas/UsersTable"
@@ -10,12 +11,17 @@ const userSelectSchema = selectSchema(usersTable)
 export const knowledgeFolderSchema = zodToJsonSchema("knowledgeFolderSchema", knowledgeFolderSelectSchema)
 
 // an item as shown in the explorer: the storage key stays internal, the author comes as id + name
-// (null once the author's account is deleted)
-export const knowledgeItemSchema = zodToJsonSchema(
-  "knowledgeItemSchema",
-  knowledgeItemSelectSchema.omit({ s3Key: true, authorId: true }).extend({
-    author: userSelectSchema.pick({ id: true, name: true }).nullable(),
-  }),
+// (null once the author's account is deleted); an article's content is only sent when it's opened
+const knowledgeItemPublicSchema = knowledgeItemSelectSchema.omit({ s3Key: true, authorId: true, content: true }).extend({
+  author: userSelectSchema.pick({ id: true, name: true }).nullable(),
+})
+
+export const knowledgeItemSchema = zodToJsonSchema("knowledgeItemSchema", knowledgeItemPublicSchema)
+
+// an opened article: the item plus its Markdown source
+export const knowledgeArticleSchema = zodToJsonSchema(
+  "knowledgeArticleSchema",
+  knowledgeItemPublicSchema.extend({ content: z.string() }),
 )
 
-export const schemas = [knowledgeFolderSchema, knowledgeItemSchema]
+export const schemas = [knowledgeFolderSchema, knowledgeItemSchema, knowledgeArticleSchema]

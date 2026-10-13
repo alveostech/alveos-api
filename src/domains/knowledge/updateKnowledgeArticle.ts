@@ -1,0 +1,63 @@
+import { knowledgeArticleSchema } from "./schema"
+import { MAX_ARTICLE_CONTENT_LENGTH, toKnowledgeArticle, withAuthor } from "./items"
+import { isInSpace, resolveSpace, spaceHandlerSchema, writeSpaceSecurity } from "./space"
+import { JsonSchemaFastifyInstance } from "$types"
+import { KNOWLEDGE_ITEM_TYPE } from "$types/knowledge"
+import service from "$utils/service"
+
+const knowledgeItemsService = service("knowledgeItems")
+
+export default (server: JsonSchemaFastifyInstance) => {
+  server.route({
+    method: "POST",
+    url: "/articles/update",
+    config: { security: writeSpaceSecurity },
+    schema: {
+      tags: ["knowledge"],
+      operationId: "updateKnowledgeArticle",
+      summary: "Edit the title and content of an article of a knowledge space",
+      body: {
+        type: "object",
+        properties: {
+          handler: spaceHandlerSchema,
+          itemId: { type: "number" },
+          // at least one non-whitespace character
+          title: { type: "string", maxLength: 255, pattern: "\\S" },
+          // Markdown source; at least one non-whitespace character
+          content: { type: "string", maxLength: MAX_ARTICLE_CONTENT_LENGTH, pattern: "\\S" },
+        },
+        required: ["handler", "itemId", "title", "content"],
+      },
+      response: {
+        200: knowledgeArticleSchema,
+        404: {
+          type: "object",
+          properties: {
+            message: { type: "string" },
+          },
+          required: ["message"],
+          additionalProperties: false,
+        },
+      },
+    },
+    handler: async(req, reply) => {
+      const space = await resolveSpace(req.body.handler)
+      if (!space) {
+        return reply.status(404).send({ message: "Knowledge space not found" })
+      }
+
+      const { itemId, content } = req.body
+      const title = req.body.title.trim()
+
+      const item = await knowledgeItemsService.get(itemId)
+      if (!item || !isInSpace(item, space) || item.type !== KNOWLEDGE_ITEM_TYPE.ARTICLE) {
+        return reply.status(404).send({ message: `Article ${itemId} not found` })
+      }
+
+      await knowledgeItemsService.update(itemId, { title, content })
+      const updated = await knowledgeItemsService.getOrFail(itemId, { with: withAuthor })
+
+      return reply.send(toKnowledgeArticle({ ...updated, content }))
+    },
+  })
+}

@@ -32,7 +32,7 @@ export default (server: JsonSchemaFastifyInstance) => {
     schema: {
       tags: ["knowledge"],
       operationId: "searchKnowledge",
-      summary: "Search folder names and item titles across every knowledge space the user reads in an organization",
+      summary: "Search folder names, item titles, article contents and website URLs across every knowledge space the user reads in an organization",
       body: {
         type: "object",
         properties: {
@@ -97,7 +97,13 @@ export default (server: JsonSchemaFastifyInstance) => {
 
       const { items, pagination } = await knowledgeItemsService.paginatedList(
         {
-          where: { ...readableSpaces, title: { ilike: pattern }, ...listedItemsWhere },
+          where: {
+            ...readableSpaces,
+            ...listedItemsWhere,
+            // an item matches on its title, an article on its content too, a website on its URL
+            // (under AND: listedItemsWhere already takes the OR key)
+            AND: [{ OR: [{ title: { ilike: pattern } }, { content: { ilike: pattern } }, { url: { ilike: pattern } }] }],
+          },
           page,
           nItems,
           orderBy: sorter ? [sorter] : undefined,

@@ -183,6 +183,66 @@ void describe("knowledge", () => {
     assert.strictEqual(missing.status, 404)
   })
 
+  void it("article: created, listed without its content, read and edited with it", async() => {
+    const { data: folder } = await client.knowledge.createKnowledgeFolder({ handler, name: "Guides" })
+    const created = await client.knowledge.createKnowledgeArticle({ handler, folderId: folder.id, title: "  Onboarding  ", content: "# Day one" })
+    assert.strictEqual(created.status, 200)
+    assert.strictEqual(created.data.type, "ARTICLE")
+    assert.strictEqual(created.data.title, "Onboarding")
+    assert.strictEqual(created.data.content, "# Day one")
+    assert.strictEqual(created.data.author?.id, fixture.admin.id)
+    const itemId = created.data.id
+
+    const { data: listed } = await client.knowledge.listKnowledgeItems({ handler, folderId: folder.id })
+    assert.deepStrictEqual(listed.items.map(({ id }) => id), [itemId])
+    assert.ok(listed.items.every(item => !("content" in item)))
+
+    const updated = await client.knowledge.updateKnowledgeArticle({ handler, itemId, title: "Onboarding v2", content: "# Day one\n\nMeet the team." })
+    assert.strictEqual(updated.status, 200)
+    assert.strictEqual(updated.data.title, "Onboarding v2")
+
+    const read = await client.knowledge.getKnowledgeArticle({ handler, itemId })
+    assert.strictEqual(read.status, 200)
+    assert.strictEqual(read.data.content, "# Day one\n\nMeet the team.")
+
+    const count = await client.knowledge.countKnowledgeFolderContents({ handler, folderId: folder.id })
+    assert.deepStrictEqual(count.data, { folders: 0, items: 1 })
+  })
+
+  void it("article:400 on blank content, 404 when getting a document as an article", async() => {
+    const blank = await client.knowledge.createKnowledgeArticle({ handler, title: "Empty", content: "  \n " })
+    assert.strictEqual(blank.status, 400)
+
+    const document = await uploadDocument(handler, null, "not-an-article.txt", "Plain text.")
+    const { status } = await client.knowledge.getKnowledgeArticle({ handler, itemId: document.id })
+    assert.strictEqual(status, 404)
+  })
+
+  void it("createKnowledgeWebsite:200 on an http(s) URL, 400 on any other scheme", async() => {
+    const created = await client.knowledge.createKnowledgeWebsite({ handler, title: "Status page", url: "https://status.example.com/" })
+    assert.strictEqual(created.status, 200)
+    assert.strictEqual(created.data.type, "WEBSITE")
+    assert.strictEqual(created.data.url, "https://status.example.com/")
+
+    for (const url of ["javascript:alert(1)", "ftp://example.com", "example.com"]) {
+      const { status } = await client.knowledge.createKnowledgeWebsite({ handler, title: "Bad link", url })
+      assert.strictEqual(status, 400, url)
+    }
+  })
+
+  void it("an organization member can't write articles or websites in the organization space", async() => {
+    await loginAs(fixture.member.email)
+    try {
+      const article = await client.knowledge.createKnowledgeArticle({ handler, title: "Not allowed", content: "Nope" })
+      assert.strictEqual(article.status, 403)
+
+      const website = await client.knowledge.createKnowledgeWebsite({ handler, title: "Not allowed", url: "https://example.com" })
+      assert.strictEqual(website.status, 403)
+    } finally {
+      await loginAs(fixture.admin.email)
+    }
+  })
+
   // The fixture's member administers a "Knowledge desk" department; a third person is only an org member.
   void describe("in a department space", () => {
     let departmentHandler: { targetDepartmentId: number }
@@ -230,6 +290,17 @@ void describe("knowledge", () => {
       const { data: orgFolder } = await client.knowledge.createKnowledgeFolder({ handler, name: "Organization only" })
       const { status } = await client.knowledge.renameKnowledgeFolder({ handler: departmentHandler, folderId: orgFolder.id, name: "Moved" })
       assert.strictEqual(status, 404)
+    })
+
+    void it("an article of the organization space is 404 from the department space", async() => {
+      await loginAs(fixture.admin.email)
+      const { data: article } = await client.knowledge.createKnowledgeArticle({ handler, title: "Organization article", content: "Org only." })
+
+      const read = await client.knowledge.getKnowledgeArticle({ handler: departmentHandler, itemId: article.id })
+      assert.strictEqual(read.status, 404)
+
+      const update = await client.knowledge.updateKnowledgeArticle({ handler: departmentHandler, itemId: article.id, title: "Moved", content: "Moved." })
+      assert.strictEqual(update.status, 404)
     })
 
     void describe("searchKnowledge", () => {
@@ -282,6 +353,16 @@ void describe("knowledge", () => {
         assert.strictEqual(status, 200)
         assert.deepStrictEqual(data.folders, [])
         assert.deepStrictEqual(data.items, [])
+      })
+
+      void it("matches an article on its content and a website on its URL", async() => {
+        await loginAs(fixture.admin.email)
+        const { data: article } = await client.knowledge.createKnowledgeArticle({ handler, title: "Animal care", content: "Groom the okapi weekly." })
+        const { data: website } = await client.knowledge.createKnowledgeWebsite({ handler, title: "Zoo", url: "https://okapi.example.com" })
+
+        const { status, data } = await client.knowledge.searchKnowledge({ handler, q: "okapi", nItems: 100 })
+        assert.strictEqual(status, 200)
+        assert.deepStrictEqual(data.items.map(({ id }) => id).sort(), [article.id, website.id].sort())
       })
     })
   })

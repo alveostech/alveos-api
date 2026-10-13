@@ -11,6 +11,10 @@ import registerDeleteKnowledgeItemRoute from "./deleteKnowledgeItem"
 import registerCreateKnowledgeDocumentRoute from "./createKnowledgeDocument"
 import registerConfirmKnowledgeDocumentUploadRoute from "./confirmKnowledgeDocumentUpload"
 import registerGetKnowledgeDocumentDownloadUrlRoute from "./getKnowledgeDocumentDownloadUrl"
+import registerCreateKnowledgeArticleRoute from "./createKnowledgeArticle"
+import registerGetKnowledgeArticleRoute from "./getKnowledgeArticle"
+import registerUpdateKnowledgeArticleRoute from "./updateKnowledgeArticle"
+import registerCreateKnowledgeWebsiteRoute from "./createKnowledgeWebsite"
 
 const prefix = "/knowledge"
 
@@ -29,5 +33,9 @@ export default (server: JsonSchemaFastifyInstance) => {
     registerCreateKnowledgeDocumentRoute(instance)
     registerConfirmKnowledgeDocumentUploadRoute(instance)
     registerGetKnowledgeDocumentDownloadUrlRoute(instance)
+    registerCreateKnowledgeArticleRoute(instance)
+    registerGetKnowledgeArticleRoute(instance)
+    registerUpdateKnowledgeArticleRoute(instance)
+    registerCreateKnowledgeWebsiteRoute(instance)
   }, { prefix })
 }

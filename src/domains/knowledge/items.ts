@@ -27,7 +27,20 @@ export const ITEMS_SORTER_ENUM = SORTABLE_FIELDS.flatMap(field => [field, `-${fi
 /** `with` config loading an item's author as exposed by `knowledgeItemSchema`. */
 export const withAuthor = { author: { columns: { id: true, name: true } } } as const
 
+type ItemWithAuthor = KnowledgeItemSchema & { author: { id: number, name: string } | null }
+
 /** An item row (loaded `withAuthor`) in the `knowledgeItemSchema` shape. */
-export const toKnowledgeItem = <T extends KnowledgeItemSchema & { author: { id: number, name: string } | null }>(
-  { s3Key: _s3Key, authorId: _authorId, ...item }: T,
+export const toKnowledgeItem = <T extends ItemWithAuthor>(
+  { s3Key: _s3Key, authorId: _authorId, content: _content, ...item }: T,
 ) => item
+
+/** An article row (loaded `withAuthor`) in the `knowledgeArticleSchema` shape. */
+export const toKnowledgeArticle = <T extends ItemWithAuthor & { content: string }>(article: T) =>
+  ({ ...toKnowledgeItem(article), content: article.content })
+
+// ARTICLE content: at least one non-whitespace character, capped to keep rows reasonable
+export const MAX_ARTICLE_CONTENT_LENGTH = 200_000
+
+// WEBSITE url: http(s) only — the frontend opens it, so `javascript:` & co. must never be stored
+export const WEBSITE_URL_PATTERN = "^https?://\\S+$"
+export const MAX_WEBSITE_URL_LENGTH = 2048
