@@ -5,6 +5,33 @@ const en = {
       footer: "You’re receiving this email because of your Alveos account.",
       fallbackLink: "If the button doesn’t work, copy this link into your browser: {{link}}",
     },
+    invite: {
+      subject: "{{inviterName}} invited you to join {{organizationName}} on Alveos",
+      heading: "Join {{organizationName}} on Alveos",
+      body: "{{inviterName}} invited you to work with them in {{organizationName}}. Set your password to finish creating your account.",
+      cta: "Accept invitation",
+      disclaimer: "The link expires in 7 days. If you weren’t expecting this invitation, you can ignore this email.",
+    },
+    addedToOrganization: {
+      subject: "You’re now in {{organizationName}} on Alveos",
+      heading: "Welcome to {{organizationName}}",
+      body: "{{inviterName}} added you to {{organizationName}}. Log in with your Alveos account to start working there.",
+      cta: "Log in",
+    },
+    resetPassword: {
+      subject: "Reset your Alveos password",
+      heading: "Reset your password",
+      body: "We got a request to reset the password of your Alveos account. Choose a new one from the link below.",
+      cta: "Choose a new password",
+      disclaimer: "The link expires in 24 hours and works once. If you didn’t ask for it, ignore this email: your password stays the same.",
+    },
+    passwordChanged: {
+      subject: "Your Alveos password was changed",
+      heading: "Your password was changed",
+      body: "The password of your Alveos account was just changed, and every other device was signed out.",
+      notYou: "If this wasn’t you, reset your password right away.",
+      cta: "Reset password",
+    },
     sample: {
       subject: "Alveos email check",
       heading: "Emails are working",

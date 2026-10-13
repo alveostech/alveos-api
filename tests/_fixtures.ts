@@ -3,6 +3,7 @@
 import client from "$sdk/client"
 import service from "$utils/service"
 import { ORGANIZATION_USER_ROLE } from "$types/organizations"
+import { hashPassword } from "$utils/auth/password"
 
 // The SDK's axios instance has no cookie jar, so the session cookie set by
 // `login` must be captured and replayed manually on subsequent calls.
@@ -37,19 +38,49 @@ export const loginAs = async(email: string) => {
   }
 }
 
+const baseUrl = client.instance.defaults.baseURL ?? ""
+
+/** Logs in outside the SDK, as another browser would: returns that session's cookie. */
+export const loginElsewhere = async(email: string, password: string) => {
+  const res = await fetch(`${baseUrl}/auth/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password }),
+  })
+  const session = res.headers.getSetCookie().find(cookie => cookie.startsWith("sessionId="))
+  if (res.status !== 200 || !session) {
+    throw new Error(`Login elsewhere as ${email} failed with status ${res.status}`)
+  }
+  // "sessionId=…; Path=/; HttpOnly…" → "sessionId=…"
+  return session.split(";")[0] ?? session
+}
+
+/** The status of `me` called with another browser's session cookie. */
+export const meStatusWith = async(cookie: string) => {
+  const res = await fetch(`${baseUrl}/auth/me`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: "{}",
+  })
+  return res.status
+}
+
 /** Drops the SDK's session: the next calls are anonymous. */
 export const logout = () => {
   sessionCookie = undefined
 }
 
-/** A fresh account (password `PASSWORD`), in no organization. */
+/** A unique test email address. */
+export const uniqueEmail = (label: string) => `${label}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`
+
+/**
+ * A fresh, completed account (password `PASSWORD`), in no organization. Inserted directly:
+ * there's no signup route, accounts normally come from an invite.
+ */
 export const createAccount = async(label: string) => {
-  const email = `${label}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`
-  const { status, data } = await client.auth.signup({ name: label, email, password: PASSWORD })
-  if (status !== 200) {
-    throw new Error(`Signup of ${email} failed with status ${status}`)
-  }
-  return { id: data.id, email }
+  const email = uniqueEmail(label)
+  const user = await service("users").insert({ name: label, email, passwordHash: await hashPassword(PASSWORD) })
+  return { id: user.id, email }
 }
 
 /**

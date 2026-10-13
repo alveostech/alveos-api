@@ -1,0 +1,1 @@
+ALTER TABLE "Users" ADD COLUMN "accountCompleted" boolean DEFAULT true NOT NULL;

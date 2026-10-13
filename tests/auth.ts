@@ -4,38 +4,13 @@ import client from "$sdk/client"
 import env from "$env"
 import { postgresInstance } from "$utils/drizzle/instance"
 import service from "$utils/service"
-
-// The SDK's axios instance has no cookie jar, so the session cookie set by
-// `login` must be captured and replayed manually on subsequent calls.
-let sessionCookie: string | undefined
-
-client.instance.interceptors.request.use(config => {
-  if (sessionCookie) {
-    config.headers.set("Cookie", sessionCookie)
-  }
-  return config
-})
-
-// Login also sets the `is_authenticated` marker cookie, so pick the session one by name
-// (`sessionId`, @fastify/session's default cookie name).
-client.instance.interceptors.response.use(res => {
-  const setCookie = res.headers["set-cookie"]
-  const session = setCookie?.find(cookie => cookie.startsWith("sessionId="))
-  if (session) {
-    sessionCookie = session.split(";")[0]
-  }
-  return res
-})
+import { PASSWORD, createAccount, logout } from "./_fixtures"
 
 void describe("auth", () => {
-  void it("signup -> login -> me -> logout -> me", async() => {
-    const email = `test-${Date.now()}@example.com`
-    const password = "password123"
+  void it("login -> me -> logout -> me", async() => {
+    const { email } = await createAccount("login")
 
-    const signupRes = await client.auth.signup({ name: "Test User", email, password })
-    assert.strictEqual(signupRes.status, 200)
-
-    const loginRes = await client.auth.login({ email, password })
+    const loginRes = await client.auth.login({ email, password: PASSWORD })
     assert.strictEqual(loginRes.status, 200)
     assert.strictEqual(loginRes.data.email, email)
 
@@ -50,41 +25,21 @@ void describe("auth", () => {
     assert.strictEqual(meAfterLogoutRes.status, 401)
   })
 
-  void it("signup:409 on duplicate email", async() => {
-    const email = `test-${Date.now()}@example.com`
-    const password = "password123"
-
-    const first = await client.auth.signup({ name: "Test User", email, password })
-    assert.strictEqual(first.status, 200)
-
-    const second = await client.auth.signup({ name: "Test User", email, password })
-    assert.strictEqual(second.status, 409)
-  })
-
   void it("login:401 on invalid credentials", async() => {
     const { status } = await client.auth.login({ email: "nobody@example.com", password: "wrong" })
     assert.strictEqual(status, 401)
   })
 
   void it("me:401 without a session", async() => {
+    logout()
     const { status } = await client.auth.me({})
     assert.strictEqual(status, 401)
   })
 
-  void it("emails: stored lowercase, matched in any case, 400 when not an email", async() => {
-    const local = `Case-${Date.now()}`
-    const signupRes = await client.auth.signup({ name: "Case", email: `${local}@Example.COM`, password: "password123" })
-    assert.strictEqual(signupRes.status, 200)
-    assert.strictEqual(signupRes.data.email, `${local.toLowerCase()}@example.com`)
-
-    const duplicate = await client.auth.signup({ name: "Case", email: `${local.toUpperCase()}@EXAMPLE.com`, password: "password123" })
-    assert.strictEqual(duplicate.status, 409)
-
-    const loginRes = await client.auth.login({ email: `${local.toUpperCase()}@example.com`, password: "password123" })
-    assert.strictEqual(loginRes.status, 200)
-
-    const notAnEmail = await client.auth.signup({ name: "Case", email: "not-an-email", password: "password123" })
-    assert.strictEqual(notAnEmail.status, 400)
+  void it("login matches the email in any case", async() => {
+    const { email } = await createAccount("case")
+    const { status } = await client.auth.login({ email: email.toUpperCase(), password: PASSWORD })
+    assert.strictEqual(status, 200)
   })
 
   // Browsers send this before every JSON POST; Node's fetch never does, so it's sent by hand.
@@ -103,15 +58,13 @@ void describe("auth", () => {
   })
 
   // Cookie-level checks go through fetch: they send and read specific cookies, which the SDK's
-  // shared interceptor above would overwrite.
+  // shared interceptor (tests/_fixtures.ts) would overwrite.
   void describe("session cookies", () => {
-    const password = "password123"
+    const password = PASSWORD
     let email: string
 
     before(async() => {
-      email = `cookies-${Date.now()}@example.com`
-      const { status } = await client.auth.signup({ name: "Cookies", email, password })
-      assert.strictEqual(status, 200, "setup: signing up")
+      email = (await createAccount("cookies")).email
     })
 
     after(async() => {
@@ -151,13 +104,13 @@ void describe("auth", () => {
     })
 
     void it("a blocked account loses its open sessions right away", async() => {
-      const blockedEmail = `blocked-${Date.now()}@example.com`
-      const signup = await client.auth.signup({ name: "Blocked", email: blockedEmail, password })
+      const blocked = await createAccount("blocked")
+      const blockedEmail = blocked.email
       const login = await post("/auth/login", { email: blockedEmail, password })
       const session = cookie(login.cookies, "sessionId")
       assert.strictEqual((await post("/auth/me", {}, session)).status, 200)
 
-      await service("users").update(signup.data.id, { blocked: true })
+      await service("users").update(blocked.id, { blocked: true })
 
       const me = await post("/auth/me", {}, `${session}; is_authenticated=1`)
       assert.strictEqual(me.status, 401)

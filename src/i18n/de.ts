@@ -6,6 +6,33 @@ export default {
       footer: "Du erhältst diese E-Mail wegen deines Alveos-Kontos.",
       fallbackLink: "Falls der Button nicht funktioniert, kopiere diesen Link in deinen Browser: {{link}}",
     },
+    invite: {
+      subject: "{{inviterName}} hat dich zu {{organizationName}} auf Alveos eingeladen",
+      heading: "Tritt {{organizationName}} auf Alveos bei",
+      body: "{{inviterName}} hat dich eingeladen, in {{organizationName}} zusammenzuarbeiten. Lege dein Passwort fest, um dein Konto fertig einzurichten.",
+      cta: "Einladung annehmen",
+      disclaimer: "Der Link läuft in 7 Tagen ab. Falls du diese Einladung nicht erwartet hast, kannst du diese E-Mail ignorieren.",
+    },
+    addedToOrganization: {
+      subject: "Du bist jetzt in {{organizationName}} auf Alveos",
+      heading: "Willkommen bei {{organizationName}}",
+      body: "{{inviterName}} hat dich zu {{organizationName}} hinzugefügt. Melde dich mit deinem Alveos-Konto an, um dort loszulegen.",
+      cta: "Anmelden",
+    },
+    resetPassword: {
+      subject: "Setze dein Alveos-Passwort zurück",
+      heading: "Passwort zurücksetzen",
+      body: "Wir haben eine Anfrage erhalten, das Passwort deines Alveos-Kontos zurückzusetzen. Wähle über den Link unten ein neues.",
+      cta: "Neues Passwort wählen",
+      disclaimer: "Der Link läuft in 24 Stunden ab und funktioniert nur einmal. Falls du ihn nicht angefordert hast, ignoriere diese E-Mail: Dein Passwort bleibt unverändert.",
+    },
+    passwordChanged: {
+      subject: "Dein Alveos-Passwort wurde geändert",
+      heading: "Dein Passwort wurde geändert",
+      body: "Das Passwort deines Alveos-Kontos wurde gerade geändert, und alle anderen Geräte wurden abgemeldet.",
+      notYou: "Falls du das nicht warst, setze dein Passwort sofort zurück.",
+      cta: "Passwort zurücksetzen",
+    },
     sample: {
       subject: "Alveos-E-Mail-Test",
       heading: "E-Mails funktionieren",

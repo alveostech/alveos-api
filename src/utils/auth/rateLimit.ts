@@ -1,8 +1,8 @@
 import env from "$env"
 
 /**
- * Route `config.rateLimit` for endpoints that check credentials (login, signup): slows down
- * password guessing and account-creation floods. Counted per IP, in memory (one API instance).
+ * Route `config.rateLimit` for public endpoints that check credentials or codes (login, invite
+ * links): slows down guessing. Counted per IP, in memory (one API instance).
  */
 export const authRateLimit = {
   max: env.AUTH_RATE_LIMIT_MAX,

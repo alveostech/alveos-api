@@ -2,6 +2,7 @@ import { endOtherSessions } from "./sessions"
 import { JsonSchemaFastifyInstance } from "$types"
 import { requireAuth } from "$utils/auth/securityHook"
 import { hashPassword, verifyPassword } from "$utils/auth/password"
+import { notifyPasswordChanged } from "$utils/auth/notifyPasswordChanged"
 import service from "$utils/service"
 
 const usersService = service("users")
@@ -29,7 +30,7 @@ export default (server: JsonSchemaFastifyInstance) => {
         type: "object",
         properties: {
           currentPassword: { type: "string" },
-          // same rule as signup
+          // same rule as completeAccount
           newPassword: { type: "string", minLength: 8 },
         },
         required: ["currentPassword", "newPassword"],
@@ -63,6 +64,7 @@ export default (server: JsonSchemaFastifyInstance) => {
 
       await usersService.update(req.user.id, { passwordHash: await hashPassword(newPassword) })
       const endedSessions = await endOtherSessions(req.user.id, req.session.sessionId)
+      await notifyPasswordChanged(req.user.email)
 
       return reply.send({ endedSessions })
     },

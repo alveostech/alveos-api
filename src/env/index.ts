@@ -14,7 +14,7 @@ export const envSchema = z.object({
   SESSION_MAX_AGE_DAYS: z.coerce.number().default(7),
   AUTH_PASSWORD_PEPPER: z.string(),
   CORS_ORIGIN: z.string().default("http://localhost:3000"),
-  // login and signup attempts per IP per 15 minutes; raise it locally, where the tests log in a lot
+  // login and invite-link attempts per IP per 15 minutes; raise it locally, where the tests log in a lot
   AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
   // Local MinIO only; unset on AWS, where the SDK resolves endpoint and credentials (IAM role) itself
   S3_ENDPOINT: z.url().optional(),

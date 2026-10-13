@@ -1,12 +1,11 @@
 import { JsonSchemaFastifyInstance } from "$types"
 import { requireRole } from "$utils/auth/securityHook"
 import { USER_ROLE } from "$types/roles"
-import { DEPARTMENT_USER_ROLE } from "$types/departments"
 import service from "$utils/service"
 import { transaction } from "$utils/drizzle/transaction"
+import { checkDepartmentAssignments, departmentAssignmentsSchema, departmentRoleSchema } from "./departmentAssignments"
 
 const organizationUsersService = service("organizationUsers")
-const departmentsService = service("departments")
 const departmentUsersService = service("departmentUsers")
 
 const messageSchema = {
@@ -17,8 +16,6 @@ const messageSchema = {
   required: ["message"],
   additionalProperties: false,
 } as const
-
-const departmentRoleSchema = { type: "string", enum: [DEPARTMENT_USER_ROLE.ADMIN, DEPARTMENT_USER_ROLE.MEMBER] } as const
 
 export default (server: JsonSchemaFastifyInstance) => {
   server.route({
@@ -40,17 +37,7 @@ export default (server: JsonSchemaFastifyInstance) => {
             required: ["targetOrganizationId"],
           },
           userId: { type: "number" },
-          departments: {
-            type: "array",
-            items: {
-              type: "object",
-              properties: {
-                departmentId: { type: "number" },
-                role: departmentRoleSchema,
-              },
-              required: ["departmentId", "role"],
-            },
-          },
+          departments: departmentAssignmentsSchema,
         },
         required: ["handler", "userId", "departments"],
       },
@@ -83,23 +70,15 @@ export default (server: JsonSchemaFastifyInstance) => {
       const { targetOrganizationId } = req.body.handler
       const { userId, departments: requested } = req.body
 
-      const requestedIds = requested.map(({ departmentId }) => departmentId)
-      if (new Set(requestedIds).size !== requestedIds.length) {
-        return reply.status(400).send({ message: "Each department can only appear once" })
+      const checked = await checkDepartmentAssignments(targetOrganizationId, requested)
+      if (checked.error) {
+        return reply.status(checked.error.status).send({ message: checked.error.message })
       }
+      const ownDepartments = checked.departments
 
       const [membership] = await organizationUsersService.list({ where: { organizationId: targetOrganizationId, userId }, limit: 1 })
       if (!membership) {
         return reply.status(404).send({ message: `User ${userId} is not a member of this organization` })
-      }
-
-      // every requested department must belong to this organization
-      const departments = await departmentsService.mGet(requestedIds)
-      const ownDepartments = departments.flatMap(department =>
-        department && department.organizationId === targetOrganizationId ? [department] : [],
-      )
-      if (ownDepartments.length !== requestedIds.length) {
-        return reply.status(404).send({ message: "Department not found" })
       }
 
       // diff against the current memberships, so unchanged ones keep their row (and creationTimestamp)

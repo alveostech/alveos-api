@@ -22,6 +22,7 @@ export interface UserPublicSchema {
   email: string;
   role: "CUSTOMER" | "STAFF";
   blocked: boolean;
+  accountCompleted: boolean;
   avatarColor:
     | "BLUE"
     | "CYAN"
@@ -57,6 +58,7 @@ export interface UserExtendedSchema {
   passwordHash: string | null;
   role: "CUSTOMER" | "STAFF";
   blocked: boolean;
+  accountCompleted: boolean;
   avatarColor:
     | "BLUE"
     | "CYAN"
@@ -82,6 +84,7 @@ export interface UserWithOrganizationsSchema {
   email: string;
   role: "CUSTOMER" | "STAFF";
   blocked: boolean;
+  accountCompleted: boolean;
   avatarColor:
     | "BLUE"
     | "CYAN"
@@ -170,6 +173,7 @@ export interface OrganizationUserPublicSchema {
   /** @maxLength 255 */
   email: string;
   role: "ADMIN" | "MEMBER";
+  accountCompleted: boolean;
   avatarColor:
     | "BLUE"
     | "CYAN"
@@ -246,6 +250,7 @@ export interface DepartmentUserPublicSchema {
   /** @maxLength 255 */
   email: string;
   role: "ADMIN" | "MEMBER";
+  accountCompleted: boolean;
   avatarColor:
     | "BLUE"
     | "CYAN"
@@ -597,6 +602,7 @@ export class Api<
           email: string;
           role: "CUSTOMER" | "STAFF";
           blocked: boolean;
+          accountCompleted: boolean;
           avatarColor:
             | "BLUE"
             | "CYAN"
@@ -645,6 +651,7 @@ export class Api<
           email: string;
           role: "CUSTOMER" | "STAFF";
           blocked: boolean;
+          accountCompleted: boolean;
           avatarColor:
             | "BLUE"
             | "CYAN"
@@ -708,6 +715,7 @@ export class Api<
           email: string;
           role: "CUSTOMER" | "STAFF";
           blocked: boolean;
+          accountCompleted: boolean;
           avatarColor:
             | "BLUE"
             | "CYAN"
@@ -823,67 +831,6 @@ export class Api<
      * No description
      *
      * @tags auth
-     * @name Signup
-     * @summary Create a customer account
-     * @request POST:/auth/signup
-     */
-    signup: (
-      data: {
-        /**
-         * @maxLength 255
-         * @pattern \S
-         */
-        name: string;
-        /**
-         * @format email
-         * @maxLength 255
-         */
-        email: string;
-        /** @minLength 8 */
-        password: string;
-      },
-      params: RequestParams = {},
-    ) =>
-      this.request<
-        {
-          /**
-           * @min -2147483648
-           * @max 2147483647
-           */
-          id: number;
-          /** @maxLength 255 */
-          name: string;
-          /** @maxLength 255 */
-          email: string;
-          role: "CUSTOMER" | "STAFF";
-          blocked: boolean;
-          avatarColor:
-            | "BLUE"
-            | "CYAN"
-            | "VIOLET"
-            | "PINK"
-            | "EMERALD"
-            | "ORANGE"
-            | "SKY"
-            | "PURPLE";
-          creationTimestamp: any;
-        },
-        {
-          message: string;
-        }
-      >({
-        path: `/auth/signup`,
-        method: "POST",
-        body: data,
-        type: ContentType.Json,
-        format: "json",
-        ...params,
-      }),
-
-    /**
-     * No description
-     *
-     * @tags auth
      * @name Login
      * @summary Log in with email and password
      * @request POST:/auth/login
@@ -908,6 +855,7 @@ export class Api<
           email: string;
           role: "CUSTOMER" | "STAFF";
           blocked: boolean;
+          accountCompleted: boolean;
           avatarColor:
             | "BLUE"
             | "CYAN"
@@ -976,6 +924,7 @@ export class Api<
           email: string;
           role: "CUSTOMER" | "STAFF";
           blocked: boolean;
+          accountCompleted: boolean;
           avatarColor:
             | "BLUE"
             | "CYAN"
@@ -1046,6 +995,195 @@ export class Api<
         }
       >({
         path: `/auth/me`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags auth
+     * @name GetInvite
+     * @summary What an invite link is for: who's invited, to which organizations
+     * @request POST:/auth/invite
+     */
+    getInvite: (
+      data: {
+        /** @maxLength 255 */
+        code: string;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          email: string;
+          name: string;
+          organizations: {
+            id: number;
+            name: string;
+          }[];
+        },
+        | {
+            reason: "NOT_FOUND" | "EXPIRED" | "ALREADY_USED";
+          }
+        | {
+            message: string;
+          }
+      >({
+        path: `/auth/invite`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags auth
+     * @name CompleteAccount
+     * @summary Finish an invited account (name and password) and sign in
+     * @request POST:/auth/complete-account
+     */
+    completeAccount: (
+      data: {
+        /** @maxLength 255 */
+        code: string;
+        /**
+         * @maxLength 255
+         * @pattern \S
+         */
+        name: string;
+        /** @minLength 8 */
+        password: string;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          id: number;
+          /** @maxLength 255 */
+          name: string;
+          /** @maxLength 255 */
+          email: string;
+          role: "CUSTOMER" | "STAFF";
+          blocked: boolean;
+          accountCompleted: boolean;
+          avatarColor:
+            | "BLUE"
+            | "CYAN"
+            | "VIOLET"
+            | "PINK"
+            | "EMERALD"
+            | "ORANGE"
+            | "SKY"
+            | "PURPLE";
+          creationTimestamp: any;
+        },
+        | {
+            reason: "NOT_FOUND" | "EXPIRED" | "ALREADY_USED";
+          }
+        | {
+            message: string;
+          }
+      >({
+        path: `/auth/complete-account`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Always answers the same, account or not, so it can't be used to find out who has one.
+     *
+     * @tags auth
+     * @name RequestPasswordReset
+     * @summary Email a password reset link, if the email belongs to an account
+     * @request POST:/auth/password-reset/request
+     */
+    requestPasswordReset: (
+      data: {
+        /** @maxLength 255 */
+        email: string;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          message: string;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/auth/password-reset/request`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags auth
+     * @name ResetPassword
+     * @summary Set a new password from a reset link, end every session, and sign in
+     * @request POST:/auth/password-reset/confirm
+     */
+    resetPassword: (
+      data: {
+        /** @maxLength 255 */
+        code: string;
+        /** @minLength 8 */
+        password: string;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          id: number;
+          /** @maxLength 255 */
+          name: string;
+          /** @maxLength 255 */
+          email: string;
+          role: "CUSTOMER" | "STAFF";
+          blocked: boolean;
+          accountCompleted: boolean;
+          avatarColor:
+            | "BLUE"
+            | "CYAN"
+            | "VIOLET"
+            | "PINK"
+            | "EMERALD"
+            | "ORANGE"
+            | "SKY"
+            | "PURPLE";
+          creationTimestamp: any;
+        },
+        | {
+            reason: "NOT_FOUND" | "EXPIRED" | "ALREADY_USED";
+          }
+        | {
+            message: string;
+          }
+      >({
+        path: `/auth/password-reset/confirm`,
         method: "POST",
         body: data,
         type: ContentType.Json,
@@ -1161,6 +1299,7 @@ export class Api<
             /** @maxLength 255 */
             email: string;
             role: "ADMIN" | "MEMBER";
+            accountCompleted: boolean;
             avatarColor:
               | "BLUE"
               | "CYAN"
@@ -1343,6 +1482,87 @@ export class Api<
         format: "json",
         ...params,
       }),
+
+    /**
+     * @description Without an account: one is created, pending until they set a password from the emailed link (`INVITED`). With an account: they're added right away and notified (`ADDED`). Nothing is saved if the email can't be sent.
+     *
+     * @tags organizations
+     * @name InviteOrganizationUser
+     * @summary Invite someone to the organization by email
+     * @request POST:/organizations/invite-user
+     */
+    inviteOrganizationUser: (
+      data: {
+        handler: {
+          targetOrganizationId: number;
+        };
+        /**
+         * @maxLength 255
+         * @pattern \S
+         */
+        name: string;
+        /**
+         * @format email
+         * @maxLength 255
+         */
+        email: string;
+        role: "ADMIN" | "MEMBER";
+        departments: {
+          departmentId: number;
+          role: "ADMIN" | "MEMBER";
+        }[];
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          userId: number;
+          status: "INVITED" | "ADDED";
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/organizations/invite-user`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags organizations
+     * @name ResendOrganizationInvite
+     * @summary Send a pending member a new invite link; the previous one stops working
+     * @request POST:/organizations/resend-invite
+     */
+    resendOrganizationInvite: (
+      data: {
+        handler: {
+          targetOrganizationId: number;
+        };
+        userId: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          userId: number;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/organizations/resend-invite`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
   };
   departments = {
     /**
@@ -1490,6 +1710,7 @@ export class Api<
             /** @maxLength 255 */
             email: string;
             role: "ADMIN" | "MEMBER";
+            accountCompleted: boolean;
             avatarColor:
               | "BLUE"
               | "CYAN"
@@ -2689,6 +2910,7 @@ export class Api<
             email: string;
             role: "CUSTOMER" | "STAFF";
             blocked: boolean;
+            accountCompleted: boolean;
             avatarColor:
               | "BLUE"
               | "CYAN"
@@ -2828,6 +3050,7 @@ export class Api<
           email: string;
           role: "CUSTOMER" | "STAFF";
           blocked: boolean;
+          accountCompleted: boolean;
           avatarColor:
             | "BLUE"
             | "CYAN"

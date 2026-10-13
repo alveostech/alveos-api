@@ -7,6 +7,8 @@ import registerUpdateOrganizationUserRoute from "./updateOrganizationUser"
 import registerSetOrganizationUserDepartmentsRoute from "./setOrganizationUserDepartments"
 import registerRemoveOrganizationUserRoute from "./removeOrganizationUser"
 import registerGetOrganizationSummaryRoute from "./getOrganizationSummary"
+import registerInviteOrganizationUserRoute from "./inviteOrganizationUser"
+import registerResendOrganizationInviteRoute from "./resendOrganizationInvite"
 
 const prefix = "/organizations"
 
@@ -21,5 +23,7 @@ export default (server: JsonSchemaFastifyInstance) => {
     registerSetOrganizationUserDepartmentsRoute(instance)
     registerRemoveOrganizationUserRoute(instance)
     registerGetOrganizationSummaryRoute(instance)
+    registerInviteOrganizationUserRoute(instance)
+    registerResendOrganizationInviteRoute(instance)
   }, { prefix })
 }

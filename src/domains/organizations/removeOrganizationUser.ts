@@ -2,7 +2,9 @@ import { JsonSchemaFastifyInstance } from "$types"
 import { requireRole } from "$utils/auth/securityHook"
 import { USER_ROLE } from "$types/roles"
 import service from "$utils/service"
+import { transaction } from "$utils/drizzle/transaction"
 
+const usersService = service("users")
 const organizationUsersService = service("organizationUsers")
 
 const messageSchema = {
@@ -65,8 +67,18 @@ export default (server: JsonSchemaFastifyInstance) => {
         return reply.status(404).send({ message: `User ${userId} is not a member of this organization` })
       }
 
-      // DepartmentUsers rows go with it (onDelete: "cascade"); the account itself stays
-      await organizationUsersService.delete(membership.id)
+      await transaction(async() => {
+        // DepartmentUsers rows go with it (onDelete: "cascade")
+        await organizationUsersService.delete(membership.id)
+
+        // Removing a pending invite: an account never completed and in no other organization is
+        // deleted too (its invite codes go with it). Any other account stays.
+        const user = await usersService.get(userId)
+        const otherMemberships = await organizationUsersService.count({ where: { userId } })
+        if (user && !user.accountCompleted && otherMemberships === 0) {
+          await usersService.delete(userId)
+        }
+      })
 
       return reply.send({ userId })
     },

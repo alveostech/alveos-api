@@ -22,7 +22,9 @@ export const usersTable = pgTable("Users", {
   passwordHash: varchar({ length: 255 }),
   role: userRoleEnum().notNull().default(ACCOUNT_ROLE.CUSTOMER),
   blocked: boolean().notNull().default(false),
-  // signup picks one at random; accounts created before the column existed are BLUE
+  // false for an invited person until they set their password from the invite link (no password before)
+  accountCompleted: boolean().notNull().default(true),
+  // an invite picks one at random; accounts created before the column existed are BLUE
   avatarColor: avatarColorEnum().notNull().default(AVATAR_COLOR.BLUE),
   creationTimestamp: timestamp({ withTimezone: true }).notNull().defaultNow(),
 }, table => [

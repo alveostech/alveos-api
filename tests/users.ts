@@ -4,34 +4,7 @@ import client from "$sdk/client"
 import { postgresInstance } from "$utils/drizzle/instance"
 import service from "$utils/service"
 import { ACCOUNT_ROLE } from "$types/users"
-import { PASSWORD, createAccount, createOrganizationFixture, loginAs, logout } from "./_fixtures"
-
-const baseUrl = client.instance.defaults.baseURL ?? ""
-
-/** Logs in outside the SDK, as another browser would: returns that session's cookie. */
-const loginElsewhere = async(email: string, password: string) => {
-  const res = await fetch(`${baseUrl}/auth/login`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email, password }),
-  })
-  const session = res.headers.getSetCookie().find(cookie => cookie.startsWith("sessionId="))
-  if (res.status !== 200 || !session) {
-    throw new Error(`Login elsewhere as ${email} failed with status ${res.status}`)
-  }
-  // "sessionId=…; Path=/; HttpOnly…" → "sessionId=…"
-  return session.split(";")[0] ?? session
-}
-
-/** The status of `me` called with another browser's session cookie. */
-const meStatusWith = async(cookie: string) => {
-  const res = await fetch(`${baseUrl}/auth/me`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Cookie: cookie },
-    body: "{}",
-  })
-  return res.status
-}
+import { PASSWORD, createAccount, createOrganizationFixture, loginAs, loginElsewhere, logout, meStatusWith } from "./_fixtures"
 
 void describe("users", () => {
   after(async() => {
