@@ -1,5 +1,8 @@
-import type { CallToolResult, McpServer, StandardSchemaWithJSON, ToolAnnotations, ToolCallback } from "@modelcontextprotocol/server"
+import type { CallToolResult, McpServer, ServerContext, StandardSchemaWithJSON, ToolAnnotations, ToolCallback } from "@modelcontextprotocol/server"
+import type { SecurityNode } from "$types"
 import type { OAUTH_SCOPE } from "$types/oauth"
+import type { ActionResult } from "$utils/actionResult"
+import { type HandlerTarget, isAuthorized } from "$utils/auth/securityHook"
 import type { McpContext } from "../context"
 
 type ScopedTool<Input extends StandardSchemaWithJSON | undefined> = {
@@ -28,8 +31,49 @@ export const registerScopedTool = <Input extends StandardSchemaWithJSON | undefi
   mcpServer.registerTool(name, config, handler)
 }
 
+type SecuredTool<Input extends StandardSchemaWithJSON> = ScopedTool<Input> & {
+  inputSchema: Input
+  /** The `config.security` of the route the tool mirrors. */
+  security: SecurityNode
+  /** The organization/department the call acts on, as the route's `body.handler`. */
+  target: (args: StandardSchemaWithJSON.InferOutput<Input>) => HandlerTarget
+}
+
+type SecuredToolCallback<Input extends StandardSchemaWithJSON> =
+  (args: StandardSchemaWithJSON.InferOutput<Input>, extra: ServerContext) => CallToolResult | Promise<CallToolResult>
+
+/**
+ * A scoped tool acting on an organization or a department: before the handler runs, the user must
+ * satisfy `security` towards `target`, the same check `securityHook` runs on the mirrored route.
+ */
+export const registerSecuredTool = <Input extends StandardSchemaWithJSON>(
+  mcpServer: McpServer,
+  ctx: McpContext,
+  { security, target, ...tool }: SecuredTool<Input>,
+  handler: SecuredToolCallback<Input>,
+) => {
+  const securedHandler: SecuredToolCallback<Input> = async(args, extra) => {
+    if (!await isAuthorized(ctx.user, security, target(args))) {
+      return errorResult("Forbidden: you don't have the permissions for this action")
+    }
+    return handler(args, extra)
+  }
+  // the SDK's callback type is conditional on `Input`: it can't be resolved for a generic one
+  registerScopedTool(mcpServer, ctx, tool, securedHandler as ToolCallback<Input>)
+}
+
 /** A tool result carrying `data` as JSON, both as text (for every client) and structured. */
 export const jsonResult = (data: object): CallToolResult => ({
   content: [{ type: "text", text: JSON.stringify(data, null, 2) }],
   structuredContent: data as Record<string, unknown>,
 })
+
+/** A failed tool call: the model sees the message and can recover. */
+export const errorResult = (message: string): CallToolResult => ({
+  content: [{ type: "text", text: message }],
+  isError: true,
+})
+
+/** A domain action's outcome as a tool result. */
+export const actionResult = <T extends object>(result: ActionResult<T>): CallToolResult =>
+  result.error ? errorResult(result.error.message) : jsonResult(result.data)

@@ -1,5 +1,6 @@
 import type { FastifyReply, FastifyRequest } from "fastify"
 import type { SecurityNode } from "$types"
+import type { UserSchema } from "$schemas/UsersTable"
 import { USER_ROLE } from "$types/roles"
 import { ACCOUNT_ROLE } from "$types/users"
 import { ORGANIZATION_USER_ROLE } from "$types/organizations"
@@ -7,7 +8,7 @@ import { DEPARTMENT_USER_ROLE } from "$types/departments"
 import service from "$utils/service"
 
 /** Body shape expected on routes that require a dynamic (`ORGANIZATION_ADMIN`/`DEPARTMENT_ADMIN`) role. */
-type HandlerTarget = {
+export type HandlerTarget = {
   targetOrganizationId?: number
   targetDepartmentId?: number
 }
@@ -60,17 +61,11 @@ async function isDepartmentAdmin(userId: number, departmentId: number): Promise<
 }
 
 /**
- * Computes every `USER_ROLE` the current request's user holds.
+ * Computes every `USER_ROLE` `user` holds towards `target`.
  * Add a new role by adding one resolver here — `securityHook`/`evaluate` never change.
  */
-async function getUserRoles(req: FastifyRequest): Promise<USER_ROLE[]> {
-  const { user } = req
-  if (!user) {
-    return []
-  }
-
+async function getUserRoles(user: UserSchema, target: HandlerTarget): Promise<USER_ROLE[]> {
   const roles: USER_ROLE[] = []
-  const target = getHandlerTarget(req)
 
   if (user.role === ACCOUNT_ROLE.CUSTOMER) {
     roles.push(USER_ROLE.CUSTOMER_ACCOUNT)
@@ -113,6 +108,13 @@ function evaluate(node: SecurityNode, userRoles: USER_ROLE[]): boolean {
 }
 
 /**
+ * Whether `user` satisfies `security` towards `target`: the check `securityHook` runs on a route,
+ * for callers outside a route (the MCP tools).
+ */
+export const isAuthorized = async(user: UserSchema, security: SecurityNode, target: HandlerTarget) =>
+  evaluate(security, await getUserRoles(user, target))
+
+/**
  * Global preHandler enforcing route-level authorization.
  * Reads `routeOptions.config.security` — routes without it stay public.
  */
@@ -138,9 +140,7 @@ export async function securityHook(req: FastifyRequest, reply: FastifyReply): Pr
     return
   }
 
-  const userRoles = await getUserRoles(req)
-
-  if (evaluate(security, userRoles)) {
+  if (await isAuthorized(req.user, security, getHandlerTarget(req))) {
     return
   }
 

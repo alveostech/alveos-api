@@ -3,8 +3,15 @@ import { JsonSchemaFastifyInstance } from "$types"
 import { requireRole } from "$utils/auth/securityHook"
 import { USER_ROLE } from "$types/roles"
 import service from "$utils/service"
+import { fail, ok } from "$utils/actionResult"
 
 const departmentsService = service("departments")
+
+/** A department by id; shared by the route and the MCP tool. */
+export const getDepartment = async(departmentId: number) => {
+  const department = await departmentsService.get(departmentId)
+  return department ? ok(department) : fail(404, `Department ${departmentId} not found`)
+}
 
 export default (server: JsonSchemaFastifyInstance) => {
   server.route({
@@ -46,15 +53,12 @@ export default (server: JsonSchemaFastifyInstance) => {
       },
     },
     handler: async(req, reply) => {
-      const { targetDepartmentId } = req.body.handler
-      const department = await departmentsService.get(targetDepartmentId)
-
-      if (!department) {
-        reply.status(404).send({ message: `Department ${targetDepartmentId} not found` })
-        return
+      const result = await getDepartment(req.body.handler.targetDepartmentId)
+      if (result.error) {
+        return reply.status(result.error.status).send({ message: result.error.message })
       }
 
-      return reply.send(department)
+      return reply.send(result.data)
     },
   })
 }

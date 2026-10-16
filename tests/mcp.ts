@@ -1,14 +1,26 @@
-import { describe, it } from "node:test"
+import { after, describe, it } from "node:test"
 import assert from "node:assert"
 import { createHash, randomBytes } from "node:crypto"
 import client from "$sdk/client"
 import env from "$env"
 import service from "$utils/service"
 import { OAUTH_CLIENT } from "$types/oauth"
-import { createAccount, loginAs } from "./_fixtures"
+import { postgresInstance } from "$utils/drizzle/instance"
+import { createAccount, createOrganizationFixture, loginAs, uniqueEmail } from "./_fixtures"
+
+// file-level: runs once both suites are done. An open pool keeps this test process alive forever
+after(async() => {
+  await postgresInstance.end()
+})
 
 const baseUrl = client.instance.defaults.baseURL ?? ""
-const REDIRECT_URI = "http://localhost:9876/callback"
+
+type TestClient = { id: OAUTH_CLIENT, redirectUri: string }
+
+// native: oidc-provider asks a native client for consent on every authorization (RFC 8252)
+const CLAUDE_CODE: TestClient = { id: OAUTH_CLIENT.CLAUDE_CODE, redirectUri: "http://localhost:9876/callback" }
+// web: a later authorization reuses the grant, no consent asked
+const CLAUDE_WEB: TestClient = { id: OAUTH_CLIENT.CLAUDE, redirectUri: "https://claude.ai/api/mcp/auth_callback" }
 
 /** The browser's cookies for the API: the OIDC provider's own (`_interaction`, `_session`, ...). */
 class CookieJar {
@@ -48,12 +60,12 @@ const uidOf = (url: URL) => {
   return url.searchParams.get("uid") ?? ""
 }
 
-/** Claude Code starting an authorization (PKCE), as the browser it opens would. */
-const startAuthorization = async(jar: CookieJar) => {
+/** A client starting an authorization (PKCE), as the browser it opens would. */
+const startAuthorization = async(jar: CookieJar, testClient: TestClient) => {
   const verifier = randomBytes(32).toString("base64url")
   const params = new URLSearchParams({
-    client_id: OAUTH_CLIENT.CLAUDE_CODE,
-    redirect_uri: REDIRECT_URI,
+    client_id: testClient.id,
+    redirect_uri: testClient.redirectUri,
     response_type: "code",
     code_challenge: createHash("sha256").update(verifier).digest("base64url"),
     code_challenge_method: "S256",
@@ -70,9 +82,11 @@ const completeLogin = async(uid: string, jar: CookieJar) => {
   return navigate(data.redirectTo, jar)
 }
 
-const exchangeCode = async(callback: URL, verifier: string) => {
-  assert.strictEqual(`${callback.origin}${callback.pathname}`, REDIRECT_URI)
+const exchangeCode = async(callback: URL, verifier: string, testClient: TestClient) => {
+  assert.strictEqual(`${callback.origin}${callback.pathname}`, testClient.redirectUri)
   assert.strictEqual(callback.searchParams.get("state"), "test-state")
+  // an authorization the provider refused comes back with an error instead of a code
+  assert.strictEqual(callback.searchParams.get("error"), null, callback.searchParams.get("error_description") ?? "")
 
   const res = await fetch(`${baseUrl}/oidc/token`, {
     method: "POST",
@@ -80,8 +94,8 @@ const exchangeCode = async(callback: URL, verifier: string) => {
     body: new URLSearchParams({
       grant_type: "authorization_code",
       code: callback.searchParams.get("code") ?? "",
-      redirect_uri: REDIRECT_URI,
-      client_id: OAUTH_CLIENT.CLAUDE_CODE,
+      redirect_uri: testClient.redirectUri,
+      client_id: testClient.id,
       code_verifier: verifier,
     }),
   })
@@ -89,11 +103,15 @@ const exchangeCode = async(callback: URL, verifier: string) => {
   return await res.json() as { access_token: string, refresh_token?: string, scope?: string }
 }
 
-/** A user authorizing Claude Code from scratch (new browser): login, consent with `scopes`, token. */
-const authorize = async(email: string, scopes: Parameters<typeof client.oauth.consentOauthInteraction>[0]["scopes"]) => {
+/** A user authorizing a client (Claude Code by default) from scratch (new browser): login, consent with `scopes`, token. */
+const authorize = async(
+  email: string,
+  scopes: Parameters<typeof client.oauth.consentOauthInteraction>[0]["scopes"],
+  testClient: TestClient = CLAUDE_CODE,
+) => {
   await loginAs(email)
   const jar = new CookieJar()
-  const { verifier, uid } = await startAuthorization(jar)
+  const { verifier, uid } = await startAuthorization(jar, testClient)
 
   // what the /oauth/authorize page does first: the OIDC session is still anonymous here
   const loginDetails = await client.oauth.getOauthInteractionDetails({ uid }, { headers: { Cookie: jar.header } })
@@ -108,7 +126,7 @@ const authorize = async(email: string, scopes: Parameters<typeof client.oauth.co
   const consent = await client.oauth.consentOauthInteraction({ uid: consentUid, scopes }, { headers: { Cookie: jar.header } })
   assert.strictEqual(consent.status, 200)
 
-  return exchangeCode(await navigate(consent.data.redirectTo, jar), verifier)
+  return exchangeCode(await navigate(consent.data.redirectTo, jar), verifier, testClient)
 }
 
 /** One JSON-RPC call to the MCP endpoint (stateless: no initialize needed). */
@@ -121,6 +139,28 @@ const mcpCall = (token: string | undefined, method: string, params: object = {})
   },
   body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
 })
+
+const listToolNames = async(token: string) => {
+  const res = await mcpCall(token, "tools/list")
+  assert.strictEqual(res.status, 200)
+  const { result: { tools } } = await res.json() as { result: { tools: { name: string }[] } }
+  return tools.map(({ name }) => name)
+}
+
+type ToolResult<T> = { isError?: boolean, content: { text: string }[], structuredContent: T }
+
+/** Calls a tool the token was granted: a refusal comes back as `isError`, not as a JSON-RPC error. */
+const callTool = async<T = Record<string, unknown>>(token: string, name: string, args: object = {}) => {
+  const res = await mcpCall(token, "tools/call", { name, arguments: args })
+  assert.strictEqual(res.status, 200)
+  const { result } = await res.json() as { result: ToolResult<T> }
+  return result
+}
+
+const assertForbidden = (result: ToolResult<unknown>) => {
+  assert.strictEqual(result.isError, true)
+  assert.match(result.content[0]?.text ?? "", /^Forbidden/)
+}
 
 void describe("mcp", () => {
   void it("mcp:401 without a token, pointing to the resource metadata", async() => {
@@ -175,18 +215,42 @@ void describe("mcp", () => {
   void it("the granted scopes end up in the token", async() => {
     const { email } = await createAccount("mcp-scopes")
     const { scope } = await authorize(email, ["users:read", "knowledge:read"])
-    assert.deepStrictEqual(scope?.split(" ").sort(), ["knowledge:read", "users:read"])
+    // plus the base scope, always granted
+    assert.deepStrictEqual(scope?.split(" ").sort(), ["knowledge:read", "mcp", "users:read"])
   })
 
-  void it("a second authorization reuses the grant: no consent asked", async() => {
+  void it("a client asking for specific scopes still gets the base scope", async() => {
+    const { email } = await createAccount("mcp-explicit-scope")
+    await loginAs(email)
+    const jar = new CookieJar()
+    const verifier = randomBytes(32).toString("base64url")
+    const params = new URLSearchParams({
+      client_id: CLAUDE_CODE.id,
+      redirect_uri: CLAUDE_CODE.redirectUri,
+      response_type: "code",
+      code_challenge: createHash("sha256").update(verifier).digest("base64url"),
+      code_challenge_method: "S256",
+      state: "test-state",
+      scope: "users:read",
+    })
+    const uid = uidOf(await navigate(`${baseUrl}/oidc/auth?${params.toString()}`, jar))
+    const consentUid = uidOf(await completeLogin(uid, jar))
+
+    // the user ticks nothing: the authorization still goes through, with the base scope only
+    const consent = await client.oauth.consentOauthInteraction({ uid: consentUid, scopes: [] }, { headers: { Cookie: jar.header } })
+    const { scope } = await exchangeCode(await navigate(consent.data.redirectTo, jar), verifier, CLAUDE_CODE)
+    assert.strictEqual(scope, "mcp")
+  })
+
+  void it("a second authorization of a web client reuses the grant: no consent asked", async() => {
     const { email } = await createAccount("mcp-reuse")
-    await authorize(email, ["users:read"])
+    await authorize(email, ["users:read"], CLAUDE_WEB)
 
     // a new browser: no OIDC session to find the grant in, only the database
     const jar = new CookieJar()
-    const { verifier, uid } = await startAuthorization(jar)
-    const { scope } = await exchangeCode(await completeLogin(uid, jar), verifier)
-    assert.strictEqual(scope, "users:read")
+    const { verifier, uid } = await startAuthorization(jar, CLAUDE_WEB)
+    const { scope } = await exchangeCode(await completeLogin(uid, jar), verifier, CLAUDE_WEB)
+    assert.deepStrictEqual(scope?.split(" ").sort(), ["mcp", "users:read"])
   })
 
   void it("interaction details:403 for another signed-in account", async() => {
@@ -195,7 +259,7 @@ void describe("mcp", () => {
 
     await loginAs(email)
     const jar = new CookieJar()
-    const { uid } = await startAuthorization(jar)
+    const { uid } = await startAuthorization(jar, CLAUDE_CODE)
     const consentUid = uidOf(await completeLogin(uid, jar))
 
     await loginAs(other.email)
@@ -210,5 +274,141 @@ void describe("mcp", () => {
     await service("users").update(id, { blocked: true })
     const res = await mcpCall(token, "tools/list")
     assert.strictEqual(res.status, 401)
+  })
+})
+
+void describe("mcp tools", () => {
+  void it("tools/list: only the tools of the granted scopes", async() => {
+    const { email } = await createAccount("mcp-tools-scopes")
+    const { access_token: token } = await authorize(email, ["organizations:read"])
+
+    const names = await listToolNames(token)
+    // scope-free tools are always there
+    assert.ok(names.includes("whoami"))
+    assert.ok(names.includes("get_my_stats"))
+    assert.ok(names.includes("list_organization_users"))
+    assert.ok(!names.includes("invite_organization_user"))
+    assert.ok(!names.includes("list_department_users"))
+    assert.ok(!names.includes("create_department"))
+    assert.ok(!names.includes("update_my_profile"))
+  })
+
+  void it("organizations: a member reads, only an admin manages", async() => {
+    const { organizationId, admin, member, cleanup } = await createOrganizationFixture()
+    try {
+      const scopes = ["organizations:read", "organizations:write"] as const
+      const { access_token: memberToken } = await authorize(member.email, [...scopes])
+      const { access_token: adminToken } = await authorize(admin.email, [...scopes])
+
+      const list = await callTool<{ items: { id: number }[] }>(memberToken, "list_organization_users", { organizationId })
+      assert.ok(!list.isError)
+      assert.deepStrictEqual(list.structuredContent.items.map(({ id }) => id).sort(), [admin.id, member.id].sort())
+
+      assertForbidden(await callTool(memberToken, "get_organization_summary", { organizationId }))
+      assertForbidden(await callTool(memberToken, "update_organization_user", { organizationId, userId: admin.id, blocked: true }))
+
+      const promoted = await callTool<{ role: string }>(adminToken, "update_organization_user", { organizationId, userId: member.id, role: "ADMIN" })
+      assert.ok(!promoted.isError)
+      assert.strictEqual(promoted.structuredContent.role, "ADMIN")
+
+      // the route's own rules apply too
+      const self = await callTool(adminToken, "remove_organization_user", { organizationId, userId: admin.id })
+      assert.strictEqual(self.isError, true)
+      assert.match(self.content[0]?.text ?? "", /yourself/)
+    } finally {
+      await cleanup()
+    }
+  })
+
+  void it("unknown arguments are rejected, not ignored", async() => {
+    const { email } = await createAccount("mcp-tools-strict")
+    const { access_token: token } = await authorize(email, ["users:write"])
+
+    const res = await mcpCall(token, "tools/call", { name: "update_my_profile", arguments: { name: "Strict", avatarColour: "PINK" } })
+    const body = await res.json() as { result?: { isError?: boolean }, error?: object }
+    // the SDK reports invalid arguments as an error result or a JSON-RPC error
+    assert.ok(body.error ?? body.result?.isError, "expected the call to be refused")
+  })
+
+  void it("organizations: no access to another organization", async() => {
+    const own = await createOrganizationFixture()
+    const other = await createOrganizationFixture()
+    try {
+      const { access_token: token } = await authorize(own.admin.email, ["organizations:read", "organizations:write"])
+
+      assertForbidden(await callTool(token, "list_organization_users", { organizationId: other.organizationId }))
+      assertForbidden(await callTool(token, "remove_organization_user", { organizationId: other.organizationId, userId: other.member.id }))
+    } finally {
+      await Promise.all([own.cleanup(), other.cleanup()])
+    }
+  })
+
+  void it("organizations: an admin invites someone new", async() => {
+    const { organizationId, admin, cleanup } = await createOrganizationFixture()
+    try {
+      const { access_token: token } = await authorize(admin.email, ["organizations:write"])
+
+      const invite = await callTool<{ status: string }>(token, "invite_organization_user", {
+        organizationId,
+        name: "Invited by MCP",
+        email: uniqueEmail("mcp-invite"),
+        role: "MEMBER",
+        departments: [],
+      })
+      assert.ok(!invite.isError)
+      assert.strictEqual(invite.structuredContent.status, "INVITED")
+    } finally {
+      await cleanup()
+    }
+  })
+
+  void it("departments: an admin manages them, a member can't", async() => {
+    const { organizationId, admin, member, cleanup } = await createOrganizationFixture()
+    try {
+      const scopes = ["departments:read", "departments:write"] as const
+      const { access_token: memberToken } = await authorize(member.email, [...scopes])
+      const { access_token: adminToken } = await authorize(admin.email, [...scopes])
+
+      assertForbidden(await callTool(memberToken, "create_department", { organizationId, name: "Sales" }))
+
+      const created = await callTool<{ id: number, name: string }>(adminToken, "create_department", { organizationId, name: "  Sales  " })
+      assert.ok(!created.isError)
+      assert.strictEqual(created.structuredContent.name, "Sales")
+      const departmentId = created.structuredContent.id
+
+      const duplicate = await callTool(adminToken, "create_department", { organizationId, name: "Sales" })
+      assert.strictEqual(duplicate.isError, true)
+
+      const renamed = await callTool<{ name: string }>(adminToken, "rename_department", { departmentId, name: "Marketing" })
+      assert.strictEqual(renamed.structuredContent.name, "Marketing")
+
+      const added = await callTool<{ addedUserIds: number[] }>(adminToken, "add_department_users", { departmentId, userIds: [member.id], role: "MEMBER" })
+      assert.deepStrictEqual(added.structuredContent.addedUserIds, [member.id])
+
+      // a department member isn't a department admin
+      assertForbidden(await callTool(memberToken, "list_department_users", { departmentId }))
+
+      const users = await callTool<{ items: { id: number, role: string }[] }>(adminToken, "list_department_users", { departmentId })
+      assert.deepStrictEqual(users.structuredContent.items.map(({ id, role }) => ({ id, role })), [{ id: member.id, role: "MEMBER" }])
+
+      const deleted = await callTool<{ id: number }>(adminToken, "delete_department", { organizationId, departmentId })
+      assert.strictEqual(deleted.structuredContent.id, departmentId)
+    } finally {
+      await cleanup()
+    }
+  })
+
+  void it("users: update my profile, get my stats", async() => {
+    const { email } = await createAccount("mcp-profile")
+    const { access_token: token } = await authorize(email, ["users:write"])
+
+    const updated = await callTool<{ name: string, avatarColor: string, passwordHash?: string }>(token, "update_my_profile", { name: "  Renamed  ", avatarColor: "PINK" })
+    assert.ok(!updated.isError)
+    assert.strictEqual(updated.structuredContent.name, "Renamed")
+    assert.strictEqual(updated.structuredContent.avatarColor, "PINK")
+    assert.strictEqual(updated.structuredContent.passwordHash, undefined)
+
+    const stats = await callTool<{ organizations: number }>(token, "get_my_stats")
+    assert.strictEqual(stats.structuredContent.organizations, 0)
   })
 })

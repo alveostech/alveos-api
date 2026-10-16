@@ -10,7 +10,51 @@ const departmentsService = service("departments")
 
 const SORTABLE_FIELDS = ["name", "creationTimestamp"] as const
 type DepartmentsSorter = SortableField<"departmentsTable">
-const SORTER_ENUM = SORTABLE_FIELDS.flatMap(field => [field, `-${field}`]) as DepartmentsSorter[]
+export const SORTER_ENUM = SORTABLE_FIELDS.flatMap(field => [field, `-${field}`]) as DepartmentsSorter[]
+
+type ListOrganizationDepartmentsInput = {
+  organizationId: number
+  page?: number
+  nItems?: number
+  sorter?: DepartmentsSorter
+}
+
+/** A page of an organization's departments, with member count and admins; shared by the route and the MCP tool. */
+export const listOrganizationDepartments = async({ organizationId, page, nItems, sorter }: ListOrganizationDepartmentsInput) => {
+  const { items, pagination } = await departmentsService.paginatedList(
+    {
+      where: { organizationId },
+      page,
+      nItems,
+      orderBy: sorter ? [sorter] : undefined,
+    },
+    {
+      with: {
+        departmentUsers: {
+          columns: { role: true },
+          with: {
+            organizationUser: {
+              columns: { blocked: true },
+              with: { user: { columns: { id: true, name: true } } },
+            },
+          },
+        },
+      },
+    },
+  )
+
+  const departments = items.map(({ departmentUsers, ...department }) => {
+    const activeMembers = departmentUsers.flatMap(({ role, organizationUser }) =>
+      organizationUser && !organizationUser.blocked ? [{ role, user: organizationUser.user }] : [],
+    )
+    const admins = activeMembers
+      .filter(({ role }) => role === DEPARTMENT_USER_ROLE.ADMIN)
+      .map(({ user }) => user)
+    return { ...department, memberCount: activeMembers.length, admins }
+  })
+
+  return { items: departments, pagination }
+}
 
 export default (server: JsonSchemaFastifyInstance) => {
   server.route({
@@ -63,42 +107,8 @@ export default (server: JsonSchemaFastifyInstance) => {
       },
     },
     handler: async(req, reply) => {
-      const { targetOrganizationId } = req.body.handler
       const { page, nItems, sorter } = req.body
-
-      const { items, pagination } = await departmentsService.paginatedList(
-        {
-          where: { organizationId: targetOrganizationId },
-          page,
-          nItems,
-          orderBy: sorter ? [sorter] : undefined,
-        },
-        {
-          with: {
-            departmentUsers: {
-              columns: { role: true },
-              with: {
-                organizationUser: {
-                  columns: { blocked: true },
-                  with: { user: { columns: { id: true, name: true } } },
-                },
-              },
-            },
-          },
-        },
-      )
-
-      const departments = items.map(({ departmentUsers, ...department }) => {
-        const activeMembers = departmentUsers.flatMap(({ role, organizationUser }) =>
-          organizationUser && !organizationUser.blocked ? [{ role, user: organizationUser.user }] : [],
-        )
-        const admins = activeMembers
-          .filter(({ role }) => role === DEPARTMENT_USER_ROLE.ADMIN)
-          .map(({ user }) => user)
-        return { ...department, memberCount: activeMembers.length, admins }
-      })
-
-      return reply.send({ items: departments, pagination })
+      return reply.send(await listOrganizationDepartments({ organizationId: req.body.handler.targetOrganizationId, page, nItems, sorter }))
     },
   })
 }

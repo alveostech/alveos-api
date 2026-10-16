@@ -3,8 +3,15 @@ import { JsonSchemaFastifyInstance } from "$types"
 import { requireRole } from "$utils/auth/securityHook"
 import { USER_ROLE } from "$types/roles"
 import service from "$utils/service"
+import { fail, ok } from "$utils/actionResult"
 
 const organizationsService = service("organizations")
+
+/** An organization by id; shared by the route and the MCP tool. */
+export const getOrganization = async(organizationId: number) => {
+  const organization = await organizationsService.get(organizationId)
+  return organization ? ok(organization) : fail(404, `Organization ${organizationId} not found`)
+}
 
 export default (server: JsonSchemaFastifyInstance) => {
   server.route({
@@ -46,15 +53,12 @@ export default (server: JsonSchemaFastifyInstance) => {
       },
     },
     handler: async(req, reply) => {
-      const { targetOrganizationId } = req.body.handler
-      const organization = await organizationsService.get(targetOrganizationId)
-
-      if (!organization) {
-        reply.status(404).send({ message: `Organization ${targetOrganizationId} not found` })
-        return
+      const result = await getOrganization(req.body.handler.targetOrganizationId)
+      if (result.error) {
+        return reply.status(result.error.status).send({ message: result.error.message })
       }
 
-      return reply.send(organization)
+      return reply.send(result.data)
     },
   })
 }

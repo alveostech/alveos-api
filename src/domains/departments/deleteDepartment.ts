@@ -2,8 +2,23 @@ import { JsonSchemaFastifyInstance } from "$types"
 import { requireRole } from "$utils/auth/securityHook"
 import { USER_ROLE } from "$types/roles"
 import service from "$utils/service"
+import { fail, ok } from "$utils/actionResult"
 
 const departmentsService = service("departments")
+
+/** Deletes a department of `organizationId`, with its memberships; shared by the route and the MCP tool. */
+export const deleteDepartment = async({ organizationId, departmentId }: { organizationId: number, departmentId: number }) => {
+  // the department must belong to the organization the caller is admin of
+  const department = await departmentsService.get(departmentId)
+  if (!department || department.organizationId !== organizationId) {
+    return fail(404, `Department ${departmentId} not found`)
+  }
+
+  // DepartmentUsers rows go with it (onDelete: "cascade")
+  await departmentsService.delete(departmentId)
+
+  return ok({ id: departmentId })
+}
 
 export default (server: JsonSchemaFastifyInstance) => {
   server.route({
@@ -48,19 +63,12 @@ export default (server: JsonSchemaFastifyInstance) => {
       },
     },
     handler: async(req, reply) => {
-      const { targetOrganizationId } = req.body.handler
-      const { departmentId } = req.body
-
-      // the department must belong to the organization the caller is admin of
-      const department = await departmentsService.get(departmentId)
-      if (!department || department.organizationId !== targetOrganizationId) {
-        return reply.status(404).send({ message: `Department ${departmentId} not found` })
+      const result = await deleteDepartment({ organizationId: req.body.handler.targetOrganizationId, departmentId: req.body.departmentId })
+      if (result.error) {
+        return reply.status(result.error.status).send({ message: result.error.message })
       }
 
-      // DepartmentUsers rows go with it (onDelete: "cascade")
-      await departmentsService.delete(departmentId)
-
-      return reply.send({ id: departmentId })
+      return reply.send(result.data)
     },
   })
 }

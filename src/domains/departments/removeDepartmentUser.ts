@@ -2,8 +2,37 @@ import { JsonSchemaFastifyInstance } from "$types"
 import { requireRole } from "$utils/auth/securityHook"
 import { USER_ROLE } from "$types/roles"
 import service from "$utils/service"
+import { fail, ok } from "$utils/actionResult"
 
 const departmentUsersService = service("departmentUsers")
+
+type RemoveDepartmentUserInput = {
+  /** Who is making the change. */
+  actorId: number
+  departmentId: number
+  userId: number
+}
+
+/** Removes a member from the department (they stay in the organization); shared by the route and the MCP tool. */
+export const removeDepartmentUser = async({ actorId, departmentId, userId }: RemoveDepartmentUserInput) => {
+  // Same rule as the organization's members: nobody removes themselves,
+  // which also keeps at least one admin in the department.
+  if (userId === actorId) {
+    return fail(403, "You can't remove yourself from the department")
+  }
+
+  const [membership] = await departmentUsersService.list({
+    where: { departmentId, organizationUser: { userId } },
+    limit: 1,
+  })
+  if (!membership) {
+    return fail(404, `User ${userId} is not a member of this department`)
+  }
+
+  await departmentUsersService.delete(membership.id)
+
+  return ok({ userId })
+}
 
 const messageSchema = {
   type: "object",
@@ -52,26 +81,16 @@ export default (server: JsonSchemaFastifyInstance) => {
       },
     },
     handler: async(req, reply) => {
-      const { targetDepartmentId: departmentId } = req.body.handler
-      const { userId } = req.body
-
-      // Same rule as the organization's members: nobody removes themselves,
-      // which also keeps at least one admin in the department.
-      if (userId === req.user?.id) {
-        return reply.status(403).send({ message: "You can't remove yourself from the department" })
-      }
-
-      const [membership] = await departmentUsersService.list({
-        where: { departmentId, organizationUser: { userId } },
-        limit: 1,
+      const result = await removeDepartmentUser({
+        actorId: req.user?.id ?? 0,
+        departmentId: req.body.handler.targetDepartmentId,
+        userId: req.body.userId,
       })
-      if (!membership) {
-        return reply.status(404).send({ message: `User ${userId} is not a member of this department` })
+      if (result.error) {
+        return reply.status(result.error.status).send({ message: result.error.message })
       }
 
-      await departmentUsersService.delete(membership.id)
-
-      return reply.send({ userId })
+      return reply.send(result.data)
     },
   })
 }

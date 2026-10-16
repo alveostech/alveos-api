@@ -6,6 +6,19 @@ import service from "$utils/service"
 
 const usersService = service("users")
 
+type UpdateMyProfileInput = {
+  name: string
+  /** Omitted to keep the current one. */
+  avatarColor?: AVATAR_COLOR
+}
+
+/** Updates a user's own profile and returns it, without the password hash; shared by the route and the MCP tool. */
+export const updateMyProfile = async(userId: number, { name, avatarColor }: UpdateMyProfileInput) => {
+  await usersService.update(userId, { name: name.trim(), ...(avatarColor && { avatarColor }) })
+  const { passwordHash: _passwordHash, ...user } = await usersService.getOrFail(userId)
+  return user
+}
+
 export default (server: JsonSchemaFastifyInstance) => {
   server.route({
     method: "POST",
@@ -43,11 +56,8 @@ export default (server: JsonSchemaFastifyInstance) => {
         return reply.status(401).send({ message: "Unauthorized" })
       }
 
-      const { avatarColor } = req.body
-      await usersService.update(req.user.id, { name: req.body.name.trim(), ...(avatarColor && { avatarColor }) })
-      const { passwordHash: _passwordHash, ...user } = await usersService.getOrFail(req.user.id)
-
-      return reply.send(user)
+      const { name, avatarColor } = req.body
+      return reply.send(await updateMyProfile(req.user.id, { name, avatarColor }))
     },
   })
 }

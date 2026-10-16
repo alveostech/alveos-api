@@ -359,8 +359,11 @@ export interface OauthInteractionSchema {
   };
   scopes: (
     | "users:read"
+    | "users:write"
     | "organizations:read"
+    | "organizations:write"
     | "departments:read"
+    | "departments:write"
     | "knowledge:read"
     | "knowledge:write"
   )[];
@@ -2923,8 +2926,11 @@ export class Api<
           };
           scopes: (
             | "users:read"
+            | "users:write"
             | "organizations:read"
+            | "organizations:write"
             | "departments:read"
+            | "departments:write"
             | "knowledge:read"
             | "knowledge:write"
           )[];
@@ -2985,8 +2991,11 @@ export class Api<
         /** @uniqueItems true */
         scopes: (
           | "users:read"
+          | "users:write"
           | "organizations:read"
+          | "organizations:write"
           | "departments:read"
+          | "departments:write"
           | "knowledge:read"
           | "knowledge:write"
         )[];

@@ -3,10 +3,48 @@ import { requireRole } from "$utils/auth/securityHook"
 import { USER_ROLE } from "$types/roles"
 import { DEPARTMENT_USER_ROLE } from "$types/departments"
 import service from "$utils/service"
+import { fail, ok } from "$utils/actionResult"
 
 const departmentsService = service("departments")
 const organizationUsersService = service("organizationUsers")
 const departmentUsersService = service("departmentUsers")
+
+/**
+ * Adds members of the department's organization to it, all with `role`; shared by the route and the
+ * MCP tool. Users already in the department are skipped.
+ */
+export const addDepartmentUsers = async({ departmentId, userIds, role }: { departmentId: number, userIds: number[], role: DEPARTMENT_USER_ROLE }) => {
+  if (new Set(userIds).size !== userIds.length) {
+    return fail(400, "Each user can only appear once")
+  }
+
+  const department = await departmentsService.get(departmentId)
+  if (!department) {
+    return fail(404, `Department ${departmentId} not found`)
+  }
+
+  // only members of the department's own organization can join it
+  const memberships = await organizationUsersService.list({
+    where: { organizationId: department.organizationId, userId: { in: userIds } },
+  })
+  if (memberships.length !== userIds.length) {
+    return fail(404, "Some users are not members of this organization")
+  }
+
+  const existing = await departmentUsersService.list({
+    where: { departmentId, organizationUserId: { in: memberships.map(({ id }) => id) } },
+  })
+  const alreadyIn = new Set(existing.map(({ organizationUserId }) => organizationUserId))
+  const toAdd = memberships.filter(({ id }) => !alreadyIn.has(id))
+
+  if (toAdd.length > 0) {
+    await departmentUsersService.insert(
+      toAdd.map(({ id }) => ({ departmentId, organizationUserId: id, role })),
+    )
+  }
+
+  return ok({ addedUserIds: toAdd.map(({ userId }) => userId) })
+}
 
 const messageSchema = {
   type: "object",
@@ -57,39 +95,13 @@ export default (server: JsonSchemaFastifyInstance) => {
       },
     },
     handler: async(req, reply) => {
-      const { targetDepartmentId: departmentId } = req.body.handler
       const { userIds, role } = req.body
-
-      if (new Set(userIds).size !== userIds.length) {
-        return reply.status(400).send({ message: "Each user can only appear once" })
+      const result = await addDepartmentUsers({ departmentId: req.body.handler.targetDepartmentId, userIds, role })
+      if (result.error) {
+        return reply.status(result.error.status).send({ message: result.error.message })
       }
 
-      const department = await departmentsService.get(departmentId)
-      if (!department) {
-        return reply.status(404).send({ message: `Department ${departmentId} not found` })
-      }
-
-      // only members of the department's own organization can join it
-      const memberships = await organizationUsersService.list({
-        where: { organizationId: department.organizationId, userId: { in: userIds } },
-      })
-      if (memberships.length !== userIds.length) {
-        return reply.status(404).send({ message: "Some users are not members of this organization" })
-      }
-
-      const existing = await departmentUsersService.list({
-        where: { departmentId, organizationUserId: { in: memberships.map(({ id }) => id) } },
-      })
-      const alreadyIn = new Set(existing.map(({ organizationUserId }) => organizationUserId))
-      const toAdd = memberships.filter(({ id }) => !alreadyIn.has(id))
-
-      if (toAdd.length > 0) {
-        await departmentUsersService.insert(
-          toAdd.map(({ id }) => ({ departmentId, organizationUserId: id, role })),
-        )
-      }
-
-      return reply.send({ addedUserIds: toAdd.map(({ userId }) => userId) })
+      return reply.send(result.data)
     },
   })
 }

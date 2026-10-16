@@ -3,7 +3,7 @@ import fastifyMiddie from "@fastify/middie"
 import Provider, { errors, type Configuration } from "oidc-provider"
 import env from "$env"
 import { oauthClients } from "$config/oauthClients"
-import { OAUTH_SCOPE } from "$types/oauth"
+import { MCP_BASE_SCOPE, OAUTH_SCOPE } from "$types/oauth"
 import { JsonSchemaFastifyInstance } from "$types"
 import service from "$utils/service"
 import DrizzleOidcAdapter, { findLatestGrantId } from "./DrizzleOidcAdapter"
@@ -14,7 +14,8 @@ export const OIDC_ISSUER = `${env.API_BASE_URL}${OIDC_PREFIX}`
 export const MCP_RESOURCE = `${env.API_BASE_URL}/mcp`
 
 const SIGNING_KID = "sig-rs256-1"
-const ALL_SCOPES = Object.values(OAUTH_SCOPE)
+// the base scope first: it's always granted, the others are the user's choice
+export const ALL_SCOPES = [MCP_BASE_SCOPE, ...Object.values(OAUTH_SCOPE)]
 
 /** Public key verifying the access tokens the provider signs (see `$mcp/server`). */
 export const oidcPublicKey = createPublicKey(env.OIDC_PRIVATE_KEY)
@@ -95,10 +96,19 @@ export const oidcProvider = new Provider(OIDC_ISSUER, configuration)
 // behind the load balancer: trust X-Forwarded-Proto, or the provider would build http:// URLs
 oidcProvider.proxy = env.ENVIRONMENT === "production"
 
-// MCP clients may omit `scope`: ask for every scope, the user picks which ones to grant on the consent page
+// MCP clients may omit `scope`: ask for every scope, the user picks which ones to grant on the consent page.
+// A client asking for specific scopes gets the base scope added, so the authorization never grants nothing.
 oidcProvider.use(async(ctx, next) => {
-  if (ctx.path === "/auth" && !ctx.query.scope) {
+  // The provider builds its URLs (e.g. the interaction's resume URL) with a mount path taken from
+  // `req.originalUrl` minus `ctx.url`. Rewriting the query below rewrites `ctx.url` too, so the two
+  // stop matching and `/oidc` is lost: `ctx.mountPath` is its fallback, set it explicitly.
+  ctx.mountPath = OIDC_PREFIX
+
+  const { scope } = ctx.query
+  if (ctx.path === "/auth" && !scope) {
     ctx.query = { ...ctx.query, scope: ALL_SCOPES.join(" ") }
+  } else if (ctx.path === "/auth" && typeof scope === "string" && !scope.split(" ").includes(MCP_BASE_SCOPE)) {
+    ctx.query = { ...ctx.query, scope: `${MCP_BASE_SCOPE} ${scope}` }
   }
   await next()
 })

@@ -9,7 +9,46 @@ const usersService = service("users")
 
 const SORTABLE_FIELDS = ["name", "email", "creationTimestamp"] as const
 type DepartmentUsersSorter = SortableField<"usersTable">
-const SORTER_ENUM = SORTABLE_FIELDS.flatMap(field => [field, `-${field}`]) as DepartmentUsersSorter[]
+export const SORTER_ENUM = SORTABLE_FIELDS.flatMap(field => [field, `-${field}`]) as DepartmentUsersSorter[]
+
+type ListDepartmentUsersInput = {
+  departmentId: number
+  page?: number
+  nItems?: number
+  sorter?: DepartmentUsersSorter
+}
+
+/** A page of a department's users, with their department role; shared by the route and the MCP tool. */
+export const listDepartmentUsers = async({ departmentId, page, nItems, sorter }: ListDepartmentUsersInput) => {
+  const { items, pagination } = await usersService.paginatedList(
+    {
+      where: { organizationUsers: { departmentUsers: { departmentId } } },
+      page,
+      nItems,
+      orderBy: sorter ? [sorter] : undefined,
+    },
+    {
+      with: {
+        organizationUsers: {
+          columns: { blocked: true },
+          with: { departmentUsers: { where: { departmentId }, columns: { role: true } } },
+        },
+      },
+    },
+  )
+
+  const users = items.flatMap(({ organizationUsers, passwordHash: _passwordHash, blocked: _accountBlocked, ...publicUser }) => {
+    // the organization membership that holds this department's membership
+    const organizationUser = organizationUsers.find(({ departmentUsers }) => departmentUsers.length > 0)
+    const membership = organizationUser?.departmentUsers[0]
+    if (!organizationUser || !membership) {
+      return []
+    }
+    return [{ ...publicUser, role: membership.role, blocked: organizationUser.blocked }]
+  })
+
+  return { items: users, pagination }
+}
 
 export default (server: JsonSchemaFastifyInstance) => {
   server.route({
@@ -57,37 +96,8 @@ export default (server: JsonSchemaFastifyInstance) => {
       },
     },
     handler: async(req, reply) => {
-      const { targetDepartmentId } = req.body.handler
       const { page, nItems, sorter } = req.body
-
-      const { items, pagination } = await usersService.paginatedList(
-        {
-          where: { organizationUsers: { departmentUsers: { departmentId: targetDepartmentId } } },
-          page,
-          nItems,
-          orderBy: sorter ? [sorter] : undefined,
-        },
-        {
-          with: {
-            organizationUsers: {
-              columns: { blocked: true },
-              with: { departmentUsers: { where: { departmentId: targetDepartmentId }, columns: { role: true } } },
-            },
-          },
-        },
-      )
-
-      const users = items.flatMap(({ organizationUsers, passwordHash: _passwordHash, blocked: _accountBlocked, ...publicUser }) => {
-        // the organization membership that holds this department's membership
-        const organizationUser = organizationUsers.find(({ departmentUsers }) => departmentUsers.length > 0)
-        const membership = organizationUser?.departmentUsers[0]
-        if (!organizationUser || !membership) {
-          return []
-        }
-        return [{ ...publicUser, role: membership.role, blocked: organizationUser.blocked }]
-      })
-
-      return reply.send({ items: users, pagination })
+      return reply.send(await listDepartmentUsers({ departmentId: req.body.handler.targetDepartmentId, page, nItems, sorter }))
     },
   })
 }

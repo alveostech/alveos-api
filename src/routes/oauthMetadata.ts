@@ -1,6 +1,5 @@
 import { JsonSchemaFastifyInstance } from "$types"
-import { OAUTH_SCOPE } from "$types/oauth"
-import { MCP_RESOURCE, OIDC_ISSUER, OIDC_PREFIX } from "$utils/oidc/provider"
+import { ALL_SCOPES, MCP_RESOURCE, OIDC_ISSUER, OIDC_PREFIX } from "$utils/oidc/provider"
 
 /**
  * Discovery for MCP clients: the MCP endpoint's protected resource metadata (RFC 9728), pointing to
@@ -14,7 +13,7 @@ export default (server: JsonSchemaFastifyInstance) => {
     handler: async(_req, reply) => reply.send({
       resource: MCP_RESOURCE,
       authorization_servers: [OIDC_ISSUER],
-      scopes_supported: Object.values(OAUTH_SCOPE),
+      scopes_supported: ALL_SCOPES,
       bearer_methods_supported: ["header"],
       resource_name: "Alveos",
     }),

@@ -3,8 +3,36 @@ import { requireRole } from "$utils/auth/securityHook"
 import { USER_ROLE } from "$types/roles"
 import { ORGANIZATION_USER_ROLE } from "$types/organizations"
 import service from "$utils/service"
+import { fail, ok } from "$utils/actionResult"
 
 const organizationUsersService = service("organizationUsers")
+
+type UpdateOrganizationUserInput = {
+  /** Who is making the change. */
+  actorId: number
+  organizationId: number
+  userId: number
+  role?: ORGANIZATION_USER_ROLE
+  blocked?: boolean
+}
+
+/** Changes a member's organization role and/or block state; shared by the route and the MCP tool. */
+export const updateOrganizationUser = async({ actorId, organizationId, userId, role, blocked }: UpdateOrganizationUserInput) => {
+  // The caller is an active admin of this organization and can't demote/block themselves,
+  // so the organization always keeps at least one active admin: no separate "last admin" check needed.
+  if (userId === actorId) {
+    return fail(403, "You can't change your own membership")
+  }
+
+  const [membership] = await organizationUsersService.list({ where: { organizationId, userId }, limit: 1 })
+  if (!membership) {
+    return fail(404, `User ${userId} is not a member of this organization`)
+  }
+
+  await organizationUsersService.update(membership.id, { role, blocked })
+
+  return ok({ userId, role: role ?? membership.role, blocked: blocked ?? membership.blocked })
+}
 
 const messageSchema = {
   type: "object",
@@ -56,23 +84,19 @@ export default (server: JsonSchemaFastifyInstance) => {
       },
     },
     handler: async(req, reply) => {
-      const { targetOrganizationId } = req.body.handler
       const { userId, role, blocked } = req.body
-
-      // The caller is an active admin of this organization and can't demote/block themselves,
-      // so the organization always keeps at least one active admin: no separate "last admin" check needed.
-      if (userId === req.user?.id) {
-        return reply.status(403).send({ message: "You can't change your own membership" })
+      const result = await updateOrganizationUser({
+        actorId: req.user?.id ?? 0,
+        organizationId: req.body.handler.targetOrganizationId,
+        userId,
+        role,
+        blocked,
+      })
+      if (result.error) {
+        return reply.status(result.error.status).send({ message: result.error.message })
       }
 
-      const [membership] = await organizationUsersService.list({ where: { organizationId: targetOrganizationId, userId }, limit: 1 })
-      if (!membership) {
-        return reply.status(404).send({ message: `User ${userId} is not a member of this organization` })
-      }
-
-      await organizationUsersService.update(membership.id, { role, blocked })
-
-      return reply.send({ userId, role: role ?? membership.role, blocked: blocked ?? membership.blocked })
+      return reply.send(result.data)
     },
   })
 }

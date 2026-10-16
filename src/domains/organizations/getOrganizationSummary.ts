@@ -7,6 +7,20 @@ import service from "$utils/service"
 const organizationUsersService = service("organizationUsers")
 const departmentsService = service("departments")
 
+/** An organization's headline counts; shared by the route and the MCP tool. */
+export const getOrganizationSummary = async(organizationId: number) => {
+  // `users` counts every membership, blocked ones included (as the users list does);
+  // `admins` only active ones, since a blocked admin has no admin rights
+  const [users, admins, blocked, departments] = await Promise.all([
+    organizationUsersService.count({ where: { organizationId } }),
+    organizationUsersService.count({ where: { organizationId, role: ORGANIZATION_USER_ROLE.ADMIN, blocked: false } }),
+    organizationUsersService.count({ where: { organizationId, blocked: true } }),
+    departmentsService.count({ where: { organizationId } }),
+  ])
+
+  return { users, admins, blocked, departments }
+}
+
 export default (server: JsonSchemaFastifyInstance) => {
   server.route({
     method: "POST",
@@ -44,18 +58,7 @@ export default (server: JsonSchemaFastifyInstance) => {
       },
     },
     handler: async(req, reply) => {
-      const { targetOrganizationId: organizationId } = req.body.handler
-
-      // `users` counts every membership, blocked ones included (as the users list does);
-      // `admins` only active ones, since a blocked admin has no admin rights
-      const [users, admins, blocked, departments] = await Promise.all([
-        organizationUsersService.count({ where: { organizationId } }),
-        organizationUsersService.count({ where: { organizationId, role: ORGANIZATION_USER_ROLE.ADMIN, blocked: false } }),
-        organizationUsersService.count({ where: { organizationId, blocked: true } }),
-        departmentsService.count({ where: { organizationId } }),
-      ])
-
-      return reply.send({ users, admins, blocked, departments })
+      return reply.send(await getOrganizationSummary(req.body.handler.targetOrganizationId))
     },
   })
 }

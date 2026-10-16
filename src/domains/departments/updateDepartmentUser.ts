@@ -3,8 +3,38 @@ import { requireRole } from "$utils/auth/securityHook"
 import { USER_ROLE } from "$types/roles"
 import { DEPARTMENT_USER_ROLE } from "$types/departments"
 import service from "$utils/service"
+import { fail, ok } from "$utils/actionResult"
 
 const departmentUsersService = service("departmentUsers")
+
+type UpdateDepartmentUserInput = {
+  /** Who is making the change. */
+  actorId: number
+  departmentId: number
+  userId: number
+  role: DEPARTMENT_USER_ROLE
+}
+
+/** Changes a member's role in the department; shared by the route and the MCP tool. */
+export const updateDepartmentUser = async({ actorId, departmentId, userId, role }: UpdateDepartmentUserInput) => {
+  // Same rule as the organization's members: nobody changes their own membership,
+  // which also keeps at least one admin in the department.
+  if (userId === actorId) {
+    return fail(403, "You can't change your own membership")
+  }
+
+  const [membership] = await departmentUsersService.list({
+    where: { departmentId, organizationUser: { userId } },
+    limit: 1,
+  })
+  if (!membership) {
+    return fail(404, `User ${userId} is not a member of this department`)
+  }
+
+  await departmentUsersService.update(membership.id, { role })
+
+  return ok({ userId, role })
+}
 
 const messageSchema = {
   type: "object",
@@ -55,26 +85,18 @@ export default (server: JsonSchemaFastifyInstance) => {
       },
     },
     handler: async(req, reply) => {
-      const { targetDepartmentId: departmentId } = req.body.handler
       const { userId, role } = req.body
-
-      // Same rule as the organization's members: nobody changes their own membership,
-      // which also keeps at least one admin in the department.
-      if (userId === req.user?.id) {
-        return reply.status(403).send({ message: "You can't change your own membership" })
-      }
-
-      const [membership] = await departmentUsersService.list({
-        where: { departmentId, organizationUser: { userId } },
-        limit: 1,
+      const result = await updateDepartmentUser({
+        actorId: req.user?.id ?? 0,
+        departmentId: req.body.handler.targetDepartmentId,
+        userId,
+        role,
       })
-      if (!membership) {
-        return reply.status(404).send({ message: `User ${userId} is not a member of this department` })
+      if (result.error) {
+        return reply.status(result.error.status).send({ message: result.error.message })
       }
 
-      await departmentUsersService.update(membership.id, { role })
-
-      return reply.send({ userId, role })
+      return reply.send(result.data)
     },
   })
 }
