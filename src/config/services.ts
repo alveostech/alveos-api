@@ -45,6 +45,16 @@ const serviceConfigs = {
     pk: (id: number) => ({ id }),
     defaultOrder: ["title"],
   }),
+  issueStatuses: CrudMixin({
+    target: "issueStatusesTable",
+    pk: (id: number) => ({ id }),
+    defaultOrder: ["position"],
+  }),
+  issueTypes: CrudMixin({
+    target: "issueTypesTable",
+    pk: (id: number) => ({ id }),
+    defaultOrder: ["position"],
+  }),
 }
 
 export default serviceConfigs

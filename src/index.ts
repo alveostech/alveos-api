@@ -23,6 +23,8 @@ import registerAuthDomain from "$domains/auth/router"
 import registerInternalDomain from "$domains/internal/router"
 import registerOrganizationsDomain from "$domains/organizations/router"
 import registerDepartmentsDomain from "$domains/departments/router"
+import registerIssueStatusesDomain from "$domains/issueStatuses/router"
+import registerIssueTypesDomain from "$domains/issueTypes/router"
 import registerKnowledgeDomain from "$domains/knowledge/router"
 import registerOauthDomain from "$domains/oauth/router"
 
@@ -132,6 +134,8 @@ void (async() => {
   registerAuthDomain(server)
   registerOrganizationsDomain(server)
   registerDepartmentsDomain(server)
+  registerIssueStatusesDomain(server)
+  registerIssueTypesDomain(server)
   registerKnowledgeDomain(server)
   registerOauthDomain(server)
 

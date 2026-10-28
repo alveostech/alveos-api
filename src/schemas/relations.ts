@@ -61,6 +61,14 @@ const relations = defineRelations(schemas, r => ({
       from: r.departmentsTable.id,
       to: r.departmentUsersTable.departmentId,
     }),
+    issueStatuses: r.many.issueStatusesTable({
+      from: r.departmentsTable.id,
+      to: r.issueStatusesTable.departmentId,
+    }),
+    issueTypes: r.many.issueTypesTable({
+      from: r.departmentsTable.id,
+      to: r.issueTypesTable.departmentId,
+    }),
   },
   departmentUsersTable: {
     department: r.one.departmentsTable({
@@ -70,6 +78,18 @@ const relations = defineRelations(schemas, r => ({
     organizationUser: r.one.organizationUsersTable({
       from: r.departmentUsersTable.organizationUserId,
       to: r.organizationUsersTable.id,
+    }),
+  },
+  issueStatusesTable: {
+    department: r.one.departmentsTable({
+      from: r.issueStatusesTable.departmentId,
+      to: r.departmentsTable.id,
+    }),
+  },
+  issueTypesTable: {
+    department: r.one.departmentsTable({
+      from: r.issueTypesTable.departmentId,
+      to: r.departmentsTable.id,
     }),
   },
   knowledgeFoldersTable: {

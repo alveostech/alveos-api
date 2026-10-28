@@ -145,6 +145,14 @@ export interface UserWithOrganizationsSchema {
         organizationId: number;
         /** @maxLength 255 */
         name: string;
+        /** @maxLength 10 */
+        issuePrefix: string;
+        autoCloseEnabled: boolean;
+        /**
+         * @min -2147483648
+         * @max 2147483647
+         */
+        autoCloseDays: number;
         creationTimestamp: any;
       };
     }[];
@@ -210,6 +218,14 @@ export interface DepartmentSchema {
   organizationId: number;
   /** @maxLength 255 */
   name: string;
+  /** @maxLength 10 */
+  issuePrefix: string;
+  autoCloseEnabled: boolean;
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  autoCloseDays: number;
   creationTimestamp: any;
 }
 
@@ -226,6 +242,14 @@ export interface DepartmentSummarySchema {
   organizationId: number;
   /** @maxLength 255 */
   name: string;
+  /** @maxLength 10 */
+  issuePrefix: string;
+  autoCloseEnabled: boolean;
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  autoCloseDays: number;
   creationTimestamp: any;
   memberCount: number;
   admins: {
@@ -262,6 +286,80 @@ export interface DepartmentUserPublicSchema {
     | "PURPLE";
   creationTimestamp: any;
   blocked: boolean;
+}
+
+export interface IssueStatusSchema {
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  id: number;
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  departmentId: number;
+  /** @maxLength 255 */
+  name: string;
+  kind: "OPEN" | "WAITING" | "DONE";
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  position: number;
+  creationTimestamp: any;
+}
+
+export interface IssueTypeSchema {
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  id: number;
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  departmentId: number;
+  /** @maxLength 255 */
+  name: string;
+  color:
+    | "ZINC"
+    | "RED"
+    | "ORANGE"
+    | "AMBER"
+    | "GREEN"
+    | "CYAN"
+    | "BLUE"
+    | "VIOLET";
+  hasRequester: boolean;
+  publicReplies: boolean;
+  slaEnabled: boolean;
+  slaTargets: {
+    URGENT: {
+      firstResponseHours: number;
+      resolutionHours: number;
+    };
+    HIGH: {
+      firstResponseHours: number;
+      resolutionHours: number;
+    };
+    MEDIUM: {
+      firstResponseHours: number;
+      resolutionHours: number;
+    };
+    LOW: {
+      firstResponseHours: number;
+      resolutionHours: number;
+    };
+  };
+  archived: boolean;
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  position: number;
+  creationTimestamp: any;
 }
 
 export interface KnowledgeFolderSchema {
@@ -1008,6 +1106,14 @@ export class Api<
                 organizationId: number;
                 /** @maxLength 255 */
                 name: string;
+                /** @maxLength 10 */
+                issuePrefix: string;
+                autoCloseEnabled: boolean;
+                /**
+                 * @min -2147483648
+                 * @max 2147483647
+                 */
+                autoCloseDays: number;
                 creationTimestamp: any;
               };
             }[];
@@ -1622,6 +1728,14 @@ export class Api<
             organizationId: number;
             /** @maxLength 255 */
             name: string;
+            /** @maxLength 10 */
+            issuePrefix: string;
+            autoCloseEnabled: boolean;
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            autoCloseDays: number;
             creationTimestamp: any;
             memberCount: number;
             admins: {
@@ -1681,6 +1795,14 @@ export class Api<
           organizationId: number;
           /** @maxLength 255 */
           name: string;
+          /** @maxLength 10 */
+          issuePrefix: string;
+          autoCloseEnabled: boolean;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          autoCloseDays: number;
           creationTimestamp: any;
         },
         {
@@ -1781,6 +1903,7 @@ export class Api<
          * @pattern \S
          */
         name: string;
+        template?: "SUPPORT" | "DEVELOPMENT" | "OPERATIONS" | "BLANK";
       },
       params: RequestParams = {},
     ) =>
@@ -1798,6 +1921,14 @@ export class Api<
           organizationId: number;
           /** @maxLength 255 */
           name: string;
+          /** @maxLength 10 */
+          issuePrefix: string;
+          autoCloseEnabled: boolean;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          autoCloseDays: number;
           creationTimestamp: any;
         },
         {
@@ -1817,7 +1948,7 @@ export class Api<
      *
      * @tags departments
      * @name UpdateDepartment
-     * @summary Rename a department
+     * @summary Change a department's name and issue settings
      * @request POST:/departments/update
      */
     updateDepartment: (
@@ -1829,7 +1960,15 @@ export class Api<
          * @maxLength 255
          * @pattern \S
          */
-        name: string;
+        name?: string;
+        /** @pattern ^[A-Za-z][A-Za-z0-9]{1,9}$ */
+        issuePrefix?: string;
+        autoCloseEnabled?: boolean;
+        /**
+         * @min 1
+         * @max 365
+         */
+        autoCloseDays?: number;
       },
       params: RequestParams = {},
     ) =>
@@ -1847,6 +1986,14 @@ export class Api<
           organizationId: number;
           /** @maxLength 255 */
           name: string;
+          /** @maxLength 10 */
+          issuePrefix: string;
+          autoCloseEnabled: boolean;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          autoCloseDays: number;
           creationTimestamp: any;
         },
         {
@@ -1990,6 +2137,633 @@ export class Api<
         }
       >({
         path: `/departments/remove-user`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+  };
+  issueStatuses = {
+    /**
+     * No description
+     *
+     * @tags issueStatuses
+     * @name ListIssueStatuses
+     * @summary List a department's issue statuses, in board order
+     * @request POST:/issue-statuses/list
+     */
+    listIssueStatuses: (
+      data: {
+        handler: {
+          targetDepartmentId: number;
+        };
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          id: number;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          departmentId: number;
+          /** @maxLength 255 */
+          name: string;
+          kind: "OPEN" | "WAITING" | "DONE";
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          position: number;
+          creationTimestamp: any;
+        }[],
+        any
+      >({
+        path: `/issue-statuses/list`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags issueStatuses
+     * @name CreateIssueStatus
+     * @summary Add an issue status at the end of a department's board
+     * @request POST:/issue-statuses/create
+     */
+    createIssueStatus: (
+      data: {
+        handler: {
+          targetDepartmentId: number;
+        };
+        /**
+         * @maxLength 255
+         * @pattern \S
+         */
+        name: string;
+        kind: "OPEN" | "WAITING" | "DONE";
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          id: number;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          departmentId: number;
+          /** @maxLength 255 */
+          name: string;
+          kind: "OPEN" | "WAITING" | "DONE";
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          position: number;
+          creationTimestamp: any;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/issue-statuses/create`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags issueStatuses
+     * @name UpdateIssueStatus
+     * @summary Rename an issue status or change its kind
+     * @request POST:/issue-statuses/update
+     */
+    updateIssueStatus: (
+      data: {
+        handler: {
+          targetDepartmentId: number;
+        };
+        statusId: number;
+        /**
+         * @maxLength 255
+         * @pattern \S
+         */
+        name?: string;
+        kind?: "OPEN" | "WAITING" | "DONE";
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          id: number;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          departmentId: number;
+          /** @maxLength 255 */
+          name: string;
+          kind: "OPEN" | "WAITING" | "DONE";
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          position: number;
+          creationTimestamp: any;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/issue-statuses/update`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags issueStatuses
+     * @name MoveIssueStatus
+     * @summary Move an issue status to a new place on the department's board
+     * @request POST:/issue-statuses/move
+     */
+    moveIssueStatus: (
+      data: {
+        handler: {
+          targetDepartmentId: number;
+        };
+        statusId: number;
+        /** @min 0 */
+        position: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          id: number;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          departmentId: number;
+          /** @maxLength 255 */
+          name: string;
+          kind: "OPEN" | "WAITING" | "DONE";
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          position: number;
+          creationTimestamp: any;
+        }[],
+        {
+          message: string;
+        }
+      >({
+        path: `/issue-statuses/move`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags issueStatuses
+     * @name DeleteIssueStatus
+     * @summary Delete an issue status
+     * @request POST:/issue-statuses/delete
+     */
+    deleteIssueStatus: (
+      data: {
+        handler: {
+          targetDepartmentId: number;
+        };
+        statusId: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          statusId: number;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/issue-statuses/delete`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+  };
+  issueTypes = {
+    /**
+     * No description
+     *
+     * @tags issueTypes
+     * @name ListIssueTypes
+     * @summary List a department's issue types, archived ones included
+     * @request POST:/issue-types/list
+     */
+    listIssueTypes: (
+      data: {
+        handler: {
+          targetDepartmentId: number;
+        };
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          id: number;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          departmentId: number;
+          /** @maxLength 255 */
+          name: string;
+          color:
+            | "ZINC"
+            | "RED"
+            | "ORANGE"
+            | "AMBER"
+            | "GREEN"
+            | "CYAN"
+            | "BLUE"
+            | "VIOLET";
+          hasRequester: boolean;
+          publicReplies: boolean;
+          slaEnabled: boolean;
+          slaTargets: {
+            URGENT: {
+              firstResponseHours: number;
+              resolutionHours: number;
+            };
+            HIGH: {
+              firstResponseHours: number;
+              resolutionHours: number;
+            };
+            MEDIUM: {
+              firstResponseHours: number;
+              resolutionHours: number;
+            };
+            LOW: {
+              firstResponseHours: number;
+              resolutionHours: number;
+            };
+          };
+          archived: boolean;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          position: number;
+          creationTimestamp: any;
+        }[],
+        any
+      >({
+        path: `/issue-types/list`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags issueTypes
+     * @name CreateIssueType
+     * @summary Add an issue type to a department
+     * @request POST:/issue-types/create
+     */
+    createIssueType: (
+      data: {
+        handler: {
+          targetDepartmentId: number;
+        };
+        /**
+         * @maxLength 255
+         * @pattern \S
+         */
+        name: string;
+        color:
+          | "ZINC"
+          | "RED"
+          | "ORANGE"
+          | "AMBER"
+          | "GREEN"
+          | "CYAN"
+          | "BLUE"
+          | "VIOLET";
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          id: number;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          departmentId: number;
+          /** @maxLength 255 */
+          name: string;
+          color:
+            | "ZINC"
+            | "RED"
+            | "ORANGE"
+            | "AMBER"
+            | "GREEN"
+            | "CYAN"
+            | "BLUE"
+            | "VIOLET";
+          hasRequester: boolean;
+          publicReplies: boolean;
+          slaEnabled: boolean;
+          slaTargets: {
+            URGENT: {
+              firstResponseHours: number;
+              resolutionHours: number;
+            };
+            HIGH: {
+              firstResponseHours: number;
+              resolutionHours: number;
+            };
+            MEDIUM: {
+              firstResponseHours: number;
+              resolutionHours: number;
+            };
+            LOW: {
+              firstResponseHours: number;
+              resolutionHours: number;
+            };
+          };
+          archived: boolean;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          position: number;
+          creationTimestamp: any;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/issue-types/create`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags issueTypes
+     * @name UpdateIssueType
+     * @summary Change an issue type's name, badge colour, behaviour or SLA targets
+     * @request POST:/issue-types/update
+     */
+    updateIssueType: (
+      data: {
+        handler: {
+          targetDepartmentId: number;
+        };
+        typeId: number;
+        /**
+         * @maxLength 255
+         * @pattern \S
+         */
+        name?: string;
+        color?:
+          | "ZINC"
+          | "RED"
+          | "ORANGE"
+          | "AMBER"
+          | "GREEN"
+          | "CYAN"
+          | "BLUE"
+          | "VIOLET";
+        hasRequester?: boolean;
+        publicReplies?: boolean;
+        slaEnabled?: boolean;
+        slaTargets?: {
+          URGENT: {
+            /** @exclusiveMin 0 */
+            firstResponseHours: number;
+            /** @exclusiveMin 0 */
+            resolutionHours: number;
+          };
+          HIGH: {
+            /** @exclusiveMin 0 */
+            firstResponseHours: number;
+            /** @exclusiveMin 0 */
+            resolutionHours: number;
+          };
+          MEDIUM: {
+            /** @exclusiveMin 0 */
+            firstResponseHours: number;
+            /** @exclusiveMin 0 */
+            resolutionHours: number;
+          };
+          LOW: {
+            /** @exclusiveMin 0 */
+            firstResponseHours: number;
+            /** @exclusiveMin 0 */
+            resolutionHours: number;
+          };
+        };
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          id: number;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          departmentId: number;
+          /** @maxLength 255 */
+          name: string;
+          color:
+            | "ZINC"
+            | "RED"
+            | "ORANGE"
+            | "AMBER"
+            | "GREEN"
+            | "CYAN"
+            | "BLUE"
+            | "VIOLET";
+          hasRequester: boolean;
+          publicReplies: boolean;
+          slaEnabled: boolean;
+          slaTargets: {
+            URGENT: {
+              firstResponseHours: number;
+              resolutionHours: number;
+            };
+            HIGH: {
+              firstResponseHours: number;
+              resolutionHours: number;
+            };
+            MEDIUM: {
+              firstResponseHours: number;
+              resolutionHours: number;
+            };
+            LOW: {
+              firstResponseHours: number;
+              resolutionHours: number;
+            };
+          };
+          archived: boolean;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          position: number;
+          creationTimestamp: any;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/issue-types/update`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags issueTypes
+     * @name SetIssueTypeArchived
+     * @summary Archive or restore an issue type
+     * @request POST:/issue-types/set-archived
+     */
+    setIssueTypeArchived: (
+      data: {
+        handler: {
+          targetDepartmentId: number;
+        };
+        typeId: number;
+        archived: boolean;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          id: number;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          departmentId: number;
+          /** @maxLength 255 */
+          name: string;
+          color:
+            | "ZINC"
+            | "RED"
+            | "ORANGE"
+            | "AMBER"
+            | "GREEN"
+            | "CYAN"
+            | "BLUE"
+            | "VIOLET";
+          hasRequester: boolean;
+          publicReplies: boolean;
+          slaEnabled: boolean;
+          slaTargets: {
+            URGENT: {
+              firstResponseHours: number;
+              resolutionHours: number;
+            };
+            HIGH: {
+              firstResponseHours: number;
+              resolutionHours: number;
+            };
+            MEDIUM: {
+              firstResponseHours: number;
+              resolutionHours: number;
+            };
+            LOW: {
+              firstResponseHours: number;
+              resolutionHours: number;
+            };
+          };
+          archived: boolean;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          position: number;
+          creationTimestamp: any;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/issue-types/set-archived`,
         method: "POST",
         body: data,
         type: ContentType.Json,
@@ -3141,6 +3915,14 @@ export class Api<
                   organizationId: number;
                   /** @maxLength 255 */
                   name: string;
+                  /** @maxLength 10 */
+                  issuePrefix: string;
+                  autoCloseEnabled: boolean;
+                  /**
+                   * @min -2147483648
+                   * @max 2147483647
+                   */
+                  autoCloseDays: number;
                   creationTimestamp: any;
                 };
               }[];

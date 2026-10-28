@@ -4,11 +4,30 @@ import { requireRole } from "$utils/auth/securityHook"
 import { USER_ROLE } from "$types/roles"
 import service from "$utils/service"
 import { fail, ok } from "$utils/actionResult"
+import { transaction } from "$utils/drizzle/transaction"
+import { DEPARTMENT_TEMPLATE } from "$types/issues"
+import { seedDepartmentTemplate } from "./templates"
 
 const departmentsService = service("departments")
 
-/** Creates a department in `organizationId`; shared by the route and the MCP tool. */
-export const createDepartment = async({ organizationId, name: rawName }: { organizationId: number, name: string }) => {
+/** The first free issue prefix in the organization: the name's first three letters, then SUP2, SUP3, ... */
+const freeIssuePrefix = async(organizationId: number, name: string) => {
+  const taken = new Set((await departmentsService.list({ where: { organizationId } })).map(department => department.issuePrefix))
+  const base = name.normalize("NFD").replace(/[^A-Za-z]/g, "").slice(0, 3).toUpperCase() || "DEP"
+
+  let prefix = base
+  for (let n = 2; taken.has(prefix); n++) {
+    prefix = `${base}${n}`
+  }
+  return prefix
+}
+
+/** Creates a department in `organizationId`, seeded from `template`; shared by the route and the MCP tool. */
+export const createDepartment = async({ organizationId, name: rawName, template = DEPARTMENT_TEMPLATE.BLANK }: {
+  organizationId: number
+  name: string
+  template?: DEPARTMENT_TEMPLATE
+}) => {
   const name = rawName.trim()
 
   const [existing] = await departmentsService.list({ where: { organizationId, name }, limit: 1 })
@@ -16,7 +35,11 @@ export const createDepartment = async({ organizationId, name: rawName }: { organ
     return fail(409, "A department with this name already exists")
   }
 
-  return ok(await departmentsService.insert({ organizationId, name }))
+  return ok(await transaction(async() => {
+    const department = await departmentsService.insert({ organizationId, name, issuePrefix: await freeIssuePrefix(organizationId, name) })
+    await seedDepartmentTemplate(department.id, template)
+    return department
+  }))
 }
 
 export default (server: JsonSchemaFastifyInstance) => {
@@ -40,6 +63,10 @@ export default (server: JsonSchemaFastifyInstance) => {
           },
           // at least one non-whitespace character
           name: { type: "string", maxLength: 255, pattern: "\\S" },
+          template: {
+            type: "string",
+            enum: [DEPARTMENT_TEMPLATE.SUPPORT, DEPARTMENT_TEMPLATE.DEVELOPMENT, DEPARTMENT_TEMPLATE.OPERATIONS, DEPARTMENT_TEMPLATE.BLANK],
+          },
         },
         required: ["handler", "name"],
       },
@@ -56,7 +83,11 @@ export default (server: JsonSchemaFastifyInstance) => {
       },
     },
     handler: async(req, reply) => {
-      const result = await createDepartment({ organizationId: req.body.handler.targetOrganizationId, name: req.body.name })
+      const result = await createDepartment({
+        organizationId: req.body.handler.targetOrganizationId,
+        name: req.body.name,
+        template: req.body.template,
+      })
       if (result.error) {
         return reply.status(result.error.status).send({ message: result.error.message })
       }
