@@ -3,6 +3,7 @@ import { z } from "zod"
 import { OAUTH_SCOPE } from "$types/oauth"
 import { USER_ROLE } from "$types/roles"
 import { DEPARTMENT_USER_ROLE } from "$types/departments"
+import { DEPARTMENT_TEMPLATE } from "$types/issues"
 import { requireRole } from "$utils/auth/securityHook"
 import { SORTER_ENUM as DEPARTMENTS_SORTER_ENUM, listOrganizationDepartments } from "$domains/departments/listOrganizationDepartments"
 import { SORTER_ENUM as DEPARTMENT_USERS_SORTER_ENUM, listDepartmentUsers } from "$domains/departments/listDepartmentUsers"
@@ -68,13 +69,17 @@ export const registerDepartmentsTools = (mcpServer: McpServer, ctx: McpContext) 
   registerSecuredTool(mcpServer, ctx, {
     name: "create_department",
     title: "Create a department",
-    description: "Create a department in an organization. Requires being an admin of the organization.",
+    description: "Create a department in an organization, with its issue statuses and types seeded from a template (BLANK if omitted). Requires being an admin of the organization.",
     scope: OAUTH_SCOPE.DEPARTMENTS_WRITE,
-    inputSchema: z.strictObject({ organizationId: organizationIdInput, name: departmentNameInput }),
+    inputSchema: z.strictObject({
+      organizationId: organizationIdInput,
+      name: departmentNameInput,
+      template: z.enum(DEPARTMENT_TEMPLATE).optional().describe("What the department's issue statuses and types start from"),
+    }),
     security: requireRole(USER_ROLE.ORGANIZATION_ADMIN),
     target: ({ organizationId }) => ({ targetOrganizationId: organizationId }),
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
-  }, async({ organizationId, name }) => actionResult(await createDepartment({ organizationId, name })))
+  }, async({ organizationId, name, template }) => actionResult(await createDepartment({ organizationId, name, template })))
 
   registerSecuredTool(mcpServer, ctx, {
     name: "rename_department",

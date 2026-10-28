@@ -38,6 +38,31 @@ const en = {
       body: "This is a sample email, sent in {{locale}} to check that Alveos can send emails.",
     },
   },
+  departmentTemplates: {
+    statuses: {
+      new: "New",
+      workingOnIt: "Working on it",
+      waitingForCustomer: "Waiting for the customer",
+      fixed: "Fixed",
+      backlog: "Backlog",
+      inProgress: "In progress",
+      inReview: "In review",
+      blocked: "Blocked",
+      released: "Released",
+      toDo: "To do",
+      onHold: "On hold",
+      completed: "Completed",
+      done: "Done",
+    },
+    types: {
+      customerRequest: "Customer request",
+      internalQuestion: "Internal question",
+      bug: "Bug",
+      feature: "Feature",
+      task: "Task",
+      request: "Request",
+    },
+  },
 }
 
 export type Translations = typeof en

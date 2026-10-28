@@ -49,6 +49,37 @@ void describe("departments", () => {
     assert.strictEqual(missing.status, 403)
   })
 
+  void it("createDepartment derives a free issue prefix, BLANK by default", async() => {
+    const first = await client.departments.createDepartment({ handler, name: "Warehouse" })
+    const second = await client.departments.createDepartment({ handler, name: "Warranty" })
+    assert.strictEqual(first.data.issuePrefix, "WAR")
+    assert.strictEqual(second.data.issuePrefix, "WAR2")
+
+    const { data: statuses } = await client.issueStatuses.listIssueStatuses({ handler: { targetDepartmentId: first.data.id } })
+    assert.deepStrictEqual(statuses.map(status => status.kind), ["OPEN", "DONE"])
+  })
+
+  void it("updateDepartment:200 saves the issue settings, 409 on a prefix in use", async() => {
+    const { data: department } = await client.departments.createDepartment({ handler, name: "Repairs" })
+    const departmentHandler = { targetDepartmentId: department.id }
+
+    const updated = await client.departments.updateDepartment({
+      handler: departmentHandler,
+      issuePrefix: "fix",
+      autoCloseEnabled: false,
+      autoCloseDays: 14,
+    })
+    assert.strictEqual(updated.status, 200)
+    assert.strictEqual(updated.data.issuePrefix, "FIX")
+    assert.strictEqual(updated.data.autoCloseEnabled, false)
+    assert.strictEqual(updated.data.autoCloseDays, 14)
+    assert.strictEqual(updated.data.name, "Repairs")
+
+    const { data: other } = await client.departments.createDepartment({ handler, name: "Returns" })
+    const taken = await client.departments.updateDepartment({ handler: { targetDepartmentId: other.id }, issuePrefix: "FIX" })
+    assert.strictEqual(taken.status, 409)
+  })
+
   void it("listOrganizationDepartments:200 with memberCount and admins", async() => {
     const { data: department } = await client.departments.createDepartment({ handler, name: "Sales" })
     await client.organizations.setOrganizationUserDepartments({
