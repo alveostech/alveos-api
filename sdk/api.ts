@@ -147,6 +147,11 @@ export interface UserWithOrganizationsSchema {
         name: string;
         /** @maxLength 10 */
         issuePrefix: string;
+        /**
+         * @min -2147483648
+         * @max 2147483647
+         */
+        nextIssueNumber: number;
         autoCloseEnabled: boolean;
         /**
          * @min -2147483648
@@ -220,6 +225,11 @@ export interface DepartmentSchema {
   name: string;
   /** @maxLength 10 */
   issuePrefix: string;
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  nextIssueNumber: number;
   autoCloseEnabled: boolean;
   /**
    * @min -2147483648
@@ -244,6 +254,11 @@ export interface DepartmentSummarySchema {
   name: string;
   /** @maxLength 10 */
   issuePrefix: string;
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  nextIssueNumber: number;
   autoCloseEnabled: boolean;
   /**
    * @min -2147483648
@@ -310,6 +325,29 @@ export interface IssueStatusSchema {
   creationTimestamp: any;
 }
 
+export interface IssueStatusListItemSchema {
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  id: number;
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  departmentId: number;
+  /** @maxLength 255 */
+  name: string;
+  kind: "OPEN" | "WAITING" | "DONE";
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  position: number;
+  creationTimestamp: any;
+  issueCount: number;
+}
+
 export interface IssueTypeSchema {
   /**
    * @min -2147483648
@@ -360,6 +398,369 @@ export interface IssueTypeSchema {
    */
   position: number;
   creationTimestamp: any;
+}
+
+export interface IssueTypeListItemSchema {
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  id: number;
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  departmentId: number;
+  /** @maxLength 255 */
+  name: string;
+  color:
+    | "ZINC"
+    | "RED"
+    | "ORANGE"
+    | "AMBER"
+    | "GREEN"
+    | "CYAN"
+    | "BLUE"
+    | "VIOLET";
+  hasRequester: boolean;
+  publicReplies: boolean;
+  slaEnabled: boolean;
+  slaTargets: {
+    URGENT: {
+      firstResponseHours: number;
+      resolutionHours: number;
+    };
+    HIGH: {
+      firstResponseHours: number;
+      resolutionHours: number;
+    };
+    MEDIUM: {
+      firstResponseHours: number;
+      resolutionHours: number;
+    };
+    LOW: {
+      firstResponseHours: number;
+      resolutionHours: number;
+    };
+  };
+  archived: boolean;
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  position: number;
+  creationTimestamp: any;
+  issueCount: number;
+}
+
+export interface IssueListItemSchema {
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  id: number;
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  departmentId: number;
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  number: number;
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  typeId: number;
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  statusId: number;
+  priority: "URGENT" | "HIGH" | "MEDIUM" | "LOW";
+  assigneeId: number | null;
+  creatorId: number | null;
+  /** @maxLength 255 */
+  title: string;
+  due: string | null;
+  labels: string[];
+  requesterName: string | null;
+  channel: "INTERNAL" | "PUBLIC_PAGE" | "EMAIL";
+  openedAt: any;
+  updateTimestamp: any;
+  closedAt: null;
+  key: string;
+  department: {
+    /**
+     * @min -2147483648
+     * @max 2147483647
+     */
+    id: number;
+    /** @maxLength 255 */
+    name: string;
+  };
+  type: {
+    /**
+     * @min -2147483648
+     * @max 2147483647
+     */
+    id: number;
+    /** @maxLength 255 */
+    name: string;
+    color:
+      | "ZINC"
+      | "RED"
+      | "ORANGE"
+      | "AMBER"
+      | "GREEN"
+      | "CYAN"
+      | "BLUE"
+      | "VIOLET";
+  };
+  status: {
+    /**
+     * @min -2147483648
+     * @max 2147483647
+     */
+    id: number;
+    /** @maxLength 255 */
+    name: string;
+    kind: "OPEN" | "WAITING" | "DONE";
+  };
+  assignee: {
+    /**
+     * @min -2147483648
+     * @max 2147483647
+     */
+    id: number;
+    /** @maxLength 255 */
+    name: string;
+    avatarColor:
+      | "BLUE"
+      | "CYAN"
+      | "VIOLET"
+      | "PINK"
+      | "EMERALD"
+      | "ORANGE"
+      | "SKY"
+      | "PURPLE";
+  } | null;
+}
+
+export interface IssueEventSchema {
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  id: number;
+  kind:
+    | "CREATED"
+    | "STATUS_CHANGED"
+    | "ASSIGNEE_CHANGED"
+    | "PRIORITY_CHANGED"
+    | "DUE_CHANGED"
+    | "LABELS_CHANGED";
+  payload: Partial<Record<string, any>>;
+  creationTimestamp: any;
+  actor: {
+    /**
+     * @min -2147483648
+     * @max 2147483647
+     */
+    id: number;
+    /** @maxLength 255 */
+    name: string;
+    avatarColor:
+      | "BLUE"
+      | "CYAN"
+      | "VIOLET"
+      | "PINK"
+      | "EMERALD"
+      | "ORANGE"
+      | "SKY"
+      | "PURPLE";
+  } | null;
+}
+
+export interface IssueDetailSchema {
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  id: number;
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  departmentId: number;
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  number: number;
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  typeId: number;
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  statusId: number;
+  priority: "URGENT" | "HIGH" | "MEDIUM" | "LOW";
+  assigneeId: number | null;
+  creatorId: number | null;
+  /** @maxLength 255 */
+  title: string;
+  due: string | null;
+  labels: string[];
+  requesterName: string | null;
+  channel: "INTERNAL" | "PUBLIC_PAGE" | "EMAIL";
+  openedAt: any;
+  updateTimestamp: any;
+  closedAt: null;
+  key: string;
+  department: {
+    /**
+     * @min -2147483648
+     * @max 2147483647
+     */
+    id: number;
+    /** @maxLength 255 */
+    name: string;
+  };
+  type: {
+    /**
+     * @min -2147483648
+     * @max 2147483647
+     */
+    id: number;
+    /** @maxLength 255 */
+    name: string;
+    color:
+      | "ZINC"
+      | "RED"
+      | "ORANGE"
+      | "AMBER"
+      | "GREEN"
+      | "CYAN"
+      | "BLUE"
+      | "VIOLET";
+  };
+  status: {
+    /**
+     * @min -2147483648
+     * @max 2147483647
+     */
+    id: number;
+    /** @maxLength 255 */
+    name: string;
+    kind: "OPEN" | "WAITING" | "DONE";
+  };
+  assignee: {
+    /**
+     * @min -2147483648
+     * @max 2147483647
+     */
+    id: number;
+    /** @maxLength 255 */
+    name: string;
+    avatarColor:
+      | "BLUE"
+      | "CYAN"
+      | "VIOLET"
+      | "PINK"
+      | "EMERALD"
+      | "ORANGE"
+      | "SKY"
+      | "PURPLE";
+  } | null;
+  description: string;
+  creator: {
+    /**
+     * @min -2147483648
+     * @max 2147483647
+     */
+    id: number;
+    /** @maxLength 255 */
+    name: string;
+    avatarColor:
+      | "BLUE"
+      | "CYAN"
+      | "VIOLET"
+      | "PINK"
+      | "EMERALD"
+      | "ORANGE"
+      | "SKY"
+      | "PURPLE";
+  } | null;
+  events: {
+    /**
+     * @min -2147483648
+     * @max 2147483647
+     */
+    id: number;
+    kind:
+      | "CREATED"
+      | "STATUS_CHANGED"
+      | "ASSIGNEE_CHANGED"
+      | "PRIORITY_CHANGED"
+      | "DUE_CHANGED"
+      | "LABELS_CHANGED";
+    payload: Partial<Record<string, any>>;
+    creationTimestamp: any;
+    actor: {
+      /**
+       * @min -2147483648
+       * @max 2147483647
+       */
+      id: number;
+      /** @maxLength 255 */
+      name: string;
+      avatarColor:
+        | "BLUE"
+        | "CYAN"
+        | "VIOLET"
+        | "PINK"
+        | "EMERALD"
+        | "ORANGE"
+        | "SKY"
+        | "PURPLE";
+    } | null;
+  }[];
+  refs: {
+    statuses: {
+      /**
+       * @min -2147483648
+       * @max 2147483647
+       */
+      id: number;
+      /** @maxLength 255 */
+      name: string;
+      kind: "OPEN" | "WAITING" | "DONE";
+    }[];
+    people: {
+      /**
+       * @min -2147483648
+       * @max 2147483647
+       */
+      id: number;
+      /** @maxLength 255 */
+      name: string;
+      avatarColor:
+        | "BLUE"
+        | "CYAN"
+        | "VIOLET"
+        | "PINK"
+        | "EMERALD"
+        | "ORANGE"
+        | "SKY"
+        | "PURPLE";
+    }[];
+  };
 }
 
 export interface KnowledgeFolderSchema {
@@ -1108,6 +1509,11 @@ export class Api<
                 name: string;
                 /** @maxLength 10 */
                 issuePrefix: string;
+                /**
+                 * @min -2147483648
+                 * @max 2147483647
+                 */
+                nextIssueNumber: number;
                 autoCloseEnabled: boolean;
                 /**
                  * @min -2147483648
@@ -1730,6 +2136,11 @@ export class Api<
             name: string;
             /** @maxLength 10 */
             issuePrefix: string;
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            nextIssueNumber: number;
             autoCloseEnabled: boolean;
             /**
              * @min -2147483648
@@ -1797,6 +2208,11 @@ export class Api<
           name: string;
           /** @maxLength 10 */
           issuePrefix: string;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          nextIssueNumber: number;
           autoCloseEnabled: boolean;
           /**
            * @min -2147483648
@@ -1923,6 +2339,11 @@ export class Api<
           name: string;
           /** @maxLength 10 */
           issuePrefix: string;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          nextIssueNumber: number;
           autoCloseEnabled: boolean;
           /**
            * @min -2147483648
@@ -1988,6 +2409,11 @@ export class Api<
           name: string;
           /** @maxLength 10 */
           issuePrefix: string;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          nextIssueNumber: number;
           autoCloseEnabled: boolean;
           /**
            * @min -2147483648
@@ -2182,6 +2608,7 @@ export class Api<
            */
           position: number;
           creationTimestamp: any;
+          issueCount: number;
         }[],
         any
       >({
@@ -2364,7 +2791,7 @@ export class Api<
      *
      * @tags issueStatuses
      * @name DeleteIssueStatus
-     * @summary Delete an issue status
+     * @summary Delete an issue status, moving its issues to another one
      * @request POST:/issue-statuses/delete
      */
     deleteIssueStatus: (
@@ -2373,12 +2800,14 @@ export class Api<
           targetDepartmentId: number;
         };
         statusId: number;
+        replacementStatusId?: number;
       },
       params: RequestParams = {},
     ) =>
       this.request<
         {
           statusId: number;
+          movedIssues: number;
         },
         {
           message: string;
@@ -2460,6 +2889,7 @@ export class Api<
            */
           position: number;
           creationTimestamp: any;
+          issueCount: number;
         }[],
         any
       >({
@@ -2764,6 +3194,848 @@ export class Api<
         }
       >({
         path: `/issue-types/set-archived`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+  };
+  issues = {
+    /**
+     * No description
+     *
+     * @tags issues
+     * @name ListDepartmentIssues
+     * @summary List a department's issues, filtered and sorted
+     * @request POST:/issues/list-by-department
+     */
+    listDepartmentIssues: (
+      data: {
+        handler: {
+          targetDepartmentId: number;
+        };
+        page?: number;
+        nItems?: number;
+        sorter?:
+          | "number"
+          | "-number"
+          | "priority"
+          | "-priority"
+          | "due"
+          | "-due"
+          | "openedAt"
+          | "-openedAt"
+          | "updateTimestamp"
+          | "-updateTimestamp";
+        /** @maxItems 20 */
+        filters?: {
+          field:
+            | "status"
+            | "statusKind"
+            | "type"
+            | "assignee"
+            | "priority"
+            | "label"
+            | "due"
+            | "title";
+          operator:
+            | "IS_ANY_OF"
+            | "IS_NONE_OF"
+            | "CONTAINS"
+            | "BEFORE"
+            | "AFTER"
+            | "BETWEEN";
+          /**
+           * @maxItems 100
+           * @minItems 1
+           */
+          values: string[];
+        }[];
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          items: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            departmentId: number;
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            number: number;
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            typeId: number;
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            statusId: number;
+            priority: "URGENT" | "HIGH" | "MEDIUM" | "LOW";
+            assigneeId: number | null;
+            creatorId: number | null;
+            /** @maxLength 255 */
+            title: string;
+            due: null | string;
+            labels: string[];
+            requesterName: string | null;
+            channel: "INTERNAL" | "PUBLIC_PAGE" | "EMAIL";
+            openedAt: any;
+            updateTimestamp: any;
+            closedAt: null;
+            key: string;
+            department: {
+              /**
+               * @min -2147483648
+               * @max 2147483647
+               */
+              id: number;
+              /** @maxLength 255 */
+              name: string;
+            };
+            type: {
+              /**
+               * @min -2147483648
+               * @max 2147483647
+               */
+              id: number;
+              /** @maxLength 255 */
+              name: string;
+              color:
+                | "ZINC"
+                | "RED"
+                | "ORANGE"
+                | "AMBER"
+                | "GREEN"
+                | "CYAN"
+                | "BLUE"
+                | "VIOLET";
+            };
+            status: {
+              /**
+               * @min -2147483648
+               * @max 2147483647
+               */
+              id: number;
+              /** @maxLength 255 */
+              name: string;
+              kind: "OPEN" | "WAITING" | "DONE";
+            };
+            assignee: {
+              /**
+               * @min -2147483648
+               * @max 2147483647
+               */
+              id: number;
+              /** @maxLength 255 */
+              name: string;
+              avatarColor:
+                | "BLUE"
+                | "CYAN"
+                | "VIOLET"
+                | "PINK"
+                | "EMERALD"
+                | "ORANGE"
+                | "SKY"
+                | "PURPLE";
+            } | null;
+          }[];
+          pagination: {
+            page: number;
+            totalPages: number;
+            totalItems: number;
+            nItems: number;
+          };
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/issues/list-by-department`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags issues
+     * @name ListMyIssues
+     * @summary List the issues assigned to me, across my departments
+     * @request POST:/issues/list-mine
+     */
+    listMyIssues: (
+      data: {
+        page?: number;
+        nItems?: number;
+        sorter?:
+          | "number"
+          | "-number"
+          | "priority"
+          | "-priority"
+          | "due"
+          | "-due"
+          | "openedAt"
+          | "-openedAt"
+          | "updateTimestamp"
+          | "-updateTimestamp";
+        /** @maxItems 20 */
+        filters?: {
+          field:
+            | "status"
+            | "statusKind"
+            | "type"
+            | "assignee"
+            | "priority"
+            | "label"
+            | "due"
+            | "title";
+          operator:
+            | "IS_ANY_OF"
+            | "IS_NONE_OF"
+            | "CONTAINS"
+            | "BEFORE"
+            | "AFTER"
+            | "BETWEEN";
+          /**
+           * @maxItems 100
+           * @minItems 1
+           */
+          values: string[];
+        }[];
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          items: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            departmentId: number;
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            number: number;
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            typeId: number;
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            statusId: number;
+            priority: "URGENT" | "HIGH" | "MEDIUM" | "LOW";
+            assigneeId: number | null;
+            creatorId: number | null;
+            /** @maxLength 255 */
+            title: string;
+            due: null | string;
+            labels: string[];
+            requesterName: string | null;
+            channel: "INTERNAL" | "PUBLIC_PAGE" | "EMAIL";
+            openedAt: any;
+            updateTimestamp: any;
+            closedAt: null;
+            key: string;
+            department: {
+              /**
+               * @min -2147483648
+               * @max 2147483647
+               */
+              id: number;
+              /** @maxLength 255 */
+              name: string;
+            };
+            type: {
+              /**
+               * @min -2147483648
+               * @max 2147483647
+               */
+              id: number;
+              /** @maxLength 255 */
+              name: string;
+              color:
+                | "ZINC"
+                | "RED"
+                | "ORANGE"
+                | "AMBER"
+                | "GREEN"
+                | "CYAN"
+                | "BLUE"
+                | "VIOLET";
+            };
+            status: {
+              /**
+               * @min -2147483648
+               * @max 2147483647
+               */
+              id: number;
+              /** @maxLength 255 */
+              name: string;
+              kind: "OPEN" | "WAITING" | "DONE";
+            };
+            assignee: {
+              /**
+               * @min -2147483648
+               * @max 2147483647
+               */
+              id: number;
+              /** @maxLength 255 */
+              name: string;
+              avatarColor:
+                | "BLUE"
+                | "CYAN"
+                | "VIOLET"
+                | "PINK"
+                | "EMERALD"
+                | "ORANGE"
+                | "SKY"
+                | "PURPLE";
+            } | null;
+          }[];
+          pagination: {
+            page: number;
+            totalPages: number;
+            totalItems: number;
+            nItems: number;
+          };
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/issues/list-mine`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags issues
+     * @name ListDepartmentIssueLabels
+     * @summary List the labels already used on a department's issues
+     * @request POST:/issues/list-labels
+     */
+    listDepartmentIssueLabels: (
+      data: {
+        handler: {
+          targetDepartmentId: number;
+        };
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<string[], any>({
+        path: `/issues/list-labels`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags issues
+     * @name GetIssue
+     * @summary Get an issue with its description and activity log
+     * @request POST:/issues/get
+     */
+    getIssue: (
+      data: {
+        handler: {
+          targetDepartmentId: number;
+        };
+        issueId: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          id: number;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          departmentId: number;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          number: number;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          typeId: number;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          statusId: number;
+          priority: "URGENT" | "HIGH" | "MEDIUM" | "LOW";
+          assigneeId: number | null;
+          creatorId: number | null;
+          /** @maxLength 255 */
+          title: string;
+          due: null | string;
+          labels: string[];
+          requesterName: string | null;
+          channel: "INTERNAL" | "PUBLIC_PAGE" | "EMAIL";
+          openedAt: any;
+          updateTimestamp: any;
+          closedAt: null;
+          key: string;
+          department: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+          };
+          type: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+            color:
+              | "ZINC"
+              | "RED"
+              | "ORANGE"
+              | "AMBER"
+              | "GREEN"
+              | "CYAN"
+              | "BLUE"
+              | "VIOLET";
+          };
+          status: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+            kind: "OPEN" | "WAITING" | "DONE";
+          };
+          assignee: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+            avatarColor:
+              | "BLUE"
+              | "CYAN"
+              | "VIOLET"
+              | "PINK"
+              | "EMERALD"
+              | "ORANGE"
+              | "SKY"
+              | "PURPLE";
+          } | null;
+          description: string;
+          creator: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+            avatarColor:
+              | "BLUE"
+              | "CYAN"
+              | "VIOLET"
+              | "PINK"
+              | "EMERALD"
+              | "ORANGE"
+              | "SKY"
+              | "PURPLE";
+          } | null;
+          events: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            kind:
+              | "CREATED"
+              | "STATUS_CHANGED"
+              | "ASSIGNEE_CHANGED"
+              | "PRIORITY_CHANGED"
+              | "DUE_CHANGED"
+              | "LABELS_CHANGED";
+            payload: Partial<Record<string, any>>;
+            creationTimestamp: any;
+            actor: {
+              /**
+               * @min -2147483648
+               * @max 2147483647
+               */
+              id: number;
+              /** @maxLength 255 */
+              name: string;
+              avatarColor:
+                | "BLUE"
+                | "CYAN"
+                | "VIOLET"
+                | "PINK"
+                | "EMERALD"
+                | "ORANGE"
+                | "SKY"
+                | "PURPLE";
+            } | null;
+          }[];
+          refs: {
+            statuses: {
+              /**
+               * @min -2147483648
+               * @max 2147483647
+               */
+              id: number;
+              /** @maxLength 255 */
+              name: string;
+              kind: "OPEN" | "WAITING" | "DONE";
+            }[];
+            people: {
+              /**
+               * @min -2147483648
+               * @max 2147483647
+               */
+              id: number;
+              /** @maxLength 255 */
+              name: string;
+              avatarColor:
+                | "BLUE"
+                | "CYAN"
+                | "VIOLET"
+                | "PINK"
+                | "EMERALD"
+                | "ORANGE"
+                | "SKY"
+                | "PURPLE";
+            }[];
+          };
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/issues/get`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags issues
+     * @name CreateIssue
+     * @summary Create an issue in a department
+     * @request POST:/issues/create
+     */
+    createIssue: (
+      data: {
+        handler: {
+          targetDepartmentId: number;
+        };
+        /**
+         * @maxLength 255
+         * @pattern \S
+         */
+        title: string;
+        /** @maxLength 20000 */
+        description?: string;
+        typeId: number;
+        priority: "URGENT" | "HIGH" | "MEDIUM" | "LOW";
+        statusId?: number;
+        assigneeId?: number | null;
+        /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+        due?: string | null;
+        /** @maxItems 20 */
+        labels?: string[];
+        /** @maxLength 255 */
+        requesterName?: string | null;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          id: number;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          departmentId: number;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          number: number;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          typeId: number;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          statusId: number;
+          priority: "URGENT" | "HIGH" | "MEDIUM" | "LOW";
+          assigneeId: number | null;
+          creatorId: number | null;
+          /** @maxLength 255 */
+          title: string;
+          due: null | string;
+          labels: string[];
+          requesterName: string | null;
+          channel: "INTERNAL" | "PUBLIC_PAGE" | "EMAIL";
+          openedAt: any;
+          updateTimestamp: any;
+          closedAt: null;
+          key: string;
+          department: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+          };
+          type: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+            color:
+              | "ZINC"
+              | "RED"
+              | "ORANGE"
+              | "AMBER"
+              | "GREEN"
+              | "CYAN"
+              | "BLUE"
+              | "VIOLET";
+          };
+          status: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+            kind: "OPEN" | "WAITING" | "DONE";
+          };
+          assignee: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+            avatarColor:
+              | "BLUE"
+              | "CYAN"
+              | "VIOLET"
+              | "PINK"
+              | "EMERALD"
+              | "ORANGE"
+              | "SKY"
+              | "PURPLE";
+          } | null;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/issues/create`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags issues
+     * @name UpdateIssue
+     * @summary Change an issue's status, priority, assignee, due date or labels
+     * @request POST:/issues/update
+     */
+    updateIssue: (
+      data: {
+        handler: {
+          targetDepartmentId: number;
+        };
+        issueId: number;
+        statusId?: number;
+        priority?: "URGENT" | "HIGH" | "MEDIUM" | "LOW";
+        assigneeId?: number | null;
+        /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+        due?: string | null;
+        /** @maxItems 20 */
+        labels?: string[];
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          id: number;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          departmentId: number;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          number: number;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          typeId: number;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          statusId: number;
+          priority: "URGENT" | "HIGH" | "MEDIUM" | "LOW";
+          assigneeId: number | null;
+          creatorId: number | null;
+          /** @maxLength 255 */
+          title: string;
+          due: null | string;
+          labels: string[];
+          requesterName: string | null;
+          channel: "INTERNAL" | "PUBLIC_PAGE" | "EMAIL";
+          openedAt: any;
+          updateTimestamp: any;
+          closedAt: null;
+          key: string;
+          department: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+          };
+          type: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+            color:
+              | "ZINC"
+              | "RED"
+              | "ORANGE"
+              | "AMBER"
+              | "GREEN"
+              | "CYAN"
+              | "BLUE"
+              | "VIOLET";
+          };
+          status: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+            kind: "OPEN" | "WAITING" | "DONE";
+          };
+          assignee: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+            avatarColor:
+              | "BLUE"
+              | "CYAN"
+              | "VIOLET"
+              | "PINK"
+              | "EMERALD"
+              | "ORANGE"
+              | "SKY"
+              | "PURPLE";
+          } | null;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/issues/update`,
         method: "POST",
         body: data,
         type: ContentType.Json,
@@ -3917,6 +5189,11 @@ export class Api<
                   name: string;
                   /** @maxLength 10 */
                   issuePrefix: string;
+                  /**
+                   * @min -2147483648
+                   * @max 2147483647
+                   */
+                  nextIssueNumber: number;
                   autoCloseEnabled: boolean;
                   /**
                    * @min -2147483648
