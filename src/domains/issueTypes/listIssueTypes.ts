@@ -1,12 +1,16 @@
-import { issueTypeSchema } from "./schema"
+import { issueTypeListItemSchema } from "./schema"
 import { listTypes } from "./types"
+import { countIssuesBy } from "$domains/issues/issues"
 import { departmentHandlerSchema } from "$domains/issueStatuses/statuses"
 import { JsonSchemaFastifyInstance } from "$types"
 import { requireRole } from "$utils/auth/securityHook"
 import { USER_ROLE } from "$types/roles"
 
-/** A department's issue types, archived ones included; shared by the route and the MCP tool. */
-export const listIssueTypes = ({ departmentId }: { departmentId: number }) => listTypes(departmentId)
+/** A department's issue types, archived ones included, with how many issues use each; shared by the route and the MCP tool. */
+export const listIssueTypes = async({ departmentId }: { departmentId: number }) => {
+  const [types, counts] = await Promise.all([listTypes(departmentId), countIssuesBy("typeId", departmentId)])
+  return types.map(type => ({ ...type, issueCount: counts.get(type.id) ?? 0 }))
+}
 
 export default (server: JsonSchemaFastifyInstance) => {
   server.route({
@@ -25,7 +29,7 @@ export default (server: JsonSchemaFastifyInstance) => {
         required: ["handler"],
       },
       response: {
-        200: { type: "array", items: issueTypeSchema },
+        200: { type: "array", items: issueTypeListItemSchema },
       },
     },
     handler: async(req, reply) => {

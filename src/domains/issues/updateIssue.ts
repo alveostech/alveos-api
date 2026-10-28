@@ -1,0 +1,121 @@
+import { issueListItemSchema } from "./schema"
+import { DUE_SCHEMA, LABEL_SCHEMA, PRIORITY_SCHEMA, closedAtFor, findIssueInDepartment, isAssignable, issueAssigneeError, recordEvents, toListItem } from "./issues"
+import { departmentHandlerSchema, messageSchema } from "$domains/issueStatuses/statuses"
+import type { IssueSchema, NewIssueEventSchema } from "$schemas"
+import { JsonSchemaFastifyInstance } from "$types"
+import { ISSUE_EVENT_KIND, ISSUE_PRIORITY } from "$types/issues"
+import { USER_ROLE } from "$types/roles"
+import { requireRole } from "$utils/auth/securityHook"
+import { fail, ok } from "$utils/actionResult"
+import { transaction } from "$utils/drizzle/transaction"
+import service from "$utils/service"
+
+const issuesService = service("issues")
+const issueStatusesService = service("issueStatuses")
+
+type UpdateIssueInput = {
+  /** Who makes the change. */
+  actorId: number
+  departmentId: number
+  issueId: number
+  statusId?: number
+  priority?: ISSUE_PRIORITY
+  /** `null` unassigns. */
+  assigneeId?: number | null
+  /** YYYY-MM-DD, `null` clears it. */
+  due?: string | null
+  labels?: string[]
+}
+
+const sameLabels = (a: string[], b: string[]) => a.length === b.length && a.every(label => b.includes(label))
+
+/** Changes an issue's properties (only the ones given), logging each change; shared by the route and the MCP tool. */
+export const updateIssue = async({ actorId, departmentId, issueId, statusId, priority, assigneeId, due, labels: rawLabels }: UpdateIssueInput) => {
+  const issue = await findIssueInDepartment(departmentId, issueId)
+  if (!issue) {
+    return fail(404, `Issue ${issueId} not found`)
+  }
+
+  const changes: Partial<IssueSchema> = {}
+  const events: Pick<NewIssueEventSchema, "kind" | "payload">[] = []
+
+  if (statusId !== undefined && statusId !== issue.statusId) {
+    const [status] = await issueStatusesService.list({ where: { id: statusId, departmentId }, limit: 1 })
+    if (!status) {
+      return fail(400, `Status ${statusId} can't be used in this department`)
+    }
+    changes.statusId = status.id
+    changes.closedAt = closedAtFor(status.kind, issue.closedAt)
+    events.push({ kind: ISSUE_EVENT_KIND.STATUS_CHANGED, payload: { fromStatusId: issue.statusId, toStatusId: status.id } })
+  }
+  if (priority !== undefined && priority !== issue.priority) {
+    changes.priority = priority
+    events.push({ kind: ISSUE_EVENT_KIND.PRIORITY_CHANGED, payload: { from: issue.priority, to: priority } })
+  }
+  if (assigneeId !== undefined && assigneeId !== issue.assigneeId) {
+    if (assigneeId !== null && !(await isAssignable(departmentId, assigneeId))) {
+      return fail(400, issueAssigneeError)
+    }
+    changes.assigneeId = assigneeId
+    events.push({ kind: ISSUE_EVENT_KIND.ASSIGNEE_CHANGED, payload: { fromUserId: issue.assigneeId, toUserId: assigneeId } })
+  }
+  if (due !== undefined && due !== issue.due) {
+    changes.due = due
+    events.push({ kind: ISSUE_EVENT_KIND.DUE_CHANGED, payload: { from: issue.due, to: due } })
+  }
+  const labels = rawLabels && [...new Set(rawLabels.map(label => label.trim()).filter(Boolean))]
+  if (labels && !sameLabels(labels, issue.labels)) {
+    changes.labels = labels
+    events.push({ kind: ISSUE_EVENT_KIND.LABELS_CHANGED, payload: { from: issue.labels, to: labels } })
+  }
+
+  if (events.length > 0) {
+    await transaction(async() => {
+      await issuesService.update(issueId, changes)
+      await recordEvents(issueId, actorId, events)
+    })
+  }
+
+  const updated = await findIssueInDepartment(departmentId, issueId)
+  return updated ? ok(toListItem(updated)) : fail(404, `Issue ${issueId} not found`)
+}
+
+export default (server: JsonSchemaFastifyInstance) => {
+  server.route({
+    method: "POST",
+    url: "/update",
+    config: { security: requireRole(USER_ROLE.DEPARTMENT_MEMBER, USER_ROLE.DEPARTMENT_ADMIN) },
+    schema: {
+      tags: ["issues"],
+      operationId: "updateIssue",
+      summary: "Change an issue's status, priority, assignee, due date or labels",
+      body: {
+        type: "object",
+        properties: {
+          handler: departmentHandlerSchema,
+          issueId: { type: "number" },
+          statusId: { type: "number" },
+          priority: PRIORITY_SCHEMA,
+          assigneeId: { type: ["number", "null"] },
+          due: DUE_SCHEMA,
+          labels: { type: "array", maxItems: 20, items: LABEL_SCHEMA },
+        },
+        required: ["handler", "issueId"],
+      },
+      response: {
+        200: issueListItemSchema,
+        400: messageSchema,
+        404: messageSchema,
+      },
+    },
+    handler: async(req, reply) => {
+      const { handler, ...input } = req.body
+      const result = await updateIssue({ actorId: req.user?.id ?? 0, departmentId: handler.targetDepartmentId, ...input })
+      if (result.error) {
+        return reply.status(result.error.status).send({ message: result.error.message })
+      }
+
+      return reply.send(result.data)
+    },
+  })
+}

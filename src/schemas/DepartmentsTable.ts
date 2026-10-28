@@ -7,6 +7,8 @@ export const departmentsTable = pgTable("Departments", {
   name: varchar({ length: 255 }).notNull(),
   // prefix of every issue number, e.g. SUP → SUP-1042
   issuePrefix: varchar({ length: 10 }).notNull(),
+  // the number the department's next issue gets, taken in the transaction that creates it
+  nextIssueNumber: integer().notNull().default(1),
   // close issues left in a Done status for `autoCloseDays` without a reply
   autoCloseEnabled: boolean().notNull().default(true),
   autoCloseDays: integer().notNull().default(7),

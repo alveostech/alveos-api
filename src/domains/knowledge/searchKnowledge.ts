@@ -5,6 +5,7 @@ import { JsonSchemaFastifyInstance } from "$types"
 import { requireRole } from "$utils/auth/securityHook"
 import { USER_ROLE } from "$types/roles"
 import service from "$utils/service"
+import { containsPattern } from "$utils/drizzle/filters"
 
 const knowledgeFoldersService = service("knowledgeFolders")
 const knowledgeItemsService = service("knowledgeItems")
@@ -20,9 +21,6 @@ const messageSchema = {
   required: ["message"],
   additionalProperties: false,
 } as const
-
-/** An ILIKE pattern matching `query` anywhere, with its own `%`, `_` and `\` taken literally. */
-const containsPattern = (query: string) => `%${query.replace(/[\\%_]/g, "\\$&")}%`
 
 export default (server: JsonSchemaFastifyInstance) => {
   server.route({

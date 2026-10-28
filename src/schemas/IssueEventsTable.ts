@@ -1,0 +1,30 @@
+import { index, integer, jsonb, pgEnum, pgTable, serial, timestamp } from "drizzle-orm/pg-core"
+import { issuesTable } from "./IssuesTable"
+import { usersTable } from "./UsersTable"
+import { ISSUE_EVENT_KIND, type IssueEventPayload } from "$types/issues"
+
+export const issueEventKindEnum = pgEnum("ISSUE_EVENT_KIND", [
+  ISSUE_EVENT_KIND.CREATED,
+  ISSUE_EVENT_KIND.STATUS_CHANGED,
+  ISSUE_EVENT_KIND.ASSIGNEE_CHANGED,
+  ISSUE_EVENT_KIND.PRIORITY_CHANGED,
+  ISSUE_EVENT_KIND.DUE_CHANGED,
+  ISSUE_EVENT_KIND.LABELS_CHANGED,
+])
+
+// An issue's activity log: one row per change, written in the same transaction as the change.
+// `payload`'s shape depends on `kind`, see IssueEventPayloads
+export const issueEventsTable = pgTable("IssueEvents", {
+  id: serial().primaryKey(),
+  issueId: integer().notNull().references(() => issuesTable.id, { onDelete: "cascade" }),
+  // null once the account is deleted
+  actorId: integer().references(() => usersTable.id, { onDelete: "set null" }),
+  kind: issueEventKindEnum().notNull(),
+  payload: jsonb().$type<IssueEventPayload>().notNull(),
+  creationTimestamp: timestamp({ withTimezone: true }).notNull().defaultNow(),
+}, table => [
+  index().on(table.issueId, table.creationTimestamp),
+])
+
+export type IssueEventSchema = typeof issueEventsTable.$inferSelect
+export type NewIssueEventSchema = typeof issueEventsTable.$inferInsert

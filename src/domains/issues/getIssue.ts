@@ -1,0 +1,106 @@
+import { issueDetailSchema } from "./schema"
+import { ISSUE_WITH, toListItem } from "./issues"
+import { departmentHandlerSchema, messageSchema } from "$domains/issueStatuses/statuses"
+import { JsonSchemaFastifyInstance } from "$types"
+import { ISSUE_EVENT_KIND, type IssueEventPayloads } from "$types/issues"
+import { USER_ROLE } from "$types/roles"
+import { requireRole } from "$utils/auth/securityHook"
+import { fail, ok } from "$utils/actionResult"
+import service from "$utils/service"
+
+const issuesService = service("issues")
+const issueStatusesService = service("issueStatuses")
+const usersService = service("users")
+
+const PERSON_COLUMNS = { id: true, name: true, avatarColor: true } as const
+
+/** The statuses and people the events point to by id, so the log shows their current names. */
+const eventRefs = async(events: { kind: ISSUE_EVENT_KIND, payload: unknown }[]) => {
+  const statusIds = new Set<number>()
+  const userIds = new Set<number>()
+  for (const { kind, payload } of events) {
+    if (kind === ISSUE_EVENT_KIND.STATUS_CHANGED) {
+      const { fromStatusId, toStatusId } = payload as IssueEventPayloads[ISSUE_EVENT_KIND.STATUS_CHANGED]
+      statusIds.add(fromStatusId).add(toStatusId)
+    }
+    if (kind === ISSUE_EVENT_KIND.ASSIGNEE_CHANGED) {
+      const { fromUserId, toUserId } = payload as IssueEventPayloads[ISSUE_EVENT_KIND.ASSIGNEE_CHANGED]
+      for (const id of [fromUserId, toUserId]) {
+        if (id !== null) {
+          userIds.add(id)
+        }
+      }
+    }
+  }
+
+  const [statuses, people] = await Promise.all([
+    statusIds.size > 0
+      ? issueStatusesService.list({ where: { id: { in: [...statusIds] } }, columns: { id: true, name: true, kind: true } })
+      : [],
+    userIds.size > 0
+      ? usersService.list({ where: { id: { in: [...userIds] } }, columns: PERSON_COLUMNS })
+      : [],
+  ])
+  return { statuses, people }
+}
+
+/** An issue with its description and activity log, oldest first; shared by the route and the MCP tool. */
+export const getIssue = async({ departmentId, issueId }: { departmentId: number, issueId: number }) => {
+  const [issue] = await issuesService.list({
+    where: { id: issueId, departmentId },
+    limit: 1,
+    with: {
+      ...ISSUE_WITH,
+      creator: { columns: PERSON_COLUMNS },
+      events: {
+        columns: { id: true, kind: true, payload: true, creationTimestamp: true },
+        with: { actor: { columns: PERSON_COLUMNS } },
+        orderBy: { creationTimestamp: "asc", id: "asc" },
+      },
+    },
+  })
+  if (!issue) {
+    return fail(404, `Issue ${issueId} not found`)
+  }
+
+  return ok({
+    ...toListItem(issue),
+    description: issue.description,
+    creator: issue.creator,
+    events: issue.events,
+    refs: await eventRefs(issue.events),
+  })
+}
+
+export default (server: JsonSchemaFastifyInstance) => {
+  server.route({
+    method: "POST",
+    url: "/get",
+    config: { security: requireRole(USER_ROLE.DEPARTMENT_MEMBER, USER_ROLE.DEPARTMENT_ADMIN) },
+    schema: {
+      tags: ["issues"],
+      operationId: "getIssue",
+      summary: "Get an issue with its description and activity log",
+      body: {
+        type: "object",
+        properties: {
+          handler: departmentHandlerSchema,
+          issueId: { type: "number" },
+        },
+        required: ["handler", "issueId"],
+      },
+      response: {
+        200: issueDetailSchema,
+        404: messageSchema,
+      },
+    },
+    handler: async(req, reply) => {
+      const result = await getIssue({ departmentId: req.body.handler.targetDepartmentId, issueId: req.body.issueId })
+      if (result.error) {
+        return reply.status(result.error.status).send({ message: result.error.message })
+      }
+
+      return reply.send(result.data)
+    },
+  })
+}

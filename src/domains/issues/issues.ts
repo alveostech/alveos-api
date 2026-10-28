@@ -1,0 +1,75 @@
+import { count, eq } from "drizzle-orm"
+import type { NewIssueEventSchema } from "$schemas"
+import { issuesTable } from "$schemas/IssuesTable"
+import { ISSUE_PRIORITY, ISSUE_STATUS_KIND } from "$types/issues"
+import { db } from "$utils/drizzle/transaction"
+import service from "$utils/service"
+
+const issuesService = service("issues")
+const issueEventsService = service("issueEvents")
+const departmentUsersService = service("departmentUsers")
+
+const PERSON_COLUMNS = { id: true, name: true, avatarColor: true } as const
+
+/** What a listed issue points to, resolved in the same query. */
+export const ISSUE_WITH = {
+  department: { columns: { id: true, name: true, issuePrefix: true } },
+  type: { columns: { id: true, name: true, color: true } },
+  status: { columns: { id: true, name: true, kind: true } },
+  assignee: { columns: PERSON_COLUMNS },
+} as const
+
+type IssueRow = Awaited<ReturnType<typeof issuesService.list<{ with: typeof ISSUE_WITH }>>>[number]
+
+/** A row with its relations as `issueListItemSchema` shows it: the key built, the description left out. */
+export const toListItem = ({ department: { issuePrefix, ...department }, description: _description, ...issue }: IssueRow) => ({
+  ...issue,
+  key: `${issuePrefix}-${issue.number}`,
+  department,
+})
+
+/** The issue, only if it belongs to `departmentId`: an issue of another department is treated as not found. */
+export const findIssueInDepartment = async(departmentId: number, issueId: number) => {
+  const [issue] = await issuesService.list({ where: { id: issueId, departmentId }, limit: 1, with: ISSUE_WITH })
+  return issue ?? null
+}
+
+/** Whether `userId` can be assigned issues of the department: an unblocked member of it. */
+export const isAssignable = async(departmentId: number, userId: number) => {
+  const [membership] = await departmentUsersService.list({
+    where: { departmentId, organizationUser: { userId, blocked: false } },
+    limit: 1,
+  })
+  return membership !== undefined
+}
+
+/** `closedAt` for an issue entering a status of `kind`: set on reaching Done, cleared when leaving it. */
+export const closedAtFor = (kind: ISSUE_STATUS_KIND, current: Date | null) =>
+  kind === ISSUE_STATUS_KIND.DONE ? current ?? new Date() : null
+
+/** Writes activity-log lines; call it inside the transaction that makes the change. */
+export const recordEvents = async(issueId: number, actorId: number | null, events: Pick<NewIssueEventSchema, "kind" | "payload">[]) => {
+  if (events.length > 0) {
+    await issueEventsService.insert(events.map(event => ({ ...event, issueId, actorId })))
+  }
+}
+
+export const issueAssigneeError = "The assignee must be a member of the issue's department"
+
+// body schemas shared by the routes that set these fields
+export const LABEL_SCHEMA = { type: "string", minLength: 1, maxLength: 50 } as const
+export const DUE_SCHEMA = { type: ["string", "null"], pattern: "^\\d{4}-\\d{2}-\\d{2}$" } as const
+export const PRIORITY_SCHEMA = {
+  type: "string",
+  enum: [ISSUE_PRIORITY.URGENT, ISSUE_PRIORITY.HIGH, ISSUE_PRIORITY.MEDIUM, ISSUE_PRIORITY.LOW],
+} as const
+
+/** How many of the department's issues use each status (`statusId`) or type (`typeId`), by id. */
+export const countIssuesBy = async(column: "statusId" | "typeId", departmentId: number) => {
+  const rows = await db()
+    .select({ id: issuesTable[column], count: count() })
+    .from(issuesTable)
+    .where(eq(issuesTable.departmentId, departmentId))
+    .groupBy(issuesTable[column])
+  return new Map(rows.map(row => [row.id, row.count]))
+}

@@ -1,11 +1,15 @@
-import { issueStatusSchema } from "./schema"
+import { issueStatusListItemSchema } from "./schema"
 import { departmentHandlerSchema, listStatuses } from "./statuses"
+import { countIssuesBy } from "$domains/issues/issues"
 import { JsonSchemaFastifyInstance } from "$types"
 import { requireRole } from "$utils/auth/securityHook"
 import { USER_ROLE } from "$types/roles"
 
-/** A department's statuses, in board order; shared by the route and the MCP tool. */
-export const listIssueStatuses = ({ departmentId }: { departmentId: number }) => listStatuses(departmentId)
+/** A department's statuses, in board order, with how many issues use each; shared by the route and the MCP tool. */
+export const listIssueStatuses = async({ departmentId }: { departmentId: number }) => {
+  const [statuses, counts] = await Promise.all([listStatuses(departmentId), countIssuesBy("statusId", departmentId)])
+  return statuses.map(status => ({ ...status, issueCount: counts.get(status.id) ?? 0 }))
+}
 
 export default (server: JsonSchemaFastifyInstance) => {
   server.route({
@@ -24,7 +28,7 @@ export default (server: JsonSchemaFastifyInstance) => {
         required: ["handler"],
       },
       response: {
-        200: { type: "array", items: issueStatusSchema },
+        200: { type: "array", items: issueStatusListItemSchema },
       },
     },
     handler: async(req, reply) => {
