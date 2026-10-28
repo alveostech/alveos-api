@@ -1,5 +1,5 @@
 // Shared setup for tests that need an organization with members (no tests of its own).
-// The seed is random, so each suite creates its own organization and accounts.
+// Each suite creates its own organization and accounts, independent of the seed.
 import client from "$sdk/client"
 import service from "$utils/service"
 import { ORGANIZATION_USER_ROLE } from "$types/organizations"
