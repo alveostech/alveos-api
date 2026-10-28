@@ -1,0 +1,137 @@
+import { eq, sql } from "drizzle-orm"
+import { issueListItemSchema } from "./schema"
+import { DUE_SCHEMA, LABEL_SCHEMA, PRIORITY_SCHEMA, closedAtFor, findIssueInDepartment, isAssignable, issueAssigneeError, recordEvents, toListItem } from "./issues"
+import { departmentHandlerSchema, messageSchema } from "$domains/issueStatuses/statuses"
+import { departmentsTable } from "$schemas/DepartmentsTable"
+import { JsonSchemaFastifyInstance } from "$types"
+import { ISSUE_EVENT_KIND, ISSUE_PRIORITY, ISSUE_STATUS_KIND } from "$types/issues"
+import { USER_ROLE } from "$types/roles"
+import { requireRole } from "$utils/auth/securityHook"
+import { fail, ok } from "$utils/actionResult"
+import { db, transaction } from "$utils/drizzle/transaction"
+import service from "$utils/service"
+
+const issuesService = service("issues")
+const issueStatusesService = service("issueStatuses")
+const issueTypesService = service("issueTypes")
+
+type CreateIssueInput = {
+  /** Who creates it. */
+  actorId: number
+  departmentId: number
+  title: string
+  description?: string
+  typeId: number
+  priority: ISSUE_PRIORITY
+  /** The department's first Open status if omitted. */
+  statusId?: number
+  assigneeId?: number | null
+  /** YYYY-MM-DD */
+  due?: string | null
+  labels?: string[]
+  /** Only for the type with a requester. */
+  requesterName?: string | null
+}
+
+/** Takes the department's next issue number; the row stays locked until the transaction ends. */
+const takeIssueNumber = async(departmentId: number) => {
+  const [row] = await db()
+    .update(departmentsTable)
+    .set({ nextIssueNumber: sql`${departmentsTable.nextIssueNumber} + 1` })
+    .where(eq(departmentsTable.id, departmentId))
+    .returning({ next: departmentsTable.nextIssueNumber })
+  if (!row) {
+    throw new Error(`Department ${departmentId} not found`)
+  }
+  return row.next - 1
+}
+
+/** Creates an issue in its home department; shared by the route and the MCP tool. */
+export const createIssue = async({ actorId, departmentId, title, description = "", typeId, priority, statusId, assigneeId = null, due = null, labels = [], requesterName = null }: CreateIssueInput) => {
+  const [type] = await issueTypesService.list({ where: { id: typeId, departmentId }, limit: 1 })
+  if (!type || type.archived) {
+    return fail(400, `Issue type ${typeId} can't be used in this department`)
+  }
+  if (requesterName && !type.hasRequester) {
+    return fail(400, "Only the issue type with a requester takes a requester")
+  }
+
+  const statuses = await issueStatusesService.list({ where: { departmentId } })
+  const status = statusId === undefined
+    ? statuses.find(current => current.kind === ISSUE_STATUS_KIND.OPEN)
+    : statuses.find(current => current.id === statusId)
+  if (!status) {
+    return fail(400, `Status ${statusId} can't be used in this department`)
+  }
+
+  if (assigneeId !== null && !(await isAssignable(departmentId, assigneeId))) {
+    return fail(400, issueAssigneeError)
+  }
+
+  const issueId = await transaction(async() => {
+    const issue = await issuesService.insert({
+      departmentId,
+      number: await takeIssueNumber(departmentId),
+      title: title.trim(),
+      description,
+      typeId,
+      statusId: status.id,
+      priority,
+      assigneeId,
+      creatorId: actorId,
+      due,
+      labels: [...new Set(labels.map(label => label.trim()).filter(Boolean))],
+      requesterName: requesterName?.trim() || null,
+      closedAt: closedAtFor(status.kind, null),
+    })
+    await recordEvents(issue.id, actorId, [{ kind: ISSUE_EVENT_KIND.CREATED, payload: {} }])
+    return issue.id
+  })
+
+  const created = await findIssueInDepartment(departmentId, issueId)
+  return created ? ok(toListItem(created)) : fail(404, `Issue ${issueId} not found`)
+}
+
+export default (server: JsonSchemaFastifyInstance) => {
+  server.route({
+    method: "POST",
+    url: "/create",
+    config: { security: requireRole(USER_ROLE.DEPARTMENT_MEMBER, USER_ROLE.DEPARTMENT_ADMIN) },
+    schema: {
+      tags: ["issues"],
+      operationId: "createIssue",
+      summary: "Create an issue in a department",
+      body: {
+        type: "object",
+        properties: {
+          handler: departmentHandlerSchema,
+          // at least one non-whitespace character
+          title: { type: "string", maxLength: 255, pattern: "\\S" },
+          description: { type: "string", maxLength: 20000 },
+          typeId: { type: "number" },
+          priority: PRIORITY_SCHEMA,
+          statusId: { type: "number" },
+          assigneeId: { type: ["number", "null"] },
+          due: DUE_SCHEMA,
+          labels: { type: "array", maxItems: 20, items: LABEL_SCHEMA },
+          requesterName: { type: ["string", "null"], maxLength: 255 },
+        },
+        required: ["handler", "title", "typeId", "priority"],
+      },
+      response: {
+        200: issueListItemSchema,
+        400: messageSchema,
+        404: messageSchema,
+      },
+    },
+    handler: async(req, reply) => {
+      const { handler, ...input } = req.body
+      const result = await createIssue({ actorId: req.user?.id ?? 0, departmentId: handler.targetDepartmentId, ...input })
+      if (result.error) {
+        return reply.status(result.error.status).send({ message: result.error.message })
+      }
+
+      return reply.send(result.data)
+    },
+  })
+}

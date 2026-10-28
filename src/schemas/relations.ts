@@ -69,6 +69,10 @@ const relations = defineRelations(schemas, r => ({
       from: r.departmentsTable.id,
       to: r.issueTypesTable.departmentId,
     }),
+    issues: r.many.issuesTable({
+      from: r.departmentsTable.id,
+      to: r.issuesTable.departmentId,
+    }),
   },
   departmentUsersTable: {
     department: r.one.departmentsTable({
@@ -90,6 +94,47 @@ const relations = defineRelations(schemas, r => ({
     department: r.one.departmentsTable({
       from: r.issueTypesTable.departmentId,
       to: r.departmentsTable.id,
+    }),
+  },
+  issuesTable: {
+    department: r.one.departmentsTable({
+      from: r.issuesTable.departmentId,
+      to: r.departmentsTable.id,
+      optional: false,
+    }),
+    type: r.one.issueTypesTable({
+      from: r.issuesTable.typeId,
+      to: r.issueTypesTable.id,
+      optional: false,
+    }),
+    status: r.one.issueStatusesTable({
+      from: r.issuesTable.statusId,
+      to: r.issueStatusesTable.id,
+      optional: false,
+    }),
+    assignee: r.one.usersTable({
+      from: r.issuesTable.assigneeId,
+      to: r.usersTable.id,
+      alias: "issueAssignee",
+    }),
+    creator: r.one.usersTable({
+      from: r.issuesTable.creatorId,
+      to: r.usersTable.id,
+      alias: "issueCreator",
+    }),
+    events: r.many.issueEventsTable({
+      from: r.issuesTable.id,
+      to: r.issueEventsTable.issueId,
+    }),
+  },
+  issueEventsTable: {
+    issue: r.one.issuesTable({
+      from: r.issueEventsTable.issueId,
+      to: r.issuesTable.id,
+    }),
+    actor: r.one.usersTable({
+      from: r.issueEventsTable.actorId,
+      to: r.usersTable.id,
     }),
   },
   knowledgeFoldersTable: {

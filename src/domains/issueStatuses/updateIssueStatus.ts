@@ -1,5 +1,6 @@
 import { issueStatusSchema } from "./schema"
 import { REQUIRED_KINDS_MESSAGE, departmentHandlerSchema, hasRequiredKinds, listStatuses, messageSchema } from "./statuses"
+import { countIssuesBy } from "$domains/issues/issues"
 import { JsonSchemaFastifyInstance } from "$types"
 import { requireRole } from "$utils/auth/securityHook"
 import { USER_ROLE } from "$types/roles"
@@ -27,9 +28,14 @@ export const updateIssueStatus = async({ departmentId, statusId, name: rawName, 
   if (name !== undefined && statuses.some(current => current.id !== statusId && current.name === name)) {
     return fail(409, "A status with this name already exists")
   }
-  // TODO(phase 2): a status's kind can change only while no issue uses it
-  if (kind !== undefined && !hasRequiredKinds(statuses.map(current => (current.id === statusId ? { kind } : current)))) {
-    return fail(409, REQUIRED_KINDS_MESSAGE)
+  if (kind !== undefined && kind !== status.kind) {
+    if (!hasRequiredKinds(statuses.map(current => (current.id === statusId ? { kind } : current)))) {
+      return fail(409, REQUIRED_KINDS_MESSAGE)
+    }
+    // the kind tells the platform what the status means: its issues would silently close or reopen
+    if (((await countIssuesBy("statusId", departmentId)).get(statusId) ?? 0) > 0) {
+      return fail(409, "A status's kind can change only while no issue uses it")
+    }
   }
 
   const changes = { ...(name !== undefined && { name }), ...(kind !== undefined && { kind }) }

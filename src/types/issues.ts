@@ -37,3 +37,35 @@ export enum DEPARTMENT_TEMPLATE {
 export type SlaTarget = { firstResponseHours: number, resolutionHours: number }
 
 export type SlaTargets = Record<ISSUE_PRIORITY, SlaTarget>
+
+/** Where an issue came from. */
+export enum ISSUE_CHANNEL {
+  INTERNAL = "INTERNAL",
+  PUBLIC_PAGE = "PUBLIC_PAGE",
+  EMAIL = "EMAIL",
+}
+
+/** One line of an issue's activity log. */
+export enum ISSUE_EVENT_KIND {
+  CREATED = "CREATED",
+  STATUS_CHANGED = "STATUS_CHANGED",
+  ASSIGNEE_CHANGED = "ASSIGNEE_CHANGED",
+  PRIORITY_CHANGED = "PRIORITY_CHANGED",
+  DUE_CHANGED = "DUE_CHANGED",
+  LABELS_CHANGED = "LABELS_CHANGED",
+}
+
+/**
+ * What each event records. Statuses and people are stored by id, so a rename shows
+ * everywhere, history included; `due` is a local calendar date, YYYY-MM-DD.
+ */
+export type IssueEventPayloads = {
+  [ISSUE_EVENT_KIND.CREATED]: Record<string, never>
+  [ISSUE_EVENT_KIND.STATUS_CHANGED]: { fromStatusId: number, toStatusId: number }
+  [ISSUE_EVENT_KIND.ASSIGNEE_CHANGED]: { fromUserId: number | null, toUserId: number | null }
+  [ISSUE_EVENT_KIND.PRIORITY_CHANGED]: { from: ISSUE_PRIORITY, to: ISSUE_PRIORITY }
+  [ISSUE_EVENT_KIND.DUE_CHANGED]: { from: string | null, to: string | null }
+  [ISSUE_EVENT_KIND.LABELS_CHANGED]: { from: string[], to: string[] }
+}
+
+export type IssueEventPayload = IssueEventPayloads[ISSUE_EVENT_KIND]
