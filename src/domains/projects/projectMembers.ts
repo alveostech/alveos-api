@@ -1,11 +1,13 @@
 import {
   PROJECT_MEMBERS_BODY_SCHEMA,
   PROJECT_ROLE_SCHEMA,
+  canManageMembers,
   countProjectAdmins,
   findMemberships,
   findProjectMember,
   projectAdminError,
   projectHandlerSchema,
+  projectManagerError,
   projectMemberError,
   type ProjectMemberInput,
 } from "./projects"
@@ -16,7 +18,7 @@ import { JsonSchemaFastifyInstance } from "$types"
 import { PROJECT_USER_ROLE } from "$types/projects"
 import { USER_ROLE } from "$types/roles"
 import { fail } from "$utils/actionResult"
-import { requireRole } from "$utils/auth/securityHook"
+import { getProjectRoles, requireRole } from "$utils/auth/securityHook"
 import service from "$utils/service"
 
 const projectsService = service("projects")
@@ -27,6 +29,13 @@ export const addProjectMembers = async({ projectId, userId, members }: { project
   const project = await projectsService.get(projectId)
   if (!project) {
     return fail(404, `Project ${projectId} not found`)
+  }
+  if (!(await canManageMembers(userId, project))) {
+    return fail(403, projectManagerError)
+  }
+  const isAdmin = (await getProjectRoles(userId, projectId)).includes(USER_ROLE.PROJECT_ADMIN)
+  if (!isAdmin && members.some(({ role }) => role === PROJECT_USER_ROLE.ADMIN)) {
+    return fail(403, projectManagerError)
   }
   const memberships = await findMemberships(project.organizationId, members.map(member => member.userId))
   if (!memberships) {
@@ -63,6 +72,13 @@ export const updateProjectMember = async({ projectId, userId, memberId, role }: 
 
 /** Takes someone out of a project, keeping at least one admin; shared by the route and the MCP tool. */
 export const removeProjectMember = async({ projectId, userId, memberId }: { projectId: number, userId: number, memberId: number }) => {
+  const project = await projectsService.get(projectId)
+  if (!project) {
+    return fail(404, `Project ${projectId} not found`)
+  }
+  if (!(await canManageMembers(userId, project))) {
+    return fail(403, projectManagerError)
+  }
   const member = await findProjectMember(projectId, memberId)
   if (!member) {
     return fail(404, `User ${memberId} isn't in project ${projectId}`)
@@ -77,6 +93,7 @@ export const removeProjectMember = async({ projectId, userId, memberId }: { proj
 const RESPONSE = {
   200: projectSummarySchema,
   400: messageSchema,
+  403: messageSchema,
   404: messageSchema,
   409: messageSchema,
 } as const
@@ -85,7 +102,7 @@ export default (server: JsonSchemaFastifyInstance) => {
   server.route({
     method: "POST",
     url: "/members/add",
-    config: { security: requireRole(USER_ROLE.PROJECT_ADMIN) },
+    config: { security: requireRole(USER_ROLE.PROJECT_MEMBER) },
     schema: {
       tags: ["projects"],
       operationId: "addProjectMembers",
@@ -136,7 +153,7 @@ export default (server: JsonSchemaFastifyInstance) => {
   server.route({
     method: "POST",
     url: "/members/remove",
-    config: { security: requireRole(USER_ROLE.PROJECT_ADMIN) },
+    config: { security: requireRole(USER_ROLE.PROJECT_MEMBER) },
     schema: {
       tags: ["projects"],
       operationId: "removeProjectMember",

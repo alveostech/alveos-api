@@ -1,4 +1,4 @@
-import { PROJECT_WITH, projectHandlerSchema, toProjectSummary } from "./projects"
+import { PROJECT_WITH, projectHandlerSchema, toProjectSummaries } from "./projects"
 import { projectSummarySchema } from "./schema"
 import { messageSchema } from "$domains/issueStatuses/statuses"
 import { JsonSchemaFastifyInstance } from "$types"
@@ -12,7 +12,8 @@ const projectsService = service("projects")
 /** One project, for `userId`; shared by the route and the MCP tool. */
 export const getProject = async({ projectId, userId }: { projectId: number, userId: number }) => {
   const [project] = await projectsService.list({ where: { id: projectId }, with: PROJECT_WITH, limit: 1 })
-  return project ? ok(toProjectSummary(project, userId)) : fail(404, `Project ${projectId} not found`)
+  const [summary] = project ? await toProjectSummaries([project], userId) : []
+  return summary ? ok(summary) : fail(404, `Project ${projectId} not found`)
 }
 
 export default (server: JsonSchemaFastifyInstance) => {

@@ -1,11 +1,16 @@
-import { projectHandlerSchema } from "./projects"
+import { count, eq, sql } from "drizzle-orm"
+import { projectHandlerSchema, todayKey } from "./projects"
 import { projectMemberSchema } from "./schema"
 import { messageSchema } from "$domains/issueStatuses/statuses"
+import { issueStatusesTable } from "$schemas/IssueStatusesTable"
+import { issuesTable } from "$schemas/IssuesTable"
 import { JsonSchemaFastifyInstance } from "$types"
+import { ISSUE_STATUS_KIND } from "$types/issues"
 import { USER_ROLE } from "$types/roles"
 import { fail, ok } from "$utils/actionResult"
 import { requireRole } from "$utils/auth/securityHook"
 import type { SortableField } from "$utils/drizzle/CrudMixin"
+import { db } from "$utils/drizzle/transaction"
 import { buildFilters, filtersBodySchema, textField, type FilterField, type StructuredFilter } from "$utils/drizzle/filters"
 import service from "$utils/service"
 
@@ -24,6 +29,32 @@ const PROJECT_MEMBER_FILTER_FIELDS: Record<string, FilterField> = {
     const email = emailField(filter)
     return name && email && { OR: [name, email] }
   },
+}
+
+/** The project's issues assigned to each person, by kind, and how many open ones are late. */
+const assignedIssues = async(projectId: number) => {
+  const rows = await db()
+    .select({
+      userId: issuesTable.assigneeId,
+      kind: issueStatusesTable.kind,
+      total: count(),
+      late: sql<number>`count(*) filter (where ${issuesTable.due} < ${todayKey()} and ${issueStatusesTable.kind} <> ${ISSUE_STATUS_KIND.DONE})`.mapWith(Number),
+    })
+    .from(issuesTable)
+    .innerJoin(issueStatusesTable, eq(issuesTable.statusId, issueStatusesTable.id))
+    .where(eq(issuesTable.projectId, projectId))
+    .groupBy(issuesTable.assigneeId, issueStatusesTable.kind)
+
+  const load = new Map<number, { issues: Record<ISSUE_STATUS_KIND, number>, late: number }>()
+  for (const { userId, kind, total, late } of rows) {
+    if (userId !== null) {
+      const entry = load.get(userId) ?? { issues: { OPEN: 0, WAITING: 0, DONE: 0 }, late: 0 }
+      entry.issues[kind] = total
+      entry.late += late
+      load.set(userId, entry)
+    }
+  }
+  return load
 }
 
 type UserWhere = NonNullable<Parameters<typeof usersService.paginatedList>[0]["where"]>
@@ -60,6 +91,7 @@ export const listProjectMembers = async({ projectId, page, nItems, sorter = "nam
     },
   )
 
+  const load = await assignedIssues(projectId)
   const members = items.flatMap(({ id, name, email, avatarColor, accountCompleted, organizationUsers }) => {
     // the organization membership that holds this project's membership
     const organizationUser = organizationUsers.find(({ projectMembers }) => projectMembers.length > 0)
@@ -77,6 +109,8 @@ export const listProjectMembers = async({ projectId, page, nItems, sorter = "nam
       joinedAt: member.creationTimestamp,
       blocked: organizationUser.blocked,
       departments: organizationUser.departmentUsers.map(({ department }) => department),
+      issues: load.get(id)?.issues ?? { OPEN: 0, WAITING: 0, DONE: 0 },
+      late: load.get(id)?.late ?? 0,
     }]
   })
 

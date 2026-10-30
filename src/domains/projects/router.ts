@@ -6,6 +6,7 @@ import registerGetProjectRoute from "./getProject"
 import registerUpdateProjectRoute from "./updateProject"
 import registerDeleteProjectRoute from "./deleteProject"
 import registerListProjectMembersRoute from "./listProjectMembers"
+import registerProjectOverviewRoutes from "./projectOverview"
 import registerProjectMembersRoutes from "./projectMembers"
 
 const prefix = "/projects"
@@ -20,6 +21,7 @@ export default (server: JsonSchemaFastifyInstance) => {
     registerUpdateProjectRoute(instance)
     registerDeleteProjectRoute(instance)
     registerListProjectMembersRoute(instance)
+    registerProjectOverviewRoutes(instance)
     registerProjectMembersRoutes(instance)
   }, { prefix })
 }

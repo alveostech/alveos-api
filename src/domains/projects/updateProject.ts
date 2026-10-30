@@ -1,9 +1,9 @@
-import { PROJECT_DATE_SCHEMA, datesInOrder, projectDatesError, projectHandlerSchema } from "./projects"
+import { PROJECT_DATE_SCHEMA, PROJECT_ROLE_SCHEMA, datesInOrder, projectDatesError, projectHandlerSchema } from "./projects"
 import { getProject } from "./getProject"
 import { projectSummarySchema } from "./schema"
 import { messageSchema } from "$domains/issueStatuses/statuses"
 import { JsonSchemaFastifyInstance } from "$types"
-import { PROJECT_STATUS } from "$types/projects"
+import { PROJECT_ISSUE_SHARERS, PROJECT_MEMBER_MANAGERS, PROJECT_STATUS, PROJECT_USER_ROLE } from "$types/projects"
 import { USER_ROLE } from "$types/roles"
 import { fail } from "$utils/actionResult"
 import { requireRole } from "$utils/auth/securityHook"
@@ -17,6 +17,11 @@ type ProjectChanges = {
   startDate?: string | null
   endDate?: string | null
   status?: PROJECT_STATUS
+  manageMembers?: PROJECT_MEMBER_MANAGERS
+  defaultRole?: PROJECT_USER_ROLE
+  wholeDepartment?: boolean
+  shareIssues?: PROJECT_ISSUE_SHARERS
+  showProjectName?: boolean
 }
 
 /** Changes a project (only what's given; the lead department never changes); shared by the route and the MCP tool. */
@@ -42,7 +47,7 @@ export default (server: JsonSchemaFastifyInstance) => {
     schema: {
       tags: ["projects"],
       operationId: "updateProject",
-      summary: "Rename, describe, date, complete, archive or restore a project",
+      summary: "Change a project's details, status and access settings",
       body: {
         type: "object",
         properties: {
@@ -53,6 +58,11 @@ export default (server: JsonSchemaFastifyInstance) => {
           startDate: PROJECT_DATE_SCHEMA,
           endDate: PROJECT_DATE_SCHEMA,
           status: { type: "string", enum: [PROJECT_STATUS.ACTIVE, PROJECT_STATUS.COMPLETED, PROJECT_STATUS.ARCHIVED] },
+          manageMembers: { type: "string", enum: [PROJECT_MEMBER_MANAGERS.ADMINS, PROJECT_MEMBER_MANAGERS.MEMBERS] },
+          defaultRole: PROJECT_ROLE_SCHEMA,
+          wholeDepartment: { type: "boolean" },
+          shareIssues: { type: "string", enum: [PROJECT_ISSUE_SHARERS.ADMINS, PROJECT_ISSUE_SHARERS.MEMBERS, PROJECT_ISSUE_SHARERS.EVERYONE] },
+          showProjectName: { type: "boolean" },
         },
         required: ["handler"],
       },

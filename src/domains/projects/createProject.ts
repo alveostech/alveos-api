@@ -1,4 +1,4 @@
-import { PROJECT_DATE_SCHEMA, PROJECT_MEMBERS_BODY_SCHEMA, PROJECT_WITH, datesInOrder, findMemberships, projectAdminError, projectDatesError, projectMemberError, toProjectSummary, type ProjectMemberInput } from "./projects"
+import { PROJECT_DATE_SCHEMA, PROJECT_MEMBERS_BODY_SCHEMA, PROJECT_WITH, datesInOrder, findMemberships, projectAdminError, projectDatesError, projectMemberError, toProjectSummaries, type ProjectMemberInput } from "./projects"
 import { projectSummarySchema } from "./schema"
 import { departmentHandlerSchema, messageSchema } from "$domains/issueStatuses/statuses"
 import { JsonSchemaFastifyInstance } from "$types"
@@ -74,7 +74,11 @@ export const createProject = async({ leadDepartmentId, userId, name: rawName, de
   })
 
   const [project] = await projectsService.list({ where: { id }, with: PROJECT_WITH, limit: 1 })
-  return project ? ok(toProjectSummary(project, userId)) : fail(404, `Project ${id} not found`)
+  if (!project) {
+    return fail(404, `Project ${id} not found`)
+  }
+  const [summary] = await toProjectSummaries([project], userId)
+  return summary ? ok(summary) : fail(404, `Project ${id} not found`)
 }
 
 export default (server: JsonSchemaFastifyInstance) => {

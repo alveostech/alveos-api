@@ -1,4 +1,4 @@
-import { PROJECT_WITH, toProjectSummary } from "./projects"
+import { PROJECT_WITH, toProjectSummaries } from "./projects"
 import { projectSummarySchema } from "./schema"
 import { messageSchema } from "$domains/issueStatuses/statuses"
 import { JsonSchemaFastifyInstance } from "$types"
@@ -73,7 +73,7 @@ const listProjects = async(where: ProjectWhere, { userId, page, nItems, filters 
     { where: { ...where, AND: conditions } as ProjectWhere, page, nItems, orderBy: ["name", "id"] },
     { with: PROJECT_WITH },
   )
-  return ok({ items: items.map(item => toProjectSummary(item, userId)), pagination })
+  return ok({ items: await toProjectSummaries(items, userId), pagination })
 }
 
 /** A page of the organization's projects, archived ones included; shared by the route and the MCP tool. */

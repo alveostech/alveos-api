@@ -1,5 +1,13 @@
 import type { AVATAR_COLOR } from "$types/users"
-import { PROJECT_USER_ROLE } from "$types/projects"
+import { count, eq, inArray, sql } from "drizzle-orm"
+import { departmentsTable } from "$schemas/DepartmentsTable"
+import { issueStatusesTable } from "$schemas/IssueStatusesTable"
+import { issuesTable } from "$schemas/IssuesTable"
+import { ISSUE_STATUS_KIND } from "$types/issues"
+import { PROJECT_MEMBER_MANAGERS, PROJECT_USER_ROLE } from "$types/projects"
+import { USER_ROLE } from "$types/roles"
+import { getProjectRoles } from "$utils/auth/securityHook"
+import { db } from "$utils/drizzle/transaction"
 import service from "$utils/service"
 
 const organizationUsersService = service("organizationUsers")
@@ -43,15 +51,89 @@ export const PROJECT_WITH = {
 } as const
 
 type ProjectRow = {
+  id: number
+  leadDepartment: { id: number, name: string }
   leadDepartmentId: number
   creatorId: number | null
   members: { role: PROJECT_USER_ROLE, organizationUser: { user: { id: number, name: string, avatarColor: AVATAR_COLOR } | null } }[]
 }
 
-/** A row with its relations as `projectSummarySchema` shows it, for `userId`. */
-export const toProjectSummary = <T extends ProjectRow>({ leadDepartmentId: _lead, creatorId: _creator, members, ...project }: T, userId: number) => {
-  const people = members.flatMap(({ role, organizationUser: { user } }) => (user ? [{ ...user, role }] : []))
-  return { ...project, members: people, myRole: people.find(person => person.id === userId)?.role ?? null }
+type KindCounts = Record<ISSUE_STATUS_KIND, number>
+
+type DepartmentStats = { department: { id: number, name: string }, counts: KindCounts }
+
+const noCounts = (): KindCounts => ({ OPEN: 0, WAITING: 0, DONE: 0 })
+
+// A project with nothing updated for this long is quiet.
+const QUIET_AFTER_MS = 14 * 24 * 60 * 60 * 1000
+
+/** Today as YYYY-MM-DD, to compare with due dates. */
+export const todayKey = () => new Date().toISOString().slice(0, 10)
+
+/** Each project's issues by department and kind, how many are late, and when one last changed. */
+export const projectStats = async(projectIds: number[]) => {
+  const stats = new Map<number, { byDepartment: Map<number, DepartmentStats>, late: number, lastUpdate: number }>()
+  if (projectIds.length === 0) {
+    return stats
+  }
+  const rows = await db()
+    .select({
+      projectId: issuesTable.projectId,
+      departmentId: departmentsTable.id,
+      departmentName: departmentsTable.name,
+      kind: issueStatusesTable.kind,
+      total: count(),
+      late: sql<number>`count(*) filter (where ${issuesTable.due} < ${todayKey()} and ${issueStatusesTable.kind} <> ${ISSUE_STATUS_KIND.DONE})`.mapWith(Number),
+      lastUpdate: sql<string>`max(${issuesTable.updateTimestamp})`,
+    })
+    .from(issuesTable)
+    .innerJoin(issueStatusesTable, eq(issuesTable.statusId, issueStatusesTable.id))
+    .innerJoin(departmentsTable, eq(issuesTable.departmentId, departmentsTable.id))
+    .where(inArray(issuesTable.projectId, projectIds))
+    .groupBy(issuesTable.projectId, departmentsTable.id, departmentsTable.name, issueStatusesTable.kind)
+
+  for (const row of rows) {
+    if (row.projectId === null) {
+      continue
+    }
+    const entry = stats.get(row.projectId) ?? { byDepartment: new Map<number, DepartmentStats>(), late: 0, lastUpdate: 0 }
+    const department = entry.byDepartment.get(row.departmentId)
+      ?? { department: { id: row.departmentId, name: row.departmentName }, counts: noCounts() }
+    department.counts[row.kind] += row.total
+    entry.byDepartment.set(row.departmentId, department)
+    entry.late += row.late
+    entry.lastUpdate = Math.max(entry.lastUpdate, new Date(row.lastUpdate).getTime())
+    stats.set(row.projectId, entry)
+  }
+  return stats
+}
+
+/** Rows with their relations as `projectSummarySchema` shows them, for `userId`. */
+export const toProjectSummaries = async<T extends ProjectRow>(rows: T[], userId: number) => {
+  const stats = await projectStats(rows.map(row => row.id))
+  return rows.map(({ leadDepartmentId: _lead, creatorId: _creator, members, leadDepartment, ...project }) => {
+    const people = members.flatMap(({ role, organizationUser: { user } }) => (user ? [{ ...user, role }] : []))
+    const entry = stats.get(project.id)
+    const departments = [...(entry?.byDepartment.values() ?? [])]
+    const issueCounts = noCounts()
+    for (const { counts } of departments) {
+      for (const kind of Object.values(ISSUE_STATUS_KIND)) {
+        issueCounts[kind] += counts[kind]
+      }
+    }
+    const health = !entry
+      ? "EMPTY" as const
+      : entry.late > 0 ? "AT_RISK" as const : Date.now() - entry.lastUpdate < QUIET_AFTER_MS ? "ON_TRACK" as const : "QUIET" as const
+    return {
+      ...project,
+      leadDepartment,
+      members: people,
+      myRole: people.find(person => person.id === userId)?.role ?? null,
+      departments: [leadDepartment, ...departments.map(({ department }) => department).filter(({ id }) => id !== leadDepartment.id)],
+      issueCounts,
+      health,
+    }
+  })
 }
 
 /** The organization memberships of `userIds`, or `null` if any of them isn't an unblocked member. */
@@ -82,6 +164,13 @@ export const projectDatesError = "The end can't be before the start"
 /** Whether a project's dates are in order; a project with no start begins the day it's created. */
 export const datesInOrder = (startDate?: string | null, endDate?: string | null) =>
   !startDate || !endDate || startDate <= endDate
+
+/** Whether `userId` can add and remove the project's members: its admins, or everyone in it if the project says so. */
+export const canManageMembers = async(userId: number, project: { id: number, manageMembers: PROJECT_MEMBER_MANAGERS }) =>
+  (await getProjectRoles(userId, project.id))
+    .includes(project.manageMembers === PROJECT_MEMBER_MANAGERS.MEMBERS ? USER_ROLE.PROJECT_MEMBER : USER_ROLE.PROJECT_ADMIN)
+
+export const projectManagerError = "This project doesn't let you change its members"
 
 /** The project's membership row of `userId`. */
 export const findProjectMember = async(projectId: number, userId: number) => {
