@@ -1,0 +1,10 @@
+export enum PROJECT_STATUS {
+  ACTIVE = "ACTIVE",
+  COMPLETED = "COMPLETED",
+  ARCHIVED = "ARCHIVED",
+}
+
+export enum PROJECT_USER_ROLE {
+  ADMIN = "ADMIN",
+  MEMBER = "MEMBER",
+}

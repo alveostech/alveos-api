@@ -55,6 +55,16 @@ const serviceConfigs = {
     pk: (id: number) => ({ id }),
     defaultOrder: ["position"],
   }),
+  projects: CrudMixin({
+    target: "projectsTable",
+    pk: (id: number) => ({ id }),
+    defaultOrder: ["name", "id"],
+  }),
+  projectMembers: CrudMixin({
+    target: "projectMembersTable",
+    pk: (id: number) => ({ id }),
+    defaultOrder: ["id"],
+  }),
   issues: CrudMixin({
     target: "issuesTable",
     pk: (id: number) => ({ id }),

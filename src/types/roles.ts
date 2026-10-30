@@ -11,6 +11,10 @@ export enum USER_ROLE {
   DEPARTMENT_ADMIN = "DEPARTMENT_ADMIN",
   ORGANIZATION_MEMBER = "ORGANIZATION_MEMBER",
   DEPARTMENT_MEMBER = "DEPARTMENT_MEMBER",
+  /** In the project: see `getUserRoles`. */
+  PROJECT_MEMBER = "PROJECT_MEMBER",
+  /** A project admin, or its supervision (org admins, lead department admins). Always a `PROJECT_MEMBER` too. */
+  PROJECT_ADMIN = "PROJECT_ADMIN",
   /** The issue was shared with the user: read and comment only. See `getUserRoles`. */
   ISSUE_SHARED = "ISSUE_SHARED",
 }

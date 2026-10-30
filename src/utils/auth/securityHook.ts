@@ -5,6 +5,7 @@ import { USER_ROLE } from "$types/roles"
 import { ACCOUNT_ROLE } from "$types/users"
 import { ORGANIZATION_USER_ROLE } from "$types/organizations"
 import { DEPARTMENT_USER_ROLE } from "$types/departments"
+import { PROJECT_USER_ROLE } from "$types/projects"
 import service from "$utils/service"
 
 /** Body shape expected on routes that require a dynamic (`ORGANIZATION_ADMIN`/`DEPARTMENT_ADMIN`) role. */
@@ -13,6 +14,7 @@ export type HandlerTarget = {
   targetDepartmentId?: number
   /** Stands for the issue's department, for callers that only know the issue (e.g. a link to it). */
   targetIssueId?: number
+  targetProjectId?: number
   /** The issue the request acts on, from `body.issueId`: `ISSUE_SHARED` needs it to be the target. */
   actsOnIssueId?: number
 }
@@ -78,6 +80,33 @@ async function isIssueShared(userId: number, issueId: number): Promise<boolean> 
 }
 
 /**
+ * What `userId` holds in a project. Org admins and the lead department's admins supervise it, member
+ * or not. A blocked membership counts for nothing, and a missing project gives no roles.
+ */
+async function getProjectRoles(userId: number, projectId: number): Promise<USER_ROLE[]> {
+  const [project] = await service("projects").list({
+    where: { id: projectId },
+    columns: { organizationId: true, leadDepartmentId: true },
+    limit: 1,
+  })
+  if (!project) {
+    return []
+  }
+  if (await isOrganizationAdmin(userId, project.organizationId) || await isDepartmentAdmin(userId, project.leadDepartmentId)) {
+    return [USER_ROLE.PROJECT_MEMBER, USER_ROLE.PROJECT_ADMIN]
+  }
+  const [member] = await service("projectMembers").list({
+    where: { projectId, organizationUser: { userId, blocked: false } },
+    columns: { role: true },
+    limit: 1,
+  })
+  if (!member) {
+    return []
+  }
+  return member.role === PROJECT_USER_ROLE.ADMIN ? [USER_ROLE.PROJECT_MEMBER, USER_ROLE.PROJECT_ADMIN] : [USER_ROLE.PROJECT_MEMBER]
+}
+
+/**
  * The department `target` points to: `targetDepartmentId`, or the department of `targetIssueId`.
  * `undefined` without either, or for an issue that doesn't exist.
  */
@@ -124,6 +153,10 @@ async function getUserRoles(user: UserSchema, target: HandlerTarget): Promise<US
     if (await isDepartmentAdmin(user.id, departmentId)) {
       roles.push(USER_ROLE.DEPARTMENT_ADMIN)
     }
+  }
+
+  if (target.targetProjectId) {
+    roles.push(...await getProjectRoles(user.id, target.targetProjectId))
   }
 
   // Only for the shared issue itself: routes look the issue up by `body.issueId` inside the

@@ -1,0 +1,27 @@
+import { date, integer, pgEnum, pgTable, serial, text, timestamp, varchar } from "drizzle-orm/pg-core"
+import { departmentsTable } from "./DepartmentsTable"
+import { organizationsTable } from "./OrganizationsTable"
+import { usersTable } from "./UsersTable"
+import { PROJECT_STATUS } from "$types/projects"
+
+export const projectStatusEnum = pgEnum("PROJECT_STATUS", [PROJECT_STATUS.ACTIVE, PROJECT_STATUS.COMPLETED, PROJECT_STATUS.ARCHIVED])
+
+// A grouping of work across departments, inside one organization
+export const projectsTable = pgTable("Projects", {
+  id: serial().primaryKey(),
+  organizationId: integer().notNull().references(() => organizationsTable.id, { onDelete: "cascade" }),
+  // fixed once created. "no action", not "restrict": checked at the end of the statement, so deleting
+  // the organization (which cascades to its departments and projects alike) still works
+  leadDepartmentId: integer().notNull().references(() => departmentsTable.id, { onDelete: "no action" }),
+  creatorId: integer().references(() => usersTable.id, { onDelete: "set null" }),
+  name: varchar({ length: 255 }).notNull(),
+  description: text().notNull().default(""),
+  status: projectStatusEnum().notNull().default(PROJECT_STATUS.ACTIVE),
+  startDate: date({ mode: "string" }),
+  endDate: date({ mode: "string" }),
+  creationTimestamp: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  updateTimestamp: timestamp({ withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
+})
+
+export type ProjectSchema = typeof projectsTable.$inferSelect
+export type NewProjectSchema = typeof projectsTable.$inferInsert

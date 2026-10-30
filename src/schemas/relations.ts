@@ -51,6 +51,10 @@ const relations = defineRelations(schemas, r => ({
       from: r.organizationUsersTable.id,
       to: r.departmentUsersTable.organizationUserId,
     }),
+    projectMembers: r.many.projectMembersTable({
+      from: r.organizationUsersTable.id,
+      to: r.projectMembersTable.organizationUserId,
+    }),
   },
   departmentsTable: {
     organization: r.one.organizationsTable({
@@ -82,6 +86,32 @@ const relations = defineRelations(schemas, r => ({
     organizationUser: r.one.organizationUsersTable({
       from: r.departmentUsersTable.organizationUserId,
       to: r.organizationUsersTable.id,
+    }),
+  },
+  projectsTable: {
+    leadDepartment: r.one.departmentsTable({
+      from: r.projectsTable.leadDepartmentId,
+      to: r.departmentsTable.id,
+      optional: false,
+    }),
+    creator: r.one.usersTable({
+      from: r.projectsTable.creatorId,
+      to: r.usersTable.id,
+    }),
+    members: r.many.projectMembersTable({
+      from: r.projectsTable.id,
+      to: r.projectMembersTable.projectId,
+    }),
+  },
+  projectMembersTable: {
+    project: r.one.projectsTable({
+      from: r.projectMembersTable.projectId,
+      to: r.projectsTable.id,
+    }),
+    organizationUser: r.one.organizationUsersTable({
+      from: r.projectMembersTable.organizationUserId,
+      to: r.organizationUsersTable.id,
+      optional: false,
     }),
   },
   issueStatusesTable: {
