@@ -120,12 +120,12 @@ void describe("issue triage", () => {
     const { data: field } = await client.customFields.createCustomField({ handler, name: "Warranty code", kind: "TEXT" })
     await client.issueTypes.setIssueTypeFields({ handler, typeId, fields: [{ fieldId: field.id, required: true }] })
     await customerIssue("Only the archived field")
-    assert.ok((await triageTitles()).length > 0)
+    assert.ok((await triageCount()) > 0)
 
     await client.customFields.updateCustomField({ handler, fieldId: field.id, archived: true })
     await client.issueTypes.setIssueTypeFields({ handler, typeId, fields: [{ fieldId, required: true }] })
     await client.customFields.updateCustomField({ handler, fieldId, archived: true })
-    assert.deepStrictEqual(await triageTitles(), [])
+    assert.strictEqual(await triageCount(), 0)
 
     await client.customFields.updateCustomField({ handler, fieldId, archived: false })
     await client.issueTypes.setIssueTypeFields({ handler, typeId, fields: [{ fieldId, required: true }] })

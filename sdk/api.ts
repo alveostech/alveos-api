@@ -400,6 +400,15 @@ export interface IssueTypeSchema {
   creationTimestamp: any;
 }
 
+export interface IssueTypeFieldSchema {
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  fieldId: number;
+  required: boolean;
+}
+
 export interface IssueTypeListItemSchema {
   /**
    * @min -2147483648
@@ -451,6 +460,38 @@ export interface IssueTypeListItemSchema {
   position: number;
   creationTimestamp: any;
   issueCount: number;
+  fields: {
+    /**
+     * @min -2147483648
+     * @max 2147483647
+     */
+    fieldId: number;
+    required: boolean;
+  }[];
+}
+
+export interface CustomFieldSchema {
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  id: number;
+  /** @maxLength 255 */
+  name: string;
+  kind: "TEXT" | "SINGLE_SELECT" | "MULTI_SELECT" | "DATE";
+  archivedAt: null;
+  issueCount: number;
+  options: {
+    /**
+     * @min -2147483648
+     * @max 2147483647
+     */
+    id: number;
+    /** @maxLength 255 */
+    name: string;
+    archived: boolean;
+    issueCount: number;
+  }[];
 }
 
 export interface IssueListItemSchema {
@@ -567,7 +608,8 @@ export interface IssueEventSchema {
     | "DUE_CHANGED"
     | "LABELS_CHANGED"
     | "CHECKLIST_ITEM_ADDED"
-    | "CHECKLIST_ITEM_UPDATED";
+    | "CHECKLIST_ITEM_UPDATED"
+    | "FIELD_VALUE_CHANGED";
   payload: Partial<Record<string, any>>;
   creationTimestamp: any;
   actor: {
@@ -761,6 +803,132 @@ export interface MyChecklistItemSchema {
   };
 }
 
+export interface IssueFieldSchema {
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  id: number;
+  /** @maxLength 255 */
+  name: string;
+  kind: "TEXT" | "SINGLE_SELECT" | "MULTI_SELECT" | "DATE";
+  required: boolean;
+  archived: boolean;
+  options: {
+    /**
+     * @min -2147483648
+     * @max 2147483647
+     */
+    id: number;
+    /** @maxLength 255 */
+    name: string;
+    archived: boolean;
+  }[];
+  value: string | null;
+  optionIds: number[];
+}
+
+export interface TriageIssueSchema {
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  id: number;
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  departmentId: number;
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  number: number;
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  typeId: number;
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  statusId: number;
+  priority: "URGENT" | "HIGH" | "MEDIUM" | "LOW";
+  assigneeId: number | null;
+  creatorId: number | null;
+  /** @maxLength 255 */
+  title: string;
+  due: string | null;
+  labels: string[];
+  requesterName: string | null;
+  channel: "INTERNAL" | "PUBLIC_PAGE" | "EMAIL";
+  openedAt: any;
+  updateTimestamp: any;
+  closedAt: null;
+  key: string;
+  department: {
+    /**
+     * @min -2147483648
+     * @max 2147483647
+     */
+    id: number;
+    /** @maxLength 255 */
+    name: string;
+  };
+  type: {
+    /**
+     * @min -2147483648
+     * @max 2147483647
+     */
+    id: number;
+    /** @maxLength 255 */
+    name: string;
+    color:
+      | "ZINC"
+      | "RED"
+      | "ORANGE"
+      | "AMBER"
+      | "GREEN"
+      | "CYAN"
+      | "BLUE"
+      | "VIOLET";
+  };
+  status: {
+    /**
+     * @min -2147483648
+     * @max 2147483647
+     */
+    id: number;
+    /** @maxLength 255 */
+    name: string;
+    kind: "OPEN" | "WAITING" | "DONE";
+  };
+  assignee: {
+    /**
+     * @min -2147483648
+     * @max 2147483647
+     */
+    id: number;
+    /** @maxLength 255 */
+    name: string;
+    avatarColor:
+      | "BLUE"
+      | "CYAN"
+      | "VIOLET"
+      | "PINK"
+      | "EMERALD"
+      | "ORANGE"
+      | "SKY"
+      | "PURPLE";
+  } | null;
+  checklist: {
+    done: number;
+    total: number;
+  };
+  missingFields: string[];
+}
+
 export interface IssueDetailSchema {
   /**
    * @min -2147483648
@@ -892,7 +1060,8 @@ export interface IssueDetailSchema {
       | "DUE_CHANGED"
       | "LABELS_CHANGED"
       | "CHECKLIST_ITEM_ADDED"
-      | "CHECKLIST_ITEM_UPDATED";
+      | "CHECKLIST_ITEM_UPDATED"
+      | "FIELD_VALUE_CHANGED";
     payload: Partial<Record<string, any>>;
     creationTimestamp: any;
     actor: {
@@ -988,6 +1157,30 @@ export interface IssueDetailSchema {
         | "PURPLE";
     } | null;
   }[];
+  fields: {
+    /**
+     * @min -2147483648
+     * @max 2147483647
+     */
+    id: number;
+    /** @maxLength 255 */
+    name: string;
+    kind: "TEXT" | "SINGLE_SELECT" | "MULTI_SELECT" | "DATE";
+    required: boolean;
+    archived: boolean;
+    options: {
+      /**
+       * @min -2147483648
+       * @max 2147483647
+       */
+      id: number;
+      /** @maxLength 255 */
+      name: string;
+      archived: boolean;
+    }[];
+    value: string | null;
+    optionIds: number[];
+  }[];
   refs: {
     statuses: {
       /**
@@ -1016,6 +1209,25 @@ export interface IssueDetailSchema {
         | "ORANGE"
         | "SKY"
         | "PURPLE";
+    }[];
+    fields: {
+      /**
+       * @min -2147483648
+       * @max 2147483647
+       */
+      id: number;
+      /** @maxLength 255 */
+      name: string;
+      options: {
+        /**
+         * @min -2147483648
+         * @max 2147483647
+         */
+        id: number;
+        /** @maxLength 255 */
+        name: string;
+        archived: boolean;
+      }[];
     }[];
   };
 }
@@ -3147,6 +3359,14 @@ export class Api<
           position: number;
           creationTimestamp: any;
           issueCount: number;
+          fields: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            fieldId: number;
+            required: boolean;
+          }[];
         }[],
         any
       >({
@@ -3457,6 +3677,478 @@ export class Api<
         format: "json",
         ...params,
       }),
+
+    /**
+     * No description
+     *
+     * @tags issueTypes
+     * @name SetIssueTypeFields
+     * @summary Replace the custom fields an issue type uses, in order
+     * @request POST:/issue-types/set-fields
+     */
+    setIssueTypeFields: (
+      data: {
+        handler: {
+          targetDepartmentId: number;
+        };
+        typeId: number;
+        /** @maxItems 100 */
+        fields: {
+          fieldId: number;
+          required: boolean;
+        }[];
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          fieldId: number;
+          required: boolean;
+        }[],
+        {
+          message: string;
+        }
+      >({
+        path: `/issue-types/set-fields`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+  };
+  customFields = {
+    /**
+     * No description
+     *
+     * @tags customFields
+     * @name ListCustomFields
+     * @summary List a department's custom fields, archived ones included
+     * @request POST:/custom-fields/list
+     */
+    listCustomFields: (
+      data: {
+        handler: {
+          targetDepartmentId: number;
+        };
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          id: number;
+          /** @maxLength 255 */
+          name: string;
+          kind: "TEXT" | "SINGLE_SELECT" | "MULTI_SELECT" | "DATE";
+          archivedAt: null;
+          issueCount: number;
+          options: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+            archived: boolean;
+            issueCount: number;
+          }[];
+        }[],
+        any
+      >({
+        path: `/custom-fields/list`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags customFields
+     * @name CreateCustomField
+     * @summary Add a custom field to a department
+     * @request POST:/custom-fields/create
+     */
+    createCustomField: (
+      data: {
+        handler: {
+          targetDepartmentId: number;
+        };
+        /**
+         * @maxLength 255
+         * @pattern \S
+         */
+        name: string;
+        kind: "TEXT" | "SINGLE_SELECT" | "MULTI_SELECT" | "DATE";
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          id: number;
+          /** @maxLength 255 */
+          name: string;
+          kind: "TEXT" | "SINGLE_SELECT" | "MULTI_SELECT" | "DATE";
+          archivedAt: null;
+          issueCount: number;
+          options: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+            archived: boolean;
+            issueCount: number;
+          }[];
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/custom-fields/create`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags customFields
+     * @name UpdateCustomField
+     * @summary Rename a custom field, archive it or restore it
+     * @request POST:/custom-fields/update
+     */
+    updateCustomField: (
+      data: {
+        handler: {
+          targetDepartmentId: number;
+        };
+        fieldId: number;
+        /**
+         * @maxLength 255
+         * @pattern \S
+         */
+        name?: string;
+        archived?: boolean;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          id: number;
+          /** @maxLength 255 */
+          name: string;
+          kind: "TEXT" | "SINGLE_SELECT" | "MULTI_SELECT" | "DATE";
+          archivedAt: null;
+          issueCount: number;
+          options: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+            archived: boolean;
+            issueCount: number;
+          }[];
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/custom-fields/update`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags customFields
+     * @name DeleteCustomField
+     * @summary Delete a custom field no issue uses
+     * @request POST:/custom-fields/delete
+     */
+    deleteCustomField: (
+      data: {
+        handler: {
+          targetDepartmentId: number;
+        };
+        fieldId: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          message: string;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/custom-fields/delete`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags customFields
+     * @name CreateCustomFieldOption
+     * @summary Add an option to a select field
+     * @request POST:/custom-fields/options/create
+     */
+    createCustomFieldOption: (
+      data: {
+        handler: {
+          targetDepartmentId: number;
+        };
+        fieldId: number;
+        /**
+         * @maxLength 255
+         * @pattern \S
+         */
+        name: string;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          id: number;
+          /** @maxLength 255 */
+          name: string;
+          kind: "TEXT" | "SINGLE_SELECT" | "MULTI_SELECT" | "DATE";
+          archivedAt: null;
+          issueCount: number;
+          options: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+            archived: boolean;
+            issueCount: number;
+          }[];
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/custom-fields/options/create`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags customFields
+     * @name UpdateCustomFieldOption
+     * @summary Rename an option, archive it or restore it
+     * @request POST:/custom-fields/options/update
+     */
+    updateCustomFieldOption: (
+      data: {
+        handler: {
+          targetDepartmentId: number;
+        };
+        fieldId: number;
+        optionId: number;
+        /**
+         * @maxLength 255
+         * @pattern \S
+         */
+        name?: string;
+        archived?: boolean;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          id: number;
+          /** @maxLength 255 */
+          name: string;
+          kind: "TEXT" | "SINGLE_SELECT" | "MULTI_SELECT" | "DATE";
+          archivedAt: null;
+          issueCount: number;
+          options: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+            archived: boolean;
+            issueCount: number;
+          }[];
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/custom-fields/options/update`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags customFields
+     * @name MoveCustomFieldOption
+     * @summary Move an option in its field's list
+     * @request POST:/custom-fields/options/move
+     */
+    moveCustomFieldOption: (
+      data: {
+        handler: {
+          targetDepartmentId: number;
+        };
+        fieldId: number;
+        optionId: number;
+        /** @min 0 */
+        position: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          id: number;
+          /** @maxLength 255 */
+          name: string;
+          kind: "TEXT" | "SINGLE_SELECT" | "MULTI_SELECT" | "DATE";
+          archivedAt: null;
+          issueCount: number;
+          options: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+            archived: boolean;
+            issueCount: number;
+          }[];
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/custom-fields/options/move`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags customFields
+     * @name DeleteCustomFieldOption
+     * @summary Delete an option no issue picked
+     * @request POST:/custom-fields/options/delete
+     */
+    deleteCustomFieldOption: (
+      data: {
+        handler: {
+          targetDepartmentId: number;
+        };
+        fieldId: number;
+        optionId: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          id: number;
+          /** @maxLength 255 */
+          name: string;
+          kind: "TEXT" | "SINGLE_SELECT" | "MULTI_SELECT" | "DATE";
+          archivedAt: null;
+          issueCount: number;
+          options: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+            archived: boolean;
+            issueCount: number;
+          }[];
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/custom-fields/options/delete`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
   };
   issues = {
     /**
@@ -3487,15 +4179,8 @@ export class Api<
           | "-updateTimestamp";
         /** @maxItems 20 */
         filters?: {
-          field:
-            | "status"
-            | "statusKind"
-            | "type"
-            | "assignee"
-            | "priority"
-            | "label"
-            | "due"
-            | "title";
+          /** @pattern ^(status|statusKind|type|assignee|priority|label|due|title|custom:\d+)$ */
+          field: string;
           operator:
             | "IS_ANY_OF"
             | "IS_NONE_OF"
@@ -3977,7 +4662,8 @@ export class Api<
               | "DUE_CHANGED"
               | "LABELS_CHANGED"
               | "CHECKLIST_ITEM_ADDED"
-              | "CHECKLIST_ITEM_UPDATED";
+              | "CHECKLIST_ITEM_UPDATED"
+              | "FIELD_VALUE_CHANGED";
             payload: Partial<Record<string, any>>;
             creationTimestamp: any;
             actor: {
@@ -4073,6 +4759,30 @@ export class Api<
                 | "PURPLE";
             } | null;
           }[];
+          fields: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+            kind: "TEXT" | "SINGLE_SELECT" | "MULTI_SELECT" | "DATE";
+            required: boolean;
+            archived: boolean;
+            options: {
+              /**
+               * @min -2147483648
+               * @max 2147483647
+               */
+              id: number;
+              /** @maxLength 255 */
+              name: string;
+              archived: boolean;
+            }[];
+            value: null | string;
+            optionIds: number[];
+          }[];
           refs: {
             statuses: {
               /**
@@ -4101,6 +4811,25 @@ export class Api<
                 | "ORANGE"
                 | "SKY"
                 | "PURPLE";
+            }[];
+            fields: {
+              /**
+               * @min -2147483648
+               * @max 2147483647
+               */
+              id: number;
+              /** @maxLength 255 */
+              name: string;
+              options: {
+                /**
+                 * @min -2147483648
+                 * @max 2147483647
+                 */
+                id: number;
+                /** @maxLength 255 */
+                name: string;
+                archived: boolean;
+              }[];
             }[];
           };
         },
@@ -4146,6 +4875,14 @@ export class Api<
         labels?: string[];
         /** @maxLength 255 */
         requesterName?: string | null;
+        /** @maxItems 100 */
+        fields?: {
+          fieldId: number;
+          /** @maxLength 2000 */
+          value?: string | null;
+          /** @maxItems 100 */
+          optionIds?: number[];
+        }[];
       },
       params: RequestParams = {},
     ) =>
@@ -5004,6 +5741,230 @@ export class Api<
         any
       >({
         path: `/issues/checklist/list-mine`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags issues
+     * @name SetIssueFieldValue
+     * @summary Set what an issue holds in a custom field
+     * @request POST:/issues/fields/set
+     */
+    setIssueFieldValue: (
+      data: {
+        handler: {
+          targetDepartmentId?: number;
+          targetIssueId?: number;
+        };
+        issueId: number;
+        fieldId: number;
+        /** @maxLength 2000 */
+        value?: string | null;
+        /** @maxItems 100 */
+        optionIds?: number[];
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          id: number;
+          /** @maxLength 255 */
+          name: string;
+          kind: "TEXT" | "SINGLE_SELECT" | "MULTI_SELECT" | "DATE";
+          required: boolean;
+          archived: boolean;
+          options: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+            archived: boolean;
+          }[];
+          value: null | string;
+          optionIds: number[];
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/issues/fields/set`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags issues
+     * @name ListMyTriageIssues
+     * @summary List the issues waiting for triage in my departments, oldest first
+     * @request POST:/issues/triage/list-mine
+     */
+    listMyTriageIssues: (
+      data: {
+        page?: number;
+        nItems?: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          items: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            departmentId: number;
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            number: number;
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            typeId: number;
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            statusId: number;
+            priority: "URGENT" | "HIGH" | "MEDIUM" | "LOW";
+            assigneeId: number | null;
+            creatorId: number | null;
+            /** @maxLength 255 */
+            title: string;
+            due: null | string;
+            labels: string[];
+            requesterName: string | null;
+            channel: "INTERNAL" | "PUBLIC_PAGE" | "EMAIL";
+            openedAt: any;
+            updateTimestamp: any;
+            closedAt: null;
+            key: string;
+            department: {
+              /**
+               * @min -2147483648
+               * @max 2147483647
+               */
+              id: number;
+              /** @maxLength 255 */
+              name: string;
+            };
+            type: {
+              /**
+               * @min -2147483648
+               * @max 2147483647
+               */
+              id: number;
+              /** @maxLength 255 */
+              name: string;
+              color:
+                | "ZINC"
+                | "RED"
+                | "ORANGE"
+                | "AMBER"
+                | "GREEN"
+                | "CYAN"
+                | "BLUE"
+                | "VIOLET";
+            };
+            status: {
+              /**
+               * @min -2147483648
+               * @max 2147483647
+               */
+              id: number;
+              /** @maxLength 255 */
+              name: string;
+              kind: "OPEN" | "WAITING" | "DONE";
+            };
+            assignee: {
+              /**
+               * @min -2147483648
+               * @max 2147483647
+               */
+              id: number;
+              /** @maxLength 255 */
+              name: string;
+              avatarColor:
+                | "BLUE"
+                | "CYAN"
+                | "VIOLET"
+                | "PINK"
+                | "EMERALD"
+                | "ORANGE"
+                | "SKY"
+                | "PURPLE";
+            } | null;
+            checklist: {
+              done: number;
+              total: number;
+            };
+            missingFields: string[];
+          }[];
+          pagination: {
+            page: number;
+            totalPages: number;
+            totalItems: number;
+            nItems: number;
+          };
+        },
+        any
+      >({
+        path: `/issues/triage/list-mine`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags issues
+     * @name CountDepartmentTriageIssues
+     * @summary Count the issues waiting for triage in a department
+     * @request POST:/issues/triage/count
+     */
+    countDepartmentTriageIssues: (
+      data: {
+        handler: {
+          targetDepartmentId: number;
+        };
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          count: number;
+        },
+        any
+      >({
+        path: `/issues/triage/count`,
         method: "POST",
         body: data,
         type: ContentType.Json,
