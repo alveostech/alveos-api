@@ -1,10 +1,10 @@
 import { issueDetailSchema } from "./schema"
-import { ISSUE_WITH, toListItem } from "./issues"
-import { departmentHandlerSchema, messageSchema } from "$domains/issueStatuses/statuses"
+import { ISSUE_WITH, issueHandlerSchema, toListItem } from "./issues"
+import { messageSchema } from "$domains/issueStatuses/statuses"
 import { JsonSchemaFastifyInstance } from "$types"
 import { ISSUE_EVENT_KIND, type IssueEventPayloads } from "$types/issues"
 import { USER_ROLE } from "$types/roles"
-import { requireRole } from "$utils/auth/securityHook"
+import { requireRole, resolveTargetDepartmentId } from "$utils/auth/securityHook"
 import { fail, ok } from "$utils/actionResult"
 import service from "$utils/service"
 
@@ -84,7 +84,7 @@ export default (server: JsonSchemaFastifyInstance) => {
       body: {
         type: "object",
         properties: {
-          handler: departmentHandlerSchema,
+          handler: issueHandlerSchema,
           issueId: { type: "number" },
         },
         required: ["handler", "issueId"],
@@ -95,7 +95,12 @@ export default (server: JsonSchemaFastifyInstance) => {
       },
     },
     handler: async(req, reply) => {
-      const result = await getIssue({ departmentId: req.body.handler.targetDepartmentId, issueId: req.body.issueId })
+      // the security hook already resolved it to grant the department's roles
+      const departmentId = await resolveTargetDepartmentId(req.body.handler)
+      if (!departmentId) {
+        return reply.status(404).send({ message: `Issue ${req.body.issueId} not found` })
+      }
+      const result = await getIssue({ departmentId, issueId: req.body.issueId })
       if (result.error) {
         return reply.status(result.error.status).send({ message: result.error.message })
       }

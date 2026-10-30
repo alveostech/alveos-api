@@ -3573,7 +3573,8 @@ export class Api<
     getIssue: (
       data: {
         handler: {
-          targetDepartmentId: number;
+          targetDepartmentId?: number;
+          targetIssueId?: number;
         };
         issueId: number;
       },
@@ -3922,7 +3923,8 @@ export class Api<
     updateIssue: (
       data: {
         handler: {
-          targetDepartmentId: number;
+          targetDepartmentId?: number;
+          targetIssueId?: number;
         };
         issueId: number;
         statusId?: number;

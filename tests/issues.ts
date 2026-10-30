@@ -2,7 +2,7 @@ import { after, before, describe, it } from "node:test"
 import assert from "node:assert"
 import client from "$sdk/client"
 import { postgresInstance } from "$utils/drizzle/instance"
-import { createOrganizationFixture, loginAs } from "./_fixtures"
+import { addOrganizationMember, createOrganizationFixture, loginAs } from "./_fixtures"
 
 void describe("issues", () => {
   let fixture: Awaited<ReturnType<typeof createOrganizationFixture>>
@@ -140,6 +140,32 @@ void describe("issues", () => {
 
     assert.strictEqual((await client.issues.getIssue({ handler: otherHandler, issueId: issue.id })).status, 404)
     assert.strictEqual((await client.issues.updateIssue({ handler: otherHandler, issueId: issue.id, priority: "LOW" })).status, 404)
+  })
+
+  void it("getIssue / updateIssue by targetIssueId:200 in the issue's department, 400 with two targets, 403 for anyone else", async() => {
+    const issue = await create("Opened from a link")
+    const issueHandler = { targetIssueId: issue.id }
+
+    const detail = await client.issues.getIssue({ handler: issueHandler, issueId: issue.id })
+    assert.strictEqual(detail.status, 200)
+    assert.strictEqual(detail.data.id, issue.id)
+    const updated = await client.issues.updateIssue({ handler: issueHandler, issueId: issue.id, priority: "HIGH" })
+    assert.strictEqual(updated.status, 200)
+    assert.strictEqual(updated.data.priority, "HIGH")
+
+    const both = await client.issues.getIssue({ handler: { ...handler, ...issueHandler }, issueId: issue.id })
+    assert.strictEqual(both.status, 400)
+    // no issue, no department to hold a role in
+    assert.strictEqual((await client.issues.getIssue({ handler: { targetIssueId: 2147483647 }, issueId: 2147483647 })).status, 403)
+
+    const outsider = await addOrganizationMember(fixture.organizationId, "issue-outsider")
+    await loginAs(outsider.email)
+    try {
+      assert.strictEqual((await client.issues.getIssue({ handler: issueHandler, issueId: issue.id })).status, 403)
+      assert.strictEqual((await client.issues.updateIssue({ handler: issueHandler, issueId: issue.id, priority: "LOW" })).status, 403)
+    } finally {
+      await loginAs(fixture.admin.email)
+    }
   })
 
   void it("listDepartmentIssues:200 filters by structured filters, 400 for a filter that doesn't fit its field", async() => {

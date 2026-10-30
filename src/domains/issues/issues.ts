@@ -11,6 +11,21 @@ const departmentUsersService = service("departmentUsers")
 
 const PERSON_COLUMNS = { id: true, name: true, avatarColor: true } as const
 
+/**
+ * The `handler` of routes acting on one issue: its department, or the issue itself when the caller
+ * only knows its id (e.g. from a link). Exactly one of the two.
+ */
+export const issueHandlerSchema = {
+  type: "object",
+  properties: {
+    targetDepartmentId: { type: "number" },
+    targetIssueId: { type: "number" },
+  },
+  minProperties: 1,
+  maxProperties: 1,
+  additionalProperties: false,
+} as const
+
 /** What a listed issue points to, resolved in the same query. */
 export const ISSUE_WITH = {
   department: { columns: { id: true, name: true, issuePrefix: true } },

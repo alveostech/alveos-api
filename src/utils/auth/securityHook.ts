@@ -11,6 +11,8 @@ import service from "$utils/service"
 export type HandlerTarget = {
   targetOrganizationId?: number
   targetDepartmentId?: number
+  /** Stands for the issue's department, for callers that only know the issue (e.g. a link to it). */
+  targetIssueId?: number
 }
 
 const getHandlerTarget = (req: FastifyRequest): HandlerTarget => {
@@ -61,6 +63,21 @@ async function isDepartmentAdmin(userId: number, departmentId: number): Promise<
 }
 
 /**
+ * The department `target` points to: `targetDepartmentId`, or the department of `targetIssueId`.
+ * `undefined` without either, or for an issue that doesn't exist.
+ */
+export async function resolveTargetDepartmentId(target: HandlerTarget): Promise<number | undefined> {
+  if (target.targetDepartmentId) {
+    return target.targetDepartmentId
+  }
+  if (!target.targetIssueId) {
+    return undefined
+  }
+  const [issue] = await service("issues").list({ where: { id: target.targetIssueId }, columns: { departmentId: true }, limit: 1 })
+  return issue?.departmentId
+}
+
+/**
  * Computes every `USER_ROLE` `user` holds towards `target`.
  * Add a new role by adding one resolver here — `securityHook`/`evaluate` never change.
  */
@@ -84,11 +101,12 @@ async function getUserRoles(user: UserSchema, target: HandlerTarget): Promise<US
     }
   }
 
-  if (target.targetDepartmentId) {
-    if (await isDepartmentMember(user.id, target.targetDepartmentId)) {
+  const departmentId = await resolveTargetDepartmentId(target)
+  if (departmentId) {
+    if (await isDepartmentMember(user.id, departmentId)) {
       roles.push(USER_ROLE.DEPARTMENT_MEMBER)
     }
-    if (await isDepartmentAdmin(user.id, target.targetDepartmentId)) {
+    if (await isDepartmentAdmin(user.id, departmentId)) {
       roles.push(USER_ROLE.DEPARTMENT_ADMIN)
     }
   }

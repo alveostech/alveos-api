@@ -1,11 +1,22 @@
 import { issueListItemSchema } from "./schema"
-import { DUE_SCHEMA, LABEL_SCHEMA, PRIORITY_SCHEMA, closedAtFor, findIssueInDepartment, isAssignable, issueAssigneeError, recordEvents, toListItem } from "./issues"
-import { departmentHandlerSchema, messageSchema } from "$domains/issueStatuses/statuses"
+import {
+  DUE_SCHEMA,
+  LABEL_SCHEMA,
+  PRIORITY_SCHEMA,
+  closedAtFor,
+  findIssueInDepartment,
+  isAssignable,
+  issueAssigneeError,
+  issueHandlerSchema,
+  recordEvents,
+  toListItem,
+} from "./issues"
+import { messageSchema } from "$domains/issueStatuses/statuses"
 import type { IssueSchema, NewIssueEventSchema } from "$schemas"
 import { JsonSchemaFastifyInstance } from "$types"
 import { ISSUE_EVENT_KIND, ISSUE_PRIORITY } from "$types/issues"
 import { USER_ROLE } from "$types/roles"
-import { requireRole } from "$utils/auth/securityHook"
+import { requireRole, resolveTargetDepartmentId } from "$utils/auth/securityHook"
 import { fail, ok } from "$utils/actionResult"
 import { transaction } from "$utils/drizzle/transaction"
 import service from "$utils/service"
@@ -92,7 +103,7 @@ export default (server: JsonSchemaFastifyInstance) => {
       body: {
         type: "object",
         properties: {
-          handler: departmentHandlerSchema,
+          handler: issueHandlerSchema,
           issueId: { type: "number" },
           statusId: { type: "number" },
           priority: PRIORITY_SCHEMA,
@@ -110,7 +121,12 @@ export default (server: JsonSchemaFastifyInstance) => {
     },
     handler: async(req, reply) => {
       const { handler, ...input } = req.body
-      const result = await updateIssue({ actorId: req.user?.id ?? 0, departmentId: handler.targetDepartmentId, ...input })
+      // the security hook already resolved it to grant the department's roles
+      const departmentId = await resolveTargetDepartmentId(handler)
+      if (!departmentId) {
+        return reply.status(404).send({ message: `Issue ${input.issueId} not found` })
+      }
+      const result = await updateIssue({ actorId: req.user?.id ?? 0, departmentId, ...input })
       if (result.error) {
         return reply.status(result.error.status).send({ message: result.error.message })
       }
