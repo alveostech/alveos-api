@@ -68,7 +68,7 @@ void describe("issue checklist", () => {
     assert.deepStrictEqual(detail.checklistItems.map(item => item.text), ["Order toner", "Call the vendor"])
     assert.deepStrictEqual(detail.checklist, { done: 0, total: 2 })
     const added = detail.events.filter(event => event.kind === "CHECKLIST_ITEM_ADDED")
-    assert.deepStrictEqual(added.map(event => event.payload.text), ["Order toner", "Call the vendor"])
+    assert.deepStrictEqual(added.map(event => event.payload.text as string), ["Order toner", "Call the vendor"])
     assert.ok(new Date(String(detail.updateTimestamp)).getTime() > new Date(String(issue.updateTimestamp)).getTime(), "an item bumps the issue")
   })
 
@@ -111,9 +111,11 @@ void describe("issue checklist", () => {
 
     const { data: detail } = await client.issues.getIssue({ handler, issueId: issue.id })
     const updated = detail.events.filter(event => event.kind === "CHECKLIST_ITEM_UPDATED")
+    const [line] = updated
     assert.strictEqual(updated.length, 1)
-    assert.strictEqual(updated[0].payload.text, "Ask finance")
-    assert.deepStrictEqual(updated[0].payload.changes, { text: "Ask procurement", assigneeId: fixture.member.id, due: "2030-02-01", reminder: true })
+    assert.ok(line)
+    assert.strictEqual(line.payload.text, "Ask finance")
+    assert.deepStrictEqual(line.payload.changes, { text: "Ask procurement", assigneeId: fixture.member.id, due: "2030-02-01", reminder: true })
     assert.ok(detail.refs.people.some(person => person.id === fixture.member.id))
   })
 
@@ -181,12 +183,21 @@ void describe("issue checklist", () => {
   })
 
   void it("listMyChecklistItems:200 my open items, soonest due first, closed issues left out until reopened", async() => {
+    const teammate = await addOrganizationMember(fixture.organizationId, "checklist-teammate")
+    await client.organizations.setOrganizationUserDepartments({
+      handler: { targetOrganizationId: fixture.organizationId },
+      userId: teammate.id,
+      departments: [{ departmentId: handler.targetDepartmentId, role: "MEMBER" }],
+    })
+    // the admin reaches the department without belonging to it, so only a member can own items;
+    // the teammate owns nothing else, unlike the fixture's member
+    await loginAs(teammate.email)
     const statuses = (await client.issueStatuses.listIssueStatuses({ handler })).data
     const doneStatus = statuses.find(status => status.kind === "DONE")?.id ?? 0
     const openStatus = statuses.find(status => status.kind === "OPEN")?.id ?? 0
     const issue = await createIssue("My follow-ups")
     const closing = await createIssue("About to close")
-    const mine = { assigneeId: fixture.admin.id }
+    const mine = { assigneeId: teammate.id }
 
     await createItem(issue.id, "No date", mine)
     await createItem(issue.id, "Later", { ...mine, due: "2030-06-01" })
@@ -198,13 +209,15 @@ void describe("issue checklist", () => {
 
     const { data } = await client.issues.listMyChecklistItems({ nItems: 100 })
     assert.deepStrictEqual(data.items.map(item => item.text), ["On a closed issue", "Sooner", "Later", "No date"])
-    assert.strictEqual(data.items[0].issue.id, closing.id)
-    assert.strictEqual(data.items[0].issue.key, closing.key)
+    const [soonest] = data.items
+    assert.strictEqual(soonest?.issue.id, closing.id)
+    assert.strictEqual(soonest.issue.key, closing.key)
 
     await client.issues.updateIssue({ handler, issueId: closing.id, statusId: doneStatus })
     assert.deepStrictEqual(await myItemTexts(), ["Sooner", "Later", "No date"])
 
     await client.issues.updateIssue({ handler, issueId: closing.id, statusId: openStatus })
     assert.deepStrictEqual(await myItemTexts(), ["On a closed issue", "Sooner", "Later", "No date"])
+    await loginAs(fixture.admin.email)
   })
 })

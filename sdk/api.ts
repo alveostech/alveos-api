@@ -547,6 +547,10 @@ export interface IssueListItemSchema {
       | "SKY"
       | "PURPLE";
   } | null;
+  checklist: {
+    done: number;
+    total: number;
+  };
 }
 
 export interface IssueEventSchema {
@@ -561,7 +565,9 @@ export interface IssueEventSchema {
     | "ASSIGNEE_CHANGED"
     | "PRIORITY_CHANGED"
     | "DUE_CHANGED"
-    | "LABELS_CHANGED";
+    | "LABELS_CHANGED"
+    | "CHECKLIST_ITEM_ADDED"
+    | "CHECKLIST_ITEM_UPDATED";
   payload: Partial<Record<string, any>>;
   creationTimestamp: any;
   actor: {
@@ -704,6 +710,57 @@ export interface IssueMentionSchema {
   };
 }
 
+export interface IssueChecklistItemSchema {
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  id: number;
+  text: string;
+  due: string | null;
+  reminder: boolean;
+  doneAt: null;
+  assignee: {
+    /**
+     * @min -2147483648
+     * @max 2147483647
+     */
+    id: number;
+    /** @maxLength 255 */
+    name: string;
+    avatarColor:
+      | "BLUE"
+      | "CYAN"
+      | "VIOLET"
+      | "PINK"
+      | "EMERALD"
+      | "ORANGE"
+      | "SKY"
+      | "PURPLE";
+  } | null;
+}
+
+export interface MyChecklistItemSchema {
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  id: number;
+  text: string;
+  due: string | null;
+  reminder: boolean;
+  issue: {
+    /**
+     * @min -2147483648
+     * @max 2147483647
+     */
+    id: number;
+    /** @maxLength 255 */
+    title: string;
+    key: string;
+  };
+}
+
 export interface IssueDetailSchema {
   /**
    * @min -2147483648
@@ -798,6 +855,10 @@ export interface IssueDetailSchema {
       | "SKY"
       | "PURPLE";
   } | null;
+  checklist: {
+    done: number;
+    total: number;
+  };
   description: string;
   creator: {
     /**
@@ -829,7 +890,9 @@ export interface IssueDetailSchema {
       | "ASSIGNEE_CHANGED"
       | "PRIORITY_CHANGED"
       | "DUE_CHANGED"
-      | "LABELS_CHANGED";
+      | "LABELS_CHANGED"
+      | "CHECKLIST_ITEM_ADDED"
+      | "CHECKLIST_ITEM_UPDATED";
     payload: Partial<Record<string, any>>;
     creationTimestamp: any;
     actor: {
@@ -895,6 +958,35 @@ export interface IssueDetailSchema {
       size: number;
       creationTimestamp: any;
     }[];
+  }[];
+  checklistItems: {
+    /**
+     * @min -2147483648
+     * @max 2147483647
+     */
+    id: number;
+    text: string;
+    due: string | null;
+    reminder: boolean;
+    doneAt: null;
+    assignee: {
+      /**
+       * @min -2147483648
+       * @max 2147483647
+       */
+      id: number;
+      /** @maxLength 255 */
+      name: string;
+      avatarColor:
+        | "BLUE"
+        | "CYAN"
+        | "VIOLET"
+        | "PINK"
+        | "EMERALD"
+        | "ORANGE"
+        | "SKY"
+        | "PURPLE";
+    } | null;
   }[];
   refs: {
     statuses: {
@@ -3516,6 +3608,10 @@ export class Api<
                 | "SKY"
                 | "PURPLE";
             } | null;
+            checklist: {
+              done: number;
+              total: number;
+            };
           }[];
           pagination: {
             page: number;
@@ -3682,6 +3778,10 @@ export class Api<
                 | "SKY"
                 | "PURPLE";
             } | null;
+            checklist: {
+              done: number;
+              total: number;
+            };
           }[];
           pagination: {
             page: number;
@@ -3840,6 +3940,10 @@ export class Api<
               | "SKY"
               | "PURPLE";
           } | null;
+          checklist: {
+            done: number;
+            total: number;
+          };
           description: string;
           creator: {
             /**
@@ -3871,7 +3975,9 @@ export class Api<
               | "ASSIGNEE_CHANGED"
               | "PRIORITY_CHANGED"
               | "DUE_CHANGED"
-              | "LABELS_CHANGED";
+              | "LABELS_CHANGED"
+              | "CHECKLIST_ITEM_ADDED"
+              | "CHECKLIST_ITEM_UPDATED";
             payload: Partial<Record<string, any>>;
             creationTimestamp: any;
             actor: {
@@ -3937,6 +4043,35 @@ export class Api<
               size: number;
               creationTimestamp: any;
             }[];
+          }[];
+          checklistItems: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            text: string;
+            due: null | string;
+            reminder: boolean;
+            doneAt: null;
+            assignee: {
+              /**
+               * @min -2147483648
+               * @max 2147483647
+               */
+              id: number;
+              /** @maxLength 255 */
+              name: string;
+              avatarColor:
+                | "BLUE"
+                | "CYAN"
+                | "VIOLET"
+                | "PINK"
+                | "EMERALD"
+                | "ORANGE"
+                | "SKY"
+                | "PURPLE";
+            } | null;
           }[];
           refs: {
             statuses: {
@@ -4109,6 +4244,10 @@ export class Api<
               | "SKY"
               | "PURPLE";
           } | null;
+          checklist: {
+            done: number;
+            total: number;
+          };
         },
         {
           message: string;
@@ -4242,6 +4381,10 @@ export class Api<
               | "SKY"
               | "PURPLE";
           } | null;
+          checklist: {
+            done: number;
+            total: number;
+          };
         },
         {
           message: string;
@@ -4606,6 +4749,261 @@ export class Api<
         any
       >({
         path: `/issues/mentions/mark-read`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags issues
+     * @name CreateIssueChecklistItem
+     * @summary Add an item to an issue's checklist
+     * @request POST:/issues/checklist/create
+     */
+    createIssueChecklistItem: (
+      data: {
+        handler: {
+          targetDepartmentId?: number;
+          targetIssueId?: number;
+        };
+        issueId: number;
+        /**
+         * @maxLength 1000
+         * @pattern \S
+         */
+        text: string;
+        assigneeId?: number | null;
+        /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+        due?: string | null;
+        reminder?: boolean;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          id: number;
+          text: string;
+          due: null | string;
+          reminder: boolean;
+          doneAt: null;
+          assignee: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+            avatarColor:
+              | "BLUE"
+              | "CYAN"
+              | "VIOLET"
+              | "PINK"
+              | "EMERALD"
+              | "ORANGE"
+              | "SKY"
+              | "PURPLE";
+          } | null;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/issues/checklist/create`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags issues
+     * @name UpdateIssueChecklistItem
+     * @summary Save a checklist item's text, owner, due date and reminder
+     * @request POST:/issues/checklist/update
+     */
+    updateIssueChecklistItem: (
+      data: {
+        handler: {
+          targetDepartmentId?: number;
+          targetIssueId?: number;
+        };
+        issueId: number;
+        itemId: number;
+        /**
+         * @maxLength 1000
+         * @pattern \S
+         */
+        text?: string;
+        assigneeId?: number | null;
+        /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+        due?: string | null;
+        reminder?: boolean;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          id: number;
+          text: string;
+          due: null | string;
+          reminder: boolean;
+          doneAt: null;
+          assignee: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+            avatarColor:
+              | "BLUE"
+              | "CYAN"
+              | "VIOLET"
+              | "PINK"
+              | "EMERALD"
+              | "ORANGE"
+              | "SKY"
+              | "PURPLE";
+          } | null;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/issues/checklist/update`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags issues
+     * @name SetIssueChecklistItemDone
+     * @summary Tick a checklist item off, or back on
+     * @request POST:/issues/checklist/set-done
+     */
+    setIssueChecklistItemDone: (
+      data: {
+        handler: {
+          targetDepartmentId?: number;
+          targetIssueId?: number;
+        };
+        issueId: number;
+        itemId: number;
+        done: boolean;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          id: number;
+          text: string;
+          due: null | string;
+          reminder: boolean;
+          doneAt: null;
+          assignee: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+            avatarColor:
+              | "BLUE"
+              | "CYAN"
+              | "VIOLET"
+              | "PINK"
+              | "EMERALD"
+              | "ORANGE"
+              | "SKY"
+              | "PURPLE";
+          } | null;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/issues/checklist/set-done`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags issues
+     * @name ListMyChecklistItems
+     * @summary List the open checklist items I own, across my departments
+     * @request POST:/issues/checklist/list-mine
+     */
+    listMyChecklistItems: (
+      data: {
+        page?: number;
+        nItems?: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          items: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            text: string;
+            due: null | string;
+            reminder: boolean;
+            issue: {
+              /**
+               * @min -2147483648
+               * @max 2147483647
+               */
+              id: number;
+              /** @maxLength 255 */
+              title: string;
+              key: string;
+            };
+          }[];
+          pagination: {
+            page: number;
+            totalPages: number;
+            totalItems: number;
+            nItems: number;
+          };
+        },
+        any
+      >({
+        path: `/issues/checklist/list-mine`,
         method: "POST",
         body: data,
         type: ContentType.Json,
