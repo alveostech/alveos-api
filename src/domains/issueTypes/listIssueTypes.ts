@@ -5,11 +5,22 @@ import { departmentHandlerSchema } from "$domains/issueStatuses/statuses"
 import { JsonSchemaFastifyInstance } from "$types"
 import { requireRole } from "$utils/auth/securityHook"
 import { USER_ROLE } from "$types/roles"
+import service from "$utils/service"
 
-/** A department's issue types, archived ones included, with how many issues use each; shared by the route and the MCP tool. */
+const issueTypeFieldsService = service("issueTypeFields")
+
+/** A department's issue types, archived ones included, with how many issues use each and their fields; shared by the route and the MCP tool. */
 export const listIssueTypes = async({ departmentId }: { departmentId: number }) => {
-  const [types, counts] = await Promise.all([listTypes(departmentId), countIssuesBy("typeId", departmentId)])
-  return types.map(type => ({ ...type, issueCount: counts.get(type.id) ?? 0 }))
+  const [types, counts, fields] = await Promise.all([
+    listTypes(departmentId),
+    countIssuesBy("typeId", departmentId),
+    issueTypeFieldsService.list({ where: { type: { departmentId } }, columns: { typeId: true, fieldId: true, required: true } }),
+  ])
+  return types.map(type => ({
+    ...type,
+    issueCount: counts.get(type.id) ?? 0,
+    fields: fields.filter(field => field.typeId === type.id).map(({ fieldId, required }) => ({ fieldId, required })),
+  }))
 }
 
 export default (server: JsonSchemaFastifyInstance) => {

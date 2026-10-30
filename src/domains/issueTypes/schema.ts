@@ -1,3 +1,4 @@
+import { issueTypeFieldsTable } from "$schemas/IssueTypeFieldsTable"
 import { issueTypesTable } from "$schemas/IssueTypesTable"
 import { ISSUE_PRIORITY } from "$types/issues"
 import { selectSchema, zodToJsonSchema } from "$utils/drizzle/jsonSchema"
@@ -20,10 +21,15 @@ const issueTypeZod = selectSchema(issueTypesTable).extend({
 
 export const issueTypeSchema = zodToJsonSchema("issueTypeSchema", issueTypeZod)
 
-// as the department's settings list it: with how many issues use it
+// how a type uses one of the department's custom fields
+const issueTypeFieldZod = selectSchema(issueTypeFieldsTable).pick({ fieldId: true, required: true })
+
+export const issueTypeFieldSchema = zodToJsonSchema("issueTypeFieldSchema", issueTypeFieldZod)
+
+// as the department's settings list it: with how many issues use it and the fields it uses, in order
 export const issueTypeListItemSchema = zodToJsonSchema(
   "issueTypeListItemSchema",
-  issueTypeZod.extend({ issueCount: z.number() }),
+  issueTypeZod.extend({ issueCount: z.number(), fields: z.array(issueTypeFieldZod) }),
 )
 
-export const schemas = [issueTypeSchema, issueTypeListItemSchema]
+export const schemas = [issueTypeSchema, issueTypeFieldSchema, issueTypeListItemSchema]
