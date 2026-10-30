@@ -1385,6 +1385,108 @@ export interface IssueDetailSchema {
   };
 }
 
+export interface ProjectSummarySchema {
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  id: number;
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  organizationId: number;
+  /** @maxLength 255 */
+  name: string;
+  description: string;
+  status: "ACTIVE" | "COMPLETED" | "ARCHIVED";
+  startDate: string | null;
+  endDate: string | null;
+  creationTimestamp: any;
+  updateTimestamp: any;
+  leadDepartment: {
+    /**
+     * @min -2147483648
+     * @max 2147483647
+     */
+    id: number;
+    /** @maxLength 255 */
+    name: string;
+  };
+  creator: {
+    /**
+     * @min -2147483648
+     * @max 2147483647
+     */
+    id: number;
+    /** @maxLength 255 */
+    name: string;
+    avatarColor:
+      | "BLUE"
+      | "CYAN"
+      | "VIOLET"
+      | "PINK"
+      | "EMERALD"
+      | "ORANGE"
+      | "SKY"
+      | "PURPLE";
+  } | null;
+  members: {
+    /**
+     * @min -2147483648
+     * @max 2147483647
+     */
+    id: number;
+    /** @maxLength 255 */
+    name: string;
+    avatarColor:
+      | "BLUE"
+      | "CYAN"
+      | "VIOLET"
+      | "PINK"
+      | "EMERALD"
+      | "ORANGE"
+      | "SKY"
+      | "PURPLE";
+    role: "ADMIN" | "MEMBER";
+  }[];
+  myRole: "ADMIN" | "MEMBER" | null;
+}
+
+export interface ProjectMemberSchema {
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  id: number;
+  /** @maxLength 255 */
+  name: string;
+  /** @maxLength 255 */
+  email: string;
+  avatarColor:
+    | "BLUE"
+    | "CYAN"
+    | "VIOLET"
+    | "PINK"
+    | "EMERALD"
+    | "ORANGE"
+    | "SKY"
+    | "PURPLE";
+  accountCompleted: boolean;
+  role: "ADMIN" | "MEMBER";
+  joinedAt: any;
+  blocked: boolean;
+  departments: {
+    /**
+     * @min -2147483648
+     * @max 2147483647
+     */
+    id: number;
+    /** @maxLength 255 */
+    name: string;
+  }[];
+}
+
 export interface KnowledgeFolderSchema {
   /**
    * @min -2147483648
@@ -6774,6 +6876,985 @@ export class Api<
         }
       >({
         path: `/issues/transfer`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+  };
+  projects = {
+    /**
+     * No description
+     *
+     * @tags projects
+     * @name CreateProject
+     * @summary Create a project led by a department, with its members
+     * @request POST:/projects/create
+     */
+    createProject: (
+      data: {
+        handler: {
+          targetDepartmentId: number;
+        };
+        /**
+         * @maxLength 255
+         * @pattern \S
+         */
+        name: string;
+        /** @maxLength 5000 */
+        description?: string;
+        /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+        startDate?: string | null;
+        /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+        endDate?: string | null;
+        /** @maxItems 500 */
+        members: {
+          userId: number;
+          role: "ADMIN" | "MEMBER";
+        }[];
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          id: number;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          organizationId: number;
+          /** @maxLength 255 */
+          name: string;
+          description: string;
+          status: "ACTIVE" | "COMPLETED" | "ARCHIVED";
+          startDate: null | string;
+          endDate: null | string;
+          creationTimestamp: any;
+          updateTimestamp: any;
+          leadDepartment: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+          };
+          creator: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+            avatarColor:
+              | "BLUE"
+              | "CYAN"
+              | "VIOLET"
+              | "PINK"
+              | "EMERALD"
+              | "ORANGE"
+              | "SKY"
+              | "PURPLE";
+          } | null;
+          members: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+            avatarColor:
+              | "BLUE"
+              | "CYAN"
+              | "VIOLET"
+              | "PINK"
+              | "EMERALD"
+              | "ORANGE"
+              | "SKY"
+              | "PURPLE";
+            role: "ADMIN" | "MEMBER";
+          }[];
+          myRole: "ADMIN" | "MEMBER" | null;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/projects/create`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags projects
+     * @name ListOrganizationProjects
+     * @summary List an organization's projects
+     * @request POST:/projects/list-by-organization
+     */
+    listOrganizationProjects: (
+      data: {
+        handler: {
+          targetOrganizationId: number;
+        };
+        page?: number;
+        nItems?: number;
+        /** @maxItems 20 */
+        filters?: {
+          field: "name" | "leadDepartment";
+          operator:
+            | "IS_ANY_OF"
+            | "IS_NONE_OF"
+            | "CONTAINS"
+            | "BEFORE"
+            | "AFTER"
+            | "BETWEEN";
+          /**
+           * @maxItems 100
+           * @minItems 1
+           */
+          values: string[];
+        }[];
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          items: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            organizationId: number;
+            /** @maxLength 255 */
+            name: string;
+            description: string;
+            status: "ACTIVE" | "COMPLETED" | "ARCHIVED";
+            startDate: null | string;
+            endDate: null | string;
+            creationTimestamp: any;
+            updateTimestamp: any;
+            leadDepartment: {
+              /**
+               * @min -2147483648
+               * @max 2147483647
+               */
+              id: number;
+              /** @maxLength 255 */
+              name: string;
+            };
+            creator: {
+              /**
+               * @min -2147483648
+               * @max 2147483647
+               */
+              id: number;
+              /** @maxLength 255 */
+              name: string;
+              avatarColor:
+                | "BLUE"
+                | "CYAN"
+                | "VIOLET"
+                | "PINK"
+                | "EMERALD"
+                | "ORANGE"
+                | "SKY"
+                | "PURPLE";
+            } | null;
+            members: {
+              /**
+               * @min -2147483648
+               * @max 2147483647
+               */
+              id: number;
+              /** @maxLength 255 */
+              name: string;
+              avatarColor:
+                | "BLUE"
+                | "CYAN"
+                | "VIOLET"
+                | "PINK"
+                | "EMERALD"
+                | "ORANGE"
+                | "SKY"
+                | "PURPLE";
+              role: "ADMIN" | "MEMBER";
+            }[];
+            myRole: "ADMIN" | "MEMBER" | null;
+          }[];
+          pagination: {
+            page: number;
+            totalPages: number;
+            totalItems: number;
+            nItems: number;
+          };
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/projects/list-by-organization`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags projects
+     * @name ListMyProjects
+     * @summary List the projects I'm in, in an organization
+     * @request POST:/projects/list-mine
+     */
+    listMyProjects: (
+      data: {
+        handler: {
+          targetOrganizationId: number;
+        };
+        page?: number;
+        nItems?: number;
+        /** @maxItems 20 */
+        filters?: {
+          field: "name" | "leadDepartment";
+          operator:
+            | "IS_ANY_OF"
+            | "IS_NONE_OF"
+            | "CONTAINS"
+            | "BEFORE"
+            | "AFTER"
+            | "BETWEEN";
+          /**
+           * @maxItems 100
+           * @minItems 1
+           */
+          values: string[];
+        }[];
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          items: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            organizationId: number;
+            /** @maxLength 255 */
+            name: string;
+            description: string;
+            status: "ACTIVE" | "COMPLETED" | "ARCHIVED";
+            startDate: null | string;
+            endDate: null | string;
+            creationTimestamp: any;
+            updateTimestamp: any;
+            leadDepartment: {
+              /**
+               * @min -2147483648
+               * @max 2147483647
+               */
+              id: number;
+              /** @maxLength 255 */
+              name: string;
+            };
+            creator: {
+              /**
+               * @min -2147483648
+               * @max 2147483647
+               */
+              id: number;
+              /** @maxLength 255 */
+              name: string;
+              avatarColor:
+                | "BLUE"
+                | "CYAN"
+                | "VIOLET"
+                | "PINK"
+                | "EMERALD"
+                | "ORANGE"
+                | "SKY"
+                | "PURPLE";
+            } | null;
+            members: {
+              /**
+               * @min -2147483648
+               * @max 2147483647
+               */
+              id: number;
+              /** @maxLength 255 */
+              name: string;
+              avatarColor:
+                | "BLUE"
+                | "CYAN"
+                | "VIOLET"
+                | "PINK"
+                | "EMERALD"
+                | "ORANGE"
+                | "SKY"
+                | "PURPLE";
+              role: "ADMIN" | "MEMBER";
+            }[];
+            myRole: "ADMIN" | "MEMBER" | null;
+          }[];
+          pagination: {
+            page: number;
+            totalPages: number;
+            totalItems: number;
+            nItems: number;
+          };
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/projects/list-mine`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags projects
+     * @name GetProject
+     * @summary Get a project
+     * @request POST:/projects/get
+     */
+    getProject: (
+      data: {
+        handler: {
+          targetProjectId: number;
+        };
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          id: number;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          organizationId: number;
+          /** @maxLength 255 */
+          name: string;
+          description: string;
+          status: "ACTIVE" | "COMPLETED" | "ARCHIVED";
+          startDate: null | string;
+          endDate: null | string;
+          creationTimestamp: any;
+          updateTimestamp: any;
+          leadDepartment: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+          };
+          creator: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+            avatarColor:
+              | "BLUE"
+              | "CYAN"
+              | "VIOLET"
+              | "PINK"
+              | "EMERALD"
+              | "ORANGE"
+              | "SKY"
+              | "PURPLE";
+          } | null;
+          members: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+            avatarColor:
+              | "BLUE"
+              | "CYAN"
+              | "VIOLET"
+              | "PINK"
+              | "EMERALD"
+              | "ORANGE"
+              | "SKY"
+              | "PURPLE";
+            role: "ADMIN" | "MEMBER";
+          }[];
+          myRole: "ADMIN" | "MEMBER" | null;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/projects/get`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags projects
+     * @name UpdateProject
+     * @summary Rename, describe, date, complete, archive or restore a project
+     * @request POST:/projects/update
+     */
+    updateProject: (
+      data: {
+        handler: {
+          targetProjectId: number;
+        };
+        /**
+         * @maxLength 255
+         * @pattern \S
+         */
+        name?: string;
+        /** @maxLength 5000 */
+        description?: string;
+        /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+        startDate?: string | null;
+        /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+        endDate?: string | null;
+        status?: "ACTIVE" | "COMPLETED" | "ARCHIVED";
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          id: number;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          organizationId: number;
+          /** @maxLength 255 */
+          name: string;
+          description: string;
+          status: "ACTIVE" | "COMPLETED" | "ARCHIVED";
+          startDate: null | string;
+          endDate: null | string;
+          creationTimestamp: any;
+          updateTimestamp: any;
+          leadDepartment: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+          };
+          creator: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+            avatarColor:
+              | "BLUE"
+              | "CYAN"
+              | "VIOLET"
+              | "PINK"
+              | "EMERALD"
+              | "ORANGE"
+              | "SKY"
+              | "PURPLE";
+          } | null;
+          members: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+            avatarColor:
+              | "BLUE"
+              | "CYAN"
+              | "VIOLET"
+              | "PINK"
+              | "EMERALD"
+              | "ORANGE"
+              | "SKY"
+              | "PURPLE";
+            role: "ADMIN" | "MEMBER";
+          }[];
+          myRole: "ADMIN" | "MEMBER" | null;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/projects/update`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags projects
+     * @name DeleteProject
+     * @summary Delete a project of an organization
+     * @request POST:/projects/delete
+     */
+    deleteProject: (
+      data: {
+        handler: {
+          targetOrganizationId: number;
+        };
+        projectId: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          id: number;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/projects/delete`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags projects
+     * @name ListProjectMembers
+     * @summary List a project's members
+     * @request POST:/projects/members/list
+     */
+    listProjectMembers: (
+      data: {
+        handler: {
+          targetProjectId: number;
+        };
+        page?: number;
+        nItems?: number;
+        sorter?: "name" | "-name" | "email" | "-email";
+        /** @maxItems 20 */
+        filters?: {
+          field: "person";
+          operator:
+            | "IS_ANY_OF"
+            | "IS_NONE_OF"
+            | "CONTAINS"
+            | "BEFORE"
+            | "AFTER"
+            | "BETWEEN";
+          /**
+           * @maxItems 100
+           * @minItems 1
+           */
+          values: string[];
+        }[];
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          items: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+            /** @maxLength 255 */
+            email: string;
+            avatarColor:
+              | "BLUE"
+              | "CYAN"
+              | "VIOLET"
+              | "PINK"
+              | "EMERALD"
+              | "ORANGE"
+              | "SKY"
+              | "PURPLE";
+            accountCompleted: boolean;
+            role: "ADMIN" | "MEMBER";
+            joinedAt: any;
+            blocked: boolean;
+            departments: {
+              /**
+               * @min -2147483648
+               * @max 2147483647
+               */
+              id: number;
+              /** @maxLength 255 */
+              name: string;
+            }[];
+          }[];
+          pagination: {
+            page: number;
+            totalPages: number;
+            totalItems: number;
+            nItems: number;
+          };
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/projects/members/list`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags projects
+     * @name AddProjectMembers
+     * @summary Add people to a project
+     * @request POST:/projects/members/add
+     */
+    addProjectMembers: (
+      data: {
+        handler: {
+          targetProjectId: number;
+        };
+        /** @maxItems 500 */
+        members: {
+          userId: number;
+          role: "ADMIN" | "MEMBER";
+        }[];
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          id: number;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          organizationId: number;
+          /** @maxLength 255 */
+          name: string;
+          description: string;
+          status: "ACTIVE" | "COMPLETED" | "ARCHIVED";
+          startDate: null | string;
+          endDate: null | string;
+          creationTimestamp: any;
+          updateTimestamp: any;
+          leadDepartment: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+          };
+          creator: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+            avatarColor:
+              | "BLUE"
+              | "CYAN"
+              | "VIOLET"
+              | "PINK"
+              | "EMERALD"
+              | "ORANGE"
+              | "SKY"
+              | "PURPLE";
+          } | null;
+          members: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+            avatarColor:
+              | "BLUE"
+              | "CYAN"
+              | "VIOLET"
+              | "PINK"
+              | "EMERALD"
+              | "ORANGE"
+              | "SKY"
+              | "PURPLE";
+            role: "ADMIN" | "MEMBER";
+          }[];
+          myRole: "ADMIN" | "MEMBER" | null;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/projects/members/add`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags projects
+     * @name UpdateProjectMember
+     * @summary Change a project member's role
+     * @request POST:/projects/members/update
+     */
+    updateProjectMember: (
+      data: {
+        handler: {
+          targetProjectId: number;
+        };
+        userId: number;
+        role: "ADMIN" | "MEMBER";
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          id: number;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          organizationId: number;
+          /** @maxLength 255 */
+          name: string;
+          description: string;
+          status: "ACTIVE" | "COMPLETED" | "ARCHIVED";
+          startDate: null | string;
+          endDate: null | string;
+          creationTimestamp: any;
+          updateTimestamp: any;
+          leadDepartment: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+          };
+          creator: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+            avatarColor:
+              | "BLUE"
+              | "CYAN"
+              | "VIOLET"
+              | "PINK"
+              | "EMERALD"
+              | "ORANGE"
+              | "SKY"
+              | "PURPLE";
+          } | null;
+          members: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+            avatarColor:
+              | "BLUE"
+              | "CYAN"
+              | "VIOLET"
+              | "PINK"
+              | "EMERALD"
+              | "ORANGE"
+              | "SKY"
+              | "PURPLE";
+            role: "ADMIN" | "MEMBER";
+          }[];
+          myRole: "ADMIN" | "MEMBER" | null;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/projects/members/update`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags projects
+     * @name RemoveProjectMember
+     * @summary Take someone out of a project
+     * @request POST:/projects/members/remove
+     */
+    removeProjectMember: (
+      data: {
+        handler: {
+          targetProjectId: number;
+        };
+        userId: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          id: number;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          organizationId: number;
+          /** @maxLength 255 */
+          name: string;
+          description: string;
+          status: "ACTIVE" | "COMPLETED" | "ARCHIVED";
+          startDate: null | string;
+          endDate: null | string;
+          creationTimestamp: any;
+          updateTimestamp: any;
+          leadDepartment: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+          };
+          creator: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+            avatarColor:
+              | "BLUE"
+              | "CYAN"
+              | "VIOLET"
+              | "PINK"
+              | "EMERALD"
+              | "ORANGE"
+              | "SKY"
+              | "PURPLE";
+          } | null;
+          members: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+            avatarColor:
+              | "BLUE"
+              | "CYAN"
+              | "VIOLET"
+              | "PINK"
+              | "EMERALD"
+              | "ORANGE"
+              | "SKY"
+              | "PURPLE";
+            role: "ADMIN" | "MEMBER";
+          }[];
+          myRole: "ADMIN" | "MEMBER" | null;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/projects/members/remove`,
         method: "POST",
         body: data,
         type: ContentType.Json,
