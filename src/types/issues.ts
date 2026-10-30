@@ -59,6 +59,8 @@ export enum ISSUE_EVENT_KIND {
   PRIORITY_CHANGED = "PRIORITY_CHANGED",
   DUE_CHANGED = "DUE_CHANGED",
   LABELS_CHANGED = "LABELS_CHANGED",
+  CHECKLIST_ITEM_ADDED = "CHECKLIST_ITEM_ADDED",
+  CHECKLIST_ITEM_UPDATED = "CHECKLIST_ITEM_UPDATED",
 }
 
 /**
@@ -72,6 +74,13 @@ export type IssueEventPayloads = {
   [ISSUE_EVENT_KIND.PRIORITY_CHANGED]: { from: ISSUE_PRIORITY, to: ISSUE_PRIORITY }
   [ISSUE_EVENT_KIND.DUE_CHANGED]: { from: string | null, to: string | null }
   [ISSUE_EVENT_KIND.LABELS_CHANGED]: { from: string[], to: string[] }
+  [ISSUE_EVENT_KIND.CHECKLIST_ITEM_ADDED]: { itemId: number, text: string }
+  // `text` is the item's wording before the save; `changes` holds only what the save changed
+  [ISSUE_EVENT_KIND.CHECKLIST_ITEM_UPDATED]: {
+    itemId: number
+    text: string
+    changes: { text?: string, assigneeId?: number | null, due?: string | null, reminder?: boolean }
+  }
 }
 
 export type IssueEventPayload = IssueEventPayloads[ISSUE_EVENT_KIND]

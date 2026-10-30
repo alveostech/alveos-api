@@ -80,6 +80,11 @@ const serviceConfigs = {
     pk: (id: number) => ({ id }),
     defaultOrder: ["creationTimestamp", "id"],
   }),
+  issueChecklistItems: CrudMixin({
+    target: "issueChecklistItemsTable",
+    pk: (id: number) => ({ id }),
+    defaultOrder: ["creationTimestamp", "id"],
+  }),
 }
 
 export default serviceConfigs

@@ -130,6 +130,26 @@ const relations = defineRelations(schemas, r => ({
       from: r.issuesTable.id,
       to: r.issueMessagesTable.issueId,
     }),
+    checklistItems: r.many.issueChecklistItemsTable({
+      from: r.issuesTable.id,
+      to: r.issueChecklistItemsTable.issueId,
+    }),
+  },
+  issueChecklistItemsTable: {
+    issue: r.one.issuesTable({
+      from: r.issueChecklistItemsTable.issueId,
+      to: r.issuesTable.id,
+    }),
+    assignee: r.one.usersTable({
+      from: r.issueChecklistItemsTable.assigneeId,
+      to: r.usersTable.id,
+      alias: "checklistItemAssignee",
+    }),
+    creator: r.one.usersTable({
+      from: r.issueChecklistItemsTable.creatorId,
+      to: r.usersTable.id,
+      alias: "checklistItemCreator",
+    }),
   },
   issueMessagesTable: {
     issue: r.one.issuesTable({
