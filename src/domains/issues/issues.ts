@@ -1,5 +1,6 @@
-import { count, eq } from "drizzle-orm"
+import { count, eq, inArray } from "drizzle-orm"
 import type { NewIssueEventSchema } from "$schemas"
+import { issueChecklistItemsTable } from "$schemas/IssueChecklistItemsTable"
 import { issuesTable } from "$schemas/IssuesTable"
 import { ISSUE_PRIORITY, ISSUE_STATUS_KIND } from "$types/issues"
 import { db } from "$utils/drizzle/transaction"
@@ -37,11 +38,32 @@ export const ISSUE_WITH = {
 type IssueRow = Awaited<ReturnType<typeof issuesService.list<{ with: typeof ISSUE_WITH }>>>[number]
 
 /** A row with its relations as `issueListItemSchema` shows it: the key built, the description left out. */
-export const toListItem = ({ department: { issuePrefix, ...department }, description: _description, ...issue }: IssueRow) => ({
+export const toListItem = (
+  { department: { issuePrefix, ...department }, description: _description, ...issue }: IssueRow,
+  checklist = { done: 0, total: 0 },
+) => ({
   ...issue,
   key: `${issuePrefix}-${issue.number}`,
   department,
+  checklist,
 })
+
+/** How many checklist items each of the issues has, and how many are ticked off, by issue id. */
+export const checklistCounts = async(issueIds: number[]) => {
+  if (issueIds.length === 0) {
+    return new Map<number, { done: number, total: number }>()
+  }
+  const rows = await db()
+    .select({
+      issueId: issueChecklistItemsTable.issueId,
+      done: count(issueChecklistItemsTable.doneAt),
+      total: count(),
+    })
+    .from(issueChecklistItemsTable)
+    .where(inArray(issueChecklistItemsTable.issueId, issueIds))
+    .groupBy(issueChecklistItemsTable.issueId)
+  return new Map(rows.map(({ issueId, ...counts }) => [issueId, counts]))
+}
 
 /** The issue, only if it belongs to `departmentId`: an issue of another department is treated as not found. */
 export const findIssueInDepartment = async(departmentId: number, issueId: number) => {

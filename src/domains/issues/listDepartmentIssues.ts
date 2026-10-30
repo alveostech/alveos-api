@@ -1,5 +1,5 @@
 import { issueListItemSchema } from "./schema"
-import { ISSUE_WITH, toListItem } from "./issues"
+import { ISSUE_WITH, checklistCounts, toListItem } from "./issues"
 import { departmentHandlerSchema, messageSchema } from "$domains/issueStatuses/statuses"
 import { JsonSchemaFastifyInstance } from "$types"
 import { ISSUE_PRIORITY, ISSUE_STATUS_KIND } from "$types/issues"
@@ -63,7 +63,8 @@ export const listIssues = async(where: IssueWhere, { page, nItems, sorter = "-up
     },
     { with: ISSUE_WITH },
   )
-  return ok({ items: items.map(toListItem), pagination })
+  const counts = await checklistCounts(items.map(item => item.id))
+  return ok({ items: items.map(item => toListItem(item, counts.get(item.id))), pagination })
 }
 
 /** A page of a department's issues; shared by the route and the MCP tool. */

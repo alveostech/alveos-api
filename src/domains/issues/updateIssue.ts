@@ -3,6 +3,7 @@ import {
   DUE_SCHEMA,
   LABEL_SCHEMA,
   PRIORITY_SCHEMA,
+  checklistCounts,
   closedAtFor,
   findIssueInDepartment,
   isAssignable,
@@ -88,7 +89,11 @@ export const updateIssue = async({ actorId, departmentId, issueId, statusId, pri
   }
 
   const updated = await findIssueInDepartment(departmentId, issueId)
-  return updated ? ok(toListItem(updated)) : fail(404, `Issue ${issueId} not found`)
+  if (!updated) {
+    return fail(404, `Issue ${issueId} not found`)
+  }
+  const counts = await checklistCounts([issueId])
+  return ok(toListItem(updated, counts.get(issueId)))
 }
 
 export default (server: JsonSchemaFastifyInstance) => {

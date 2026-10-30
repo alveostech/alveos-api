@@ -1,6 +1,7 @@
 import { issuesTable } from "$schemas/IssuesTable"
 import { issueEventsTable } from "$schemas/IssueEventsTable"
 import { issueAttachmentsTable } from "$schemas/IssueAttachmentsTable"
+import { issueChecklistItemsTable } from "$schemas/IssueChecklistItemsTable"
 import { issueMentionsTable } from "$schemas/IssueMentionsTable"
 import { issueMessagesTable } from "$schemas/IssueMessagesTable"
 import { issueStatusesTable } from "$schemas/IssueStatusesTable"
@@ -20,6 +21,7 @@ const issueListItemZod = selectSchema(issuesTable).omit({ description: true }).e
   type: selectSchema(issueTypesTable).pick({ id: true, name: true, color: true }),
   status: selectSchema(issueStatusesTable).pick({ id: true, name: true, kind: true }),
   assignee: personSchema.nullable(),
+  checklist: z.object({ done: z.number(), total: z.number() }),
 })
 
 export const issueListItemSchema = zodToJsonSchema("issueListItemSchema", issueListItemZod)
@@ -67,6 +69,27 @@ export const issueMentionSchema = zodToJsonSchema(
   }),
 )
 
+// a follow-up inside an issue, with its owner
+const issueChecklistItemZod = selectSchema(issueChecklistItemsTable).pick({
+  id: true,
+  text: true,
+  due: true,
+  reminder: true,
+  doneAt: true,
+}).extend({
+  assignee: personSchema.nullable(),
+})
+
+export const issueChecklistItemSchema = zodToJsonSchema("issueChecklistItemSchema", issueChecklistItemZod)
+
+// an open item the user owns, as My work shows it
+export const myChecklistItemSchema = zodToJsonSchema(
+  "myChecklistItemSchema",
+  selectSchema(issueChecklistItemsTable).pick({ id: true, text: true, due: true, reminder: true }).extend({
+    issue: selectSchema(issuesTable).pick({ id: true, title: true }).extend({ key: z.string() }),
+  }),
+)
+
 // everything the issue page shows; events refer to statuses and people by id, resolved in `refs`
 export const issueDetailSchema = zodToJsonSchema(
   "issueDetailSchema",
@@ -76,6 +99,8 @@ export const issueDetailSchema = zodToJsonSchema(
     events: z.array(issueEventZod),
     // oldest first
     messages: z.array(issueMessageZod),
+    // oldest first
+    checklistItems: z.array(issueChecklistItemZod),
     refs: z.object({
       statuses: z.array(selectSchema(issueStatusesTable).pick({ id: true, name: true, kind: true })),
       people: z.array(personSchema),
@@ -89,5 +114,7 @@ export const schemas = [
   issueAttachmentSchema,
   issueMessageSchema,
   issueMentionSchema,
+  issueChecklistItemSchema,
+  myChecklistItemSchema,
   issueDetailSchema,
 ]

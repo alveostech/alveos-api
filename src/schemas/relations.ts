@@ -139,6 +139,7 @@ const relations = defineRelations(schemas, r => ({
     issue: r.one.issuesTable({
       from: r.issueChecklistItemsTable.issueId,
       to: r.issuesTable.id,
+      optional: false,
     }),
     assignee: r.one.usersTable({
       from: r.issueChecklistItemsTable.assigneeId,

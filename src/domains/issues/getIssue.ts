@@ -1,5 +1,6 @@
 import { issueDetailSchema } from "./schema"
 import { ISSUE_WITH, issueHandlerSchema, toListItem } from "./issues"
+import { CHECKLIST_ITEM_QUERY } from "./checklist"
 import { MESSAGE_WITH } from "./conversation"
 import { messageSchema } from "$domains/issueStatuses/statuses"
 import { JsonSchemaFastifyInstance } from "$types"
@@ -30,6 +31,12 @@ const eventRefs = async(events: { kind: ISSUE_EVENT_KIND, payload: unknown }[]) 
         if (id !== null) {
           userIds.add(id)
         }
+      }
+    }
+    if (kind === ISSUE_EVENT_KIND.CHECKLIST_ITEM_UPDATED) {
+      const { assigneeId } = (payload as IssueEventPayloads[ISSUE_EVENT_KIND.CHECKLIST_ITEM_UPDATED]).changes
+      if (assigneeId) {
+        userIds.add(assigneeId)
       }
     }
   }
@@ -63,6 +70,7 @@ export const getIssue = async({ departmentId, issueId }: { departmentId: number,
         with: MESSAGE_WITH,
         orderBy: { creationTimestamp: "asc", id: "asc" },
       },
+      checklistItems: { ...CHECKLIST_ITEM_QUERY, orderBy: { creationTimestamp: "asc", id: "asc" } },
     },
   })
   if (!issue) {
@@ -70,11 +78,15 @@ export const getIssue = async({ departmentId, issueId }: { departmentId: number,
   }
 
   return ok({
-    ...toListItem(issue),
+    ...toListItem(issue, {
+      done: issue.checklistItems.filter(item => item.doneAt !== null).length,
+      total: issue.checklistItems.length,
+    }),
     description: issue.description,
     creator: issue.creator,
     events: issue.events,
     messages: issue.messages,
+    checklistItems: issue.checklistItems,
     refs: await eventRefs(issue.events),
   })
 }

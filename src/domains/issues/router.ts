@@ -12,6 +12,10 @@ import registerConfirmIssueAttachmentUploadRoute from "./confirmIssueAttachmentU
 import registerGetIssueAttachmentDownloadUrlRoute from "./getIssueAttachmentDownloadUrl"
 import registerListMyMentionsRoute from "./listMyMentions"
 import registerMarkMentionsReadRoute from "./markMentionsRead"
+import registerCreateIssueChecklistItemRoute from "./createIssueChecklistItem"
+import registerUpdateIssueChecklistItemRoute from "./updateIssueChecklistItem"
+import registerSetIssueChecklistItemDoneRoute from "./setIssueChecklistItemDone"
+import registerListMyChecklistItemsRoute from "./listMyChecklistItems"
 
 const prefix = "/issues"
 
@@ -31,5 +35,9 @@ export default (server: JsonSchemaFastifyInstance) => {
     registerGetIssueAttachmentDownloadUrlRoute(instance)
     registerListMyMentionsRoute(instance)
     registerMarkMentionsReadRoute(instance)
+    registerCreateIssueChecklistItemRoute(instance)
+    registerUpdateIssueChecklistItemRoute(instance)
+    registerSetIssueChecklistItemDoneRoute(instance)
+    registerListMyChecklistItemsRoute(instance)
   }, { prefix })
 }
