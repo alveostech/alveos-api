@@ -73,6 +73,7 @@ export enum ISSUE_EVENT_KIND {
   SHARED = "SHARED",
   UNSHARED = "UNSHARED",
   DEPARTMENT_CHANGED = "DEPARTMENT_CHANGED",
+  PROJECT_CHANGED = "PROJECT_CHANGED",
 }
 
 /**
@@ -99,6 +100,7 @@ export type IssueEventPayloads = {
   [ISSUE_EVENT_KIND.UNSHARED]: { userId: number }
   // `fromKey` is the issue's key before the move, e.g. SUP-12
   [ISSUE_EVENT_KIND.DEPARTMENT_CHANGED]: { fromDepartmentId: number, toDepartmentId: number, fromKey: string }
+  [ISSUE_EVENT_KIND.PROJECT_CHANGED]: { fromProjectId: number | null, toProjectId: number | null }
 }
 
 export type IssueEventPayload = IssueEventPayloads[ISSUE_EVENT_KIND]

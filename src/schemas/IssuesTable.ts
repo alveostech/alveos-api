@@ -2,6 +2,7 @@ import { date, index, integer, pgEnum, pgTable, serial, text, timestamp, unique,
 import { departmentsTable } from "./DepartmentsTable"
 import { issueStatusesTable } from "./IssueStatusesTable"
 import { issueTypesTable } from "./IssueTypesTable"
+import { projectsTable } from "./ProjectsTable"
 import { usersTable } from "./UsersTable"
 import { ISSUE_CHANNEL, ISSUE_PRIORITY } from "$types/issues"
 
@@ -30,6 +31,8 @@ export const issuesTable = pgTable("Issues", {
   // (which cascades to its statuses, types and issues alike) still works
   typeId: integer().notNull().references(() => issueTypesTable.id, { onDelete: "no action" }),
   statusId: integer().notNull().references(() => issueStatusesTable.id, { onDelete: "no action" }),
+  // at most one project, of the same organization
+  projectId: integer().references(() => projectsTable.id, { onDelete: "set null" }),
   priority: issuePriorityEnum().notNull(),
   assigneeId: integer().references(() => usersTable.id, { onDelete: "set null" }),
   creatorId: integer().references(() => usersTable.id, { onDelete: "set null" }),
@@ -50,6 +53,7 @@ export const issuesTable = pgTable("Issues", {
   unique().on(table.departmentId, table.number),
   index().on(table.departmentId, table.statusId),
   index().on(table.assigneeId),
+  index().on(table.projectId),
 ])
 
 export type IssueSchema = typeof issuesTable.$inferSelect

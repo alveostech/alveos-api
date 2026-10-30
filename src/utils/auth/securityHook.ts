@@ -6,6 +6,7 @@ import { ACCOUNT_ROLE } from "$types/users"
 import { ORGANIZATION_USER_ROLE } from "$types/organizations"
 import { DEPARTMENT_USER_ROLE } from "$types/departments"
 import { PROJECT_USER_ROLE } from "$types/projects"
+import { issueVisibleTo } from "$utils/auth/issueVisibility"
 import service from "$utils/service"
 
 /** Body shape expected on routes that require a dynamic (`ORGANIZATION_ADMIN`/`DEPARTMENT_ADMIN`) role. */
@@ -83,7 +84,7 @@ async function isIssueShared(userId: number, issueId: number): Promise<boolean> 
  * What `userId` holds in a project. Org admins and the lead department's admins supervise it, member
  * or not. A blocked membership counts for nothing, and a missing project gives no roles.
  */
-async function getProjectRoles(userId: number, projectId: number): Promise<USER_ROLE[]> {
+export async function getProjectRoles(userId: number, projectId: number): Promise<USER_ROLE[]> {
   const [project] = await service("projects").list({
     where: { id: projectId },
     columns: { organizationId: true, leadDepartmentId: true },
@@ -159,11 +160,26 @@ async function getUserRoles(user: UserSchema, target: HandlerTarget): Promise<US
     roles.push(...await getProjectRoles(user.id, target.targetProjectId))
   }
 
+  // Being in the department isn't enough for an issue of a project: the same rule the listings use.
+  const issueId = target.targetIssueId ?? target.actsOnIssueId
+  if (issueId && roles.includes(USER_ROLE.DEPARTMENT_MEMBER) && !roles.includes(USER_ROLE.DEPARTMENT_ADMIN)) {
+    const visible = await service("issues").count({ where: { id: issueId, ...issueVisibleTo(user.id) } })
+    if (visible === 0) {
+      roles.splice(roles.indexOf(USER_ROLE.DEPARTMENT_MEMBER), 1)
+    }
+  }
+
   // Only for the shared issue itself: routes look the issue up by `body.issueId` inside the
   // department the handler resolved to, so any other id there would open the department's issues.
   const { targetIssueId, actsOnIssueId = targetIssueId } = target
-  if (targetIssueId && actsOnIssueId === targetIssueId && await isIssueShared(user.id, targetIssueId)) {
-    roles.push(USER_ROLE.ISSUE_SHARED)
+  if (targetIssueId && actsOnIssueId === targetIssueId) {
+    if (await isIssueShared(user.id, targetIssueId)) {
+      roles.push(USER_ROLE.ISSUE_SHARED)
+    }
+    const [issue] = await service("issues").list({ where: { id: targetIssueId }, columns: { projectId: true }, limit: 1 })
+    if (issue?.projectId && (await getProjectRoles(user.id, issue.projectId)).length > 0) {
+      roles.push(USER_ROLE.PROJECT_ISSUE)
+    }
   }
 
   return roles

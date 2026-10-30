@@ -102,6 +102,10 @@ const relations = defineRelations(schemas, r => ({
       from: r.projectsTable.id,
       to: r.projectMembersTable.projectId,
     }),
+    issues: r.many.issuesTable({
+      from: r.projectsTable.id,
+      to: r.issuesTable.projectId,
+    }),
   },
   projectMembersTable: {
     project: r.one.projectsTable({
@@ -171,6 +175,14 @@ const relations = defineRelations(schemas, r => ({
     fieldValues: r.many.issueFieldValuesTable({
       from: r.issuesTable.id,
       to: r.issueFieldValuesTable.issueId,
+    }),
+    project: r.one.projectsTable({
+      from: r.issuesTable.projectId,
+      to: r.projectsTable.id,
+    }),
+    mentions: r.many.issueMentionsTable({
+      from: r.issuesTable.id,
+      to: r.issueMentionsTable.issueId,
     }),
     shares: r.many.issueSharesTable({
       from: r.issuesTable.id,

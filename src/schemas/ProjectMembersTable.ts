@@ -1,9 +1,6 @@
-import { integer, pgEnum, pgTable, serial, timestamp, unique } from "drizzle-orm/pg-core"
+import { integer, pgTable, serial, timestamp, unique } from "drizzle-orm/pg-core"
 import { organizationUsersTable } from "./OrganizationUsersTable"
-import { projectsTable } from "./ProjectsTable"
-import { PROJECT_USER_ROLE } from "$types/projects"
-
-export const projectUserRoleEnum = pgEnum("PROJECT_USER_ROLE", [PROJECT_USER_ROLE.ADMIN, PROJECT_USER_ROLE.MEMBER])
+import { projectUserRoleEnum, projectsTable } from "./ProjectsTable"
 
 export const projectMembersTable = pgTable("ProjectMembers", {
   id: serial().primaryKey(),
