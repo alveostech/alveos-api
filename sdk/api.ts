@@ -592,6 +592,7 @@ export interface IssueListItemSchema {
     done: number;
     total: number;
   };
+  sharedWith: number;
 }
 
 export interface IssueEventSchema {
@@ -609,7 +610,10 @@ export interface IssueEventSchema {
     | "LABELS_CHANGED"
     | "CHECKLIST_ITEM_ADDED"
     | "CHECKLIST_ITEM_UPDATED"
-    | "FIELD_VALUE_CHANGED";
+    | "FIELD_VALUE_CHANGED"
+    | "SHARED"
+    | "UNSHARED"
+    | "DEPARTMENT_CHANGED";
   payload: Partial<Record<string, any>>;
   creationTimestamp: any;
   actor: {
@@ -926,7 +930,124 @@ export interface TriageIssueSchema {
     done: number;
     total: number;
   };
+  sharedWith: number;
   missingFields: string[];
+}
+
+export interface IssueSharedWithSchema {
+  sharedWith: {
+    /**
+     * @min -2147483648
+     * @max 2147483647
+     */
+    id: number;
+    /** @maxLength 255 */
+    name: string;
+    avatarColor:
+      | "BLUE"
+      | "CYAN"
+      | "VIOLET"
+      | "PINK"
+      | "EMERALD"
+      | "ORANGE"
+      | "SKY"
+      | "PURPLE";
+  }[];
+}
+
+export interface IssueShareCandidateSchema {
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  id: number;
+  /** @maxLength 255 */
+  name: string;
+  avatarColor:
+    | "BLUE"
+    | "CYAN"
+    | "VIOLET"
+    | "PINK"
+    | "EMERALD"
+    | "ORANGE"
+    | "SKY"
+    | "PURPLE";
+  /** @maxLength 255 */
+  email: string;
+}
+
+export interface MySharedIssueSchema {
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  id: number;
+  creationTimestamp: any;
+  sharedBy: {
+    /**
+     * @min -2147483648
+     * @max 2147483647
+     */
+    id: number;
+    /** @maxLength 255 */
+    name: string;
+    avatarColor:
+      | "BLUE"
+      | "CYAN"
+      | "VIOLET"
+      | "PINK"
+      | "EMERALD"
+      | "ORANGE"
+      | "SKY"
+      | "PURPLE";
+  } | null;
+  issue: {
+    /**
+     * @min -2147483648
+     * @max 2147483647
+     */
+    id: number;
+    /** @maxLength 255 */
+    title: string;
+    key: string;
+    department: {
+      /**
+       * @min -2147483648
+       * @max 2147483647
+       */
+      id: number;
+      /** @maxLength 255 */
+      name: string;
+    };
+  };
+}
+
+export interface IssueTransferTargetSchema {
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  id: number;
+  /** @maxLength 255 */
+  name: string;
+  issueTypes: {
+    /**
+     * @min -2147483648
+     * @max 2147483647
+     */
+    id: number;
+    /** @maxLength 255 */
+    name: string;
+    color:
+      | "ZINC"
+      | "RED"
+      | "ORANGE"
+      | "AMBER"
+      | "GREEN"
+      | "CYAN"
+      | "BLUE"
+      | "VIOLET";
+  }[];
 }
 
 export interface IssueDetailSchema {
@@ -1027,6 +1148,7 @@ export interface IssueDetailSchema {
     done: number;
     total: number;
   };
+  sharedWith: number;
   description: string;
   creator: {
     /**
@@ -1061,7 +1183,10 @@ export interface IssueDetailSchema {
       | "LABELS_CHANGED"
       | "CHECKLIST_ITEM_ADDED"
       | "CHECKLIST_ITEM_UPDATED"
-      | "FIELD_VALUE_CHANGED";
+      | "FIELD_VALUE_CHANGED"
+      | "SHARED"
+      | "UNSHARED"
+      | "DEPARTMENT_CHANGED";
     payload: Partial<Record<string, any>>;
     creationTimestamp: any;
     actor: {
@@ -1181,6 +1306,25 @@ export interface IssueDetailSchema {
     value: string | null;
     optionIds: number[];
   }[];
+  access: "DEPARTMENT" | "SHARED";
+  sharedWithPeople: {
+    /**
+     * @min -2147483648
+     * @max 2147483647
+     */
+    id: number;
+    /** @maxLength 255 */
+    name: string;
+    avatarColor:
+      | "BLUE"
+      | "CYAN"
+      | "VIOLET"
+      | "PINK"
+      | "EMERALD"
+      | "ORANGE"
+      | "SKY"
+      | "PURPLE";
+  }[];
   refs: {
     statuses: {
       /**
@@ -1228,6 +1372,15 @@ export interface IssueDetailSchema {
         name: string;
         archived: boolean;
       }[];
+    }[];
+    departments: {
+      /**
+       * @min -2147483648
+       * @max 2147483647
+       */
+      id: number;
+      /** @maxLength 255 */
+      name: string;
     }[];
   };
 }
@@ -4297,6 +4450,7 @@ export class Api<
               done: number;
               total: number;
             };
+            sharedWith: number;
           }[];
           pagination: {
             page: number;
@@ -4467,6 +4621,7 @@ export class Api<
               done: number;
               total: number;
             };
+            sharedWith: number;
           }[];
           pagination: {
             page: number;
@@ -4629,6 +4784,7 @@ export class Api<
             done: number;
             total: number;
           };
+          sharedWith: number;
           description: string;
           creator: {
             /**
@@ -4663,7 +4819,10 @@ export class Api<
               | "LABELS_CHANGED"
               | "CHECKLIST_ITEM_ADDED"
               | "CHECKLIST_ITEM_UPDATED"
-              | "FIELD_VALUE_CHANGED";
+              | "FIELD_VALUE_CHANGED"
+              | "SHARED"
+              | "UNSHARED"
+              | "DEPARTMENT_CHANGED";
             payload: Partial<Record<string, any>>;
             creationTimestamp: any;
             actor: {
@@ -4783,6 +4942,25 @@ export class Api<
             value: null | string;
             optionIds: number[];
           }[];
+          access: "DEPARTMENT" | "SHARED";
+          sharedWithPeople: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+            avatarColor:
+              | "BLUE"
+              | "CYAN"
+              | "VIOLET"
+              | "PINK"
+              | "EMERALD"
+              | "ORANGE"
+              | "SKY"
+              | "PURPLE";
+          }[];
           refs: {
             statuses: {
               /**
@@ -4830,6 +5008,15 @@ export class Api<
                 name: string;
                 archived: boolean;
               }[];
+            }[];
+            departments: {
+              /**
+               * @min -2147483648
+               * @max 2147483647
+               */
+              id: number;
+              /** @maxLength 255 */
+              name: string;
             }[];
           };
         },
@@ -4985,6 +5172,7 @@ export class Api<
             done: number;
             total: number;
           };
+          sharedWith: number;
         },
         {
           message: string;
@@ -5122,6 +5310,7 @@ export class Api<
             done: number;
             total: number;
           };
+          sharedWith: number;
         },
         {
           message: string;
@@ -5923,6 +6112,7 @@ export class Api<
               done: number;
               total: number;
             };
+            sharedWith: number;
             missingFields: string[];
           }[];
           pagination: {
@@ -5965,6 +6155,431 @@ export class Api<
         any
       >({
         path: `/issues/triage/count`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags issues
+     * @name ShareIssue
+     * @summary Share an issue with someone outside its department
+     * @request POST:/issues/shares/create
+     */
+    shareIssue: (
+      data: {
+        handler: {
+          targetDepartmentId?: number;
+          targetIssueId?: number;
+        };
+        issueId: number;
+        userId: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          sharedWith: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+            avatarColor:
+              | "BLUE"
+              | "CYAN"
+              | "VIOLET"
+              | "PINK"
+              | "EMERALD"
+              | "ORANGE"
+              | "SKY"
+              | "PURPLE";
+          }[];
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/issues/shares/create`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags issues
+     * @name UnshareIssue
+     * @summary Take back an issue shared with someone
+     * @request POST:/issues/shares/delete
+     */
+    unshareIssue: (
+      data: {
+        handler: {
+          targetDepartmentId?: number;
+          targetIssueId?: number;
+        };
+        issueId: number;
+        userId: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          sharedWith: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+            avatarColor:
+              | "BLUE"
+              | "CYAN"
+              | "VIOLET"
+              | "PINK"
+              | "EMERALD"
+              | "ORANGE"
+              | "SKY"
+              | "PURPLE";
+          }[];
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/issues/shares/delete`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags issues
+     * @name ListIssueShareCandidates
+     * @summary List who an issue can be shared with
+     * @request POST:/issues/shares/candidates
+     */
+    listIssueShareCandidates: (
+      data: {
+        handler: {
+          targetDepartmentId?: number;
+          targetIssueId?: number;
+        };
+        issueId: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          id: number;
+          /** @maxLength 255 */
+          name: string;
+          avatarColor:
+            | "BLUE"
+            | "CYAN"
+            | "VIOLET"
+            | "PINK"
+            | "EMERALD"
+            | "ORANGE"
+            | "SKY"
+            | "PURPLE";
+          /** @maxLength 255 */
+          email: string;
+        }[],
+        {
+          message: string;
+        }
+      >({
+        path: `/issues/shares/candidates`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags issues
+     * @name ListMySharedIssues
+     * @summary List the issues shared with me, newest first
+     * @request POST:/issues/shares/list-mine
+     */
+    listMySharedIssues: (
+      data: {
+        page?: number;
+        nItems?: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          items: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            creationTimestamp: any;
+            sharedBy: {
+              /**
+               * @min -2147483648
+               * @max 2147483647
+               */
+              id: number;
+              /** @maxLength 255 */
+              name: string;
+              avatarColor:
+                | "BLUE"
+                | "CYAN"
+                | "VIOLET"
+                | "PINK"
+                | "EMERALD"
+                | "ORANGE"
+                | "SKY"
+                | "PURPLE";
+            } | null;
+            issue: {
+              /**
+               * @min -2147483648
+               * @max 2147483647
+               */
+              id: number;
+              /** @maxLength 255 */
+              title: string;
+              key: string;
+              department: {
+                /**
+                 * @min -2147483648
+                 * @max 2147483647
+                 */
+                id: number;
+                /** @maxLength 255 */
+                name: string;
+              };
+            };
+          }[];
+          pagination: {
+            page: number;
+            totalPages: number;
+            totalItems: number;
+            nItems: number;
+          };
+        },
+        any
+      >({
+        path: `/issues/shares/list-mine`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags issues
+     * @name ListIssueTransferTargets
+     * @summary List the departments an issue can move to, with their types
+     * @request POST:/issues/transfer/targets
+     */
+    listIssueTransferTargets: (
+      data: {
+        handler: {
+          targetDepartmentId?: number;
+          targetIssueId?: number;
+        };
+        issueId: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          id: number;
+          /** @maxLength 255 */
+          name: string;
+          issueTypes: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+            color:
+              | "ZINC"
+              | "RED"
+              | "ORANGE"
+              | "AMBER"
+              | "GREEN"
+              | "CYAN"
+              | "BLUE"
+              | "VIOLET";
+          }[];
+        }[],
+        {
+          message: string;
+        }
+      >({
+        path: `/issues/transfer/targets`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags issues
+     * @name TransferIssue
+     * @summary Move an issue to another department of its organization
+     * @request POST:/issues/transfer
+     */
+    transferIssue: (
+      data: {
+        handler: {
+          targetDepartmentId?: number;
+          targetIssueId?: number;
+        };
+        issueId: number;
+        toDepartmentId: number;
+        typeId: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          id: number;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          departmentId: number;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          number: number;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          typeId: number;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          statusId: number;
+          priority: "URGENT" | "HIGH" | "MEDIUM" | "LOW";
+          assigneeId: number | null;
+          creatorId: number | null;
+          /** @maxLength 255 */
+          title: string;
+          due: null | string;
+          labels: string[];
+          requesterName: string | null;
+          channel: "INTERNAL" | "PUBLIC_PAGE" | "EMAIL";
+          openedAt: any;
+          updateTimestamp: any;
+          closedAt: null;
+          key: string;
+          department: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+          };
+          type: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+            color:
+              | "ZINC"
+              | "RED"
+              | "ORANGE"
+              | "AMBER"
+              | "GREEN"
+              | "CYAN"
+              | "BLUE"
+              | "VIOLET";
+          };
+          status: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+            kind: "OPEN" | "WAITING" | "DONE";
+          };
+          assignee: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+            avatarColor:
+              | "BLUE"
+              | "CYAN"
+              | "VIOLET"
+              | "PINK"
+              | "EMERALD"
+              | "ORANGE"
+              | "SKY"
+              | "PURPLE";
+          } | null;
+          checklist: {
+            done: number;
+            total: number;
+          };
+          sharedWith: number;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/issues/transfer`,
         method: "POST",
         body: data,
         type: ContentType.Json,

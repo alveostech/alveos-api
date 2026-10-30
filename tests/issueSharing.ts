@@ -199,7 +199,7 @@ void describe("issue sharing", () => {
     const { status, data } = await client.issues.listMySharedIssues({ nItems: 100 })
     assert.strictEqual(status, 200)
     assert.strictEqual(data.items[0]?.issue.id, issue.id)
-    assert.strictEqual(data.items[0]?.sharedBy?.id, fixture.member.id)
+    assert.strictEqual(data.items[0].sharedBy?.id, fixture.member.id)
 
     const [membership] = await service("organizationUsers").list({ where: { organizationId: fixture.organizationId, userId: person.id }, limit: 1 })
     await service("organizationUsers").update(membership?.id ?? 0, { blocked: true })
