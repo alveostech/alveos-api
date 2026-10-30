@@ -5,6 +5,7 @@ import service from "$utils/service"
 import { fail, ok } from "$utils/actionResult"
 
 const departmentsService = service("departments")
+const projectsService = service("projects")
 
 /** Deletes a department of `organizationId`, with its memberships; shared by the route and the MCP tool. */
 export const deleteDepartment = async({ organizationId, departmentId }: { organizationId: number, departmentId: number }) => {
@@ -12,6 +13,11 @@ export const deleteDepartment = async({ organizationId, departmentId }: { organi
   const department = await departmentsService.get(departmentId)
   if (!department || department.organizationId !== organizationId) {
     return fail(404, `Department ${departmentId} not found`)
+  }
+
+  // a project's lead department is fixed
+  if (await projectsService.count({ where: { leadDepartmentId: departmentId } }) > 0) {
+    return fail(409, "This department leads projects")
   }
 
   // DepartmentUsers rows go with it (onDelete: "cascade")
@@ -53,6 +59,14 @@ export default (server: JsonSchemaFastifyInstance) => {
           additionalProperties: false,
         },
         404: {
+          type: "object",
+          properties: {
+            message: { type: "string" },
+          },
+          required: ["message"],
+          additionalProperties: false,
+        },
+        409: {
           type: "object",
           properties: {
             message: { type: "string" },

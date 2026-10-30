@@ -1,0 +1,25 @@
+import { schemas } from "./schema"
+import { JsonSchemaFastifyInstance } from "$types"
+import registerCreateProjectRoute from "./createProject"
+import registerListProjectsRoutes from "./listProjects"
+import registerGetProjectRoute from "./getProject"
+import registerUpdateProjectRoute from "./updateProject"
+import registerDeleteProjectRoute from "./deleteProject"
+import registerListProjectMembersRoute from "./listProjectMembers"
+import registerProjectMembersRoutes from "./projectMembers"
+
+const prefix = "/projects"
+
+export default (server: JsonSchemaFastifyInstance) => {
+  schemas.forEach(schema => server.addSchema(schema))
+
+  server.register(async instance => {
+    registerCreateProjectRoute(instance)
+    registerListProjectsRoutes(instance)
+    registerGetProjectRoute(instance)
+    registerUpdateProjectRoute(instance)
+    registerDeleteProjectRoute(instance)
+    registerListProjectMembersRoute(instance)
+    registerProjectMembersRoutes(instance)
+  }, { prefix })
+}
