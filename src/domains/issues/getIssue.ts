@@ -18,6 +18,7 @@ const usersService = service("users")
 const customFieldsService = service("customFields")
 const departmentsService = service("departments")
 const projectsService = service("projects")
+const projectMembersService = service("projectMembers")
 
 const PERSON_COLUMNS = { id: true, name: true, avatarColor: true } as const
 
@@ -95,6 +96,22 @@ const eventRefs = async(events: { kind: ISSUE_EVENT_KIND, payload: unknown }[]) 
   return { statuses, people, fields, departments, projects }
 }
 
+/** How many people are in the issue's project, and how many of those are outside its department. */
+const projectAudience = async(projectId: number | null, departmentId: number) => {
+  if (projectId === null) {
+    return { projectMembers: 0, projectMembersOutside: 0 }
+  }
+  const members = await projectMembersService.list({
+    where: { projectId, organizationUser: { blocked: false } },
+    columns: {},
+    with: { organizationUser: { columns: {}, with: { departmentUsers: { where: { departmentId }, columns: { id: true } } } } },
+  })
+  return {
+    projectMembers: members.length,
+    projectMembersOutside: members.filter(({ organizationUser }) => organizationUser.departmentUsers.length === 0).length,
+  }
+}
+
 /** An issue with its description and activity log, oldest first; shared by the route and the MCP tool. */
 export const getIssue = async({ departmentId, issueId, userId }: { departmentId: number, issueId: number, userId: number }) => {
   const [issue] = await issuesService.list({
@@ -134,6 +151,7 @@ export const getIssue = async({ departmentId, issueId, userId }: { departmentId:
     ),
     access,
     project,
+    ...await projectAudience(issue.projectId, departmentId),
     sharedWithPeople,
     description: issue.description,
     creator: issue.creator,

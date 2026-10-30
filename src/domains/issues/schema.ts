@@ -164,6 +164,9 @@ export const issueDetailSchema = zodToJsonSchema(
     fields: z.array(issueFieldZod),
     // the caller's access: SHARED means read and comment only; PROJECT edits it, but can't share or move it
     access: z.enum(["DEPARTMENT", "PROJECT", "SHARED"]),
+    // who sees it through its project, and how many of them are outside the department
+    projectMembers: z.number(),
+    projectMembersOutside: z.number(),
     // people outside the department who can see it
     sharedWithPeople: z.array(personSchema),
     refs: z.object({

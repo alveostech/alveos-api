@@ -1339,6 +1339,8 @@ export interface IssueDetailSchema {
     optionIds: number[];
   }[];
   access: "DEPARTMENT" | "PROJECT" | "SHARED";
+  projectMembers: number;
+  projectMembersOutside: number;
   sharedWithPeople: {
     /**
      * @min -2147483648
@@ -5697,6 +5699,8 @@ export class Api<
             optionIds: number[];
           }[];
           access: "DEPARTMENT" | "PROJECT" | "SHARED";
+          projectMembers: number;
+          projectMembersOutside: number;
           sharedWithPeople: {
             /**
              * @min -2147483648
