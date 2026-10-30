@@ -1,5 +1,6 @@
 import { eq, sql } from "drizzle-orm"
 import { issueListItemSchema } from "./schema"
+import { FIELD_VALUE_PROPERTIES, listTypeFields, toNewIssueValueRows, type FieldValueInput } from "./fields"
 import { DUE_SCHEMA, LABEL_SCHEMA, PRIORITY_SCHEMA, closedAtFor, findIssueInDepartment, isAssignable, issueAssigneeError, recordEvents, toListItem } from "./issues"
 import { departmentHandlerSchema, messageSchema } from "$domains/issueStatuses/statuses"
 import { departmentsTable } from "$schemas/DepartmentsTable"
@@ -12,6 +13,7 @@ import { db, transaction } from "$utils/drizzle/transaction"
 import service from "$utils/service"
 
 const issuesService = service("issues")
+const issueFieldValuesService = service("issueFieldValues")
 const issueStatusesService = service("issueStatuses")
 const issueTypesService = service("issueTypes")
 
@@ -31,6 +33,8 @@ type CreateIssueInput = {
   labels?: string[]
   /** Only for the type with a requester. */
   requesterName?: string | null
+  /** Values of the type's fields; every required one needs a value. */
+  fields?: FieldValueInput[]
 }
 
 /** Takes the department's next issue number; the row stays locked until the transaction ends. */
@@ -47,7 +51,7 @@ const takeIssueNumber = async(departmentId: number) => {
 }
 
 /** Creates an issue in its home department; shared by the route and the MCP tool. */
-export const createIssue = async({ actorId, departmentId, title, description = "", typeId, priority, statusId, assigneeId = null, due = null, labels = [], requesterName = null }: CreateIssueInput) => {
+export const createIssue = async({ actorId, departmentId, title, description = "", typeId, priority, statusId, assigneeId = null, due = null, labels = [], requesterName = null, fields = [] }: CreateIssueInput) => {
   const [type] = await issueTypesService.list({ where: { id: typeId, departmentId }, limit: 1 })
   if (!type || type.archived) {
     return fail(400, `Issue type ${typeId} can't be used in this department`)
@@ -68,6 +72,11 @@ export const createIssue = async({ actorId, departmentId, title, description = "
     return fail(400, issueAssigneeError)
   }
 
+  const fieldValues = toNewIssueValueRows(await listTypeFields(typeId), fields)
+  if (fieldValues.error !== undefined) {
+    return fail(400, fieldValues.error)
+  }
+
   const issueId = await transaction(async() => {
     const issue = await issuesService.insert({
       departmentId,
@@ -85,6 +94,9 @@ export const createIssue = async({ actorId, departmentId, title, description = "
       closedAt: closedAtFor(status.kind, null),
     })
     await recordEvents(issue.id, actorId, [{ kind: ISSUE_EVENT_KIND.CREATED, payload: {} }])
+    if (fieldValues.rows.length > 0) {
+      await issueFieldValuesService.insert(fieldValues.rows.map(row => ({ ...row, issueId: issue.id })))
+    }
     return issue.id
   })
 
@@ -115,6 +127,16 @@ export default (server: JsonSchemaFastifyInstance) => {
           due: DUE_SCHEMA,
           labels: { type: "array", maxItems: 20, items: LABEL_SCHEMA },
           requesterName: { type: ["string", "null"], maxLength: 255 },
+          fields: {
+            type: "array",
+            maxItems: 100,
+            items: {
+              type: "object",
+              properties: { fieldId: { type: "number" }, ...FIELD_VALUE_PROPERTIES },
+              required: ["fieldId"],
+              additionalProperties: false,
+            },
+          },
         },
         required: ["handler", "title", "typeId", "priority"],
       },

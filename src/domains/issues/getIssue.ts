@@ -1,6 +1,7 @@
 import { issueDetailSchema } from "./schema"
 import { ISSUE_WITH, issueHandlerSchema, toListItem } from "./issues"
 import { CHECKLIST_ITEM_QUERY } from "./checklist"
+import { issueFields } from "./fields"
 import { MESSAGE_WITH } from "./conversation"
 import { messageSchema } from "$domains/issueStatuses/statuses"
 import { JsonSchemaFastifyInstance } from "$types"
@@ -13,6 +14,7 @@ import service from "$utils/service"
 const issuesService = service("issues")
 const issueStatusesService = service("issueStatuses")
 const usersService = service("users")
+const customFieldsService = service("customFields")
 
 const PERSON_COLUMNS = { id: true, name: true, avatarColor: true } as const
 
@@ -20,6 +22,7 @@ const PERSON_COLUMNS = { id: true, name: true, avatarColor: true } as const
 const eventRefs = async(events: { kind: ISSUE_EVENT_KIND, payload: unknown }[]) => {
   const statusIds = new Set<number>()
   const userIds = new Set<number>()
+  const fieldIds = new Set<number>()
   for (const { kind, payload } of events) {
     if (kind === ISSUE_EVENT_KIND.STATUS_CHANGED) {
       const { fromStatusId, toStatusId } = payload as IssueEventPayloads[ISSUE_EVENT_KIND.STATUS_CHANGED]
@@ -39,17 +42,27 @@ const eventRefs = async(events: { kind: ISSUE_EVENT_KIND, payload: unknown }[]) 
         userIds.add(assigneeId)
       }
     }
+    if (kind === ISSUE_EVENT_KIND.FIELD_VALUE_CHANGED) {
+      fieldIds.add((payload as IssueEventPayloads[ISSUE_EVENT_KIND.FIELD_VALUE_CHANGED]).fieldId)
+    }
   }
 
-  const [statuses, people] = await Promise.all([
+  const [statuses, people, fields] = await Promise.all([
     statusIds.size > 0
       ? issueStatusesService.list({ where: { id: { in: [...statusIds] } }, columns: { id: true, name: true, kind: true } })
       : [],
     userIds.size > 0
       ? usersService.list({ where: { id: { in: [...userIds] } }, columns: PERSON_COLUMNS })
       : [],
+    fieldIds.size > 0
+      ? customFieldsService.list({
+        where: { id: { in: [...fieldIds] } },
+        columns: { id: true, name: true },
+        with: { options: { columns: { id: true, name: true, archived: true } } },
+      })
+      : [],
   ])
-  return { statuses, people }
+  return { statuses, people, fields }
 }
 
 /** An issue with its description and activity log, oldest first; shared by the route and the MCP tool. */
@@ -87,6 +100,7 @@ export const getIssue = async({ departmentId, issueId }: { departmentId: number,
     events: issue.events,
     messages: issue.messages,
     checklistItems: issue.checklistItems,
+    fields: await issueFields(issue.id, issue.typeId),
     refs: await eventRefs(issue.events),
   })
 }
