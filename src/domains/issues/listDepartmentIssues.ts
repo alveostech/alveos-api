@@ -62,6 +62,7 @@ const statusKindField = enumField("kind", Object.values(ISSUE_STATUS_KIND))
 
 /** What an issue listing can be filtered by: the issue's own fields (custom fields come later). */
 export const ISSUE_FILTER_FIELDS: Record<string, FilterField> = {
+  department: idField("departmentId"),
   status: idField("statusId"),
   // one board column per kind across departments, e.g. "open work" in My work
   statusKind: filter => {
@@ -75,7 +76,7 @@ export const ISSUE_FILTER_FIELDS: Record<string, FilterField> = {
   due: dateField("due"),
   title: textField("title"),
 }
-export const ISSUE_FILTERS_BODY_SCHEMA = filtersBodySchema(["status", "statusKind", "type", "assignee", "priority", "label", "due", "title"])
+export const ISSUE_FILTERS_BODY_SCHEMA = filtersBodySchema(["department", "status", "statusKind", "type", "assignee", "priority", "label", "due", "title"])
 
 // the same, plus custom fields: one department's listing is the only one that takes them
 const DEPARTMENT_ISSUE_FILTERS_BODY_SCHEMA = {

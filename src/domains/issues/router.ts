@@ -1,6 +1,7 @@
 import { schemas } from "./schema"
 import { JsonSchemaFastifyInstance } from "$types"
 import registerListDepartmentIssuesRoute from "./listDepartmentIssues"
+import registerListOrganizationIssuesRoute from "./listOrganizationIssues"
 import registerListMyIssuesRoute from "./listMyIssues"
 import registerListDepartmentIssueLabelsRoute from "./listDepartmentIssueLabels"
 import registerGetIssueRoute from "./getIssue"
@@ -32,6 +33,7 @@ export default (server: JsonSchemaFastifyInstance) => {
 
   server.register(async instance => {
     registerListDepartmentIssuesRoute(instance)
+    registerListOrganizationIssuesRoute(instance)
     registerListMyIssuesRoute(instance)
     registerListDepartmentIssueLabelsRoute(instance)
     registerGetIssueRoute(instance)

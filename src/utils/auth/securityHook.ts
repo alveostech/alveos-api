@@ -31,7 +31,7 @@ async function isOrganizationMember(userId: number, organizationId: number): Pro
   return !!membership
 }
 
-async function isOrganizationAdmin(userId: number, organizationId: number): Promise<boolean> {
+export async function isOrganizationAdmin(userId: number, organizationId: number): Promise<boolean> {
   const [membership] = await service("organizationUsers").list({
     where: { userId, organizationId, role: ORGANIZATION_USER_ROLE.ADMIN, blocked: false },
     limit: 1,
