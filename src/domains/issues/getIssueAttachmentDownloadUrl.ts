@@ -16,13 +16,15 @@ const DOWNLOAD_URL_EXPIRES_IN_SECONDS = 5 * 60
  * A short-lived URL to an attachment's file, downloaded under its own name. Only files a message
  * carries, or the caller's own uploads waiting for one. Shared by the route and the MCP tool.
  */
-export const getIssueAttachmentDownloadUrl = async({ userId, departmentId, attachmentId }: {
+export const getIssueAttachmentDownloadUrl = async({ userId, departmentId, issueId, attachmentId }: {
   userId: number
   departmentId: number
+  /** The issue the caller reached it through: someone it was shared with only gets that issue's files. */
+  issueId?: number
   attachmentId: number
 }) => {
   const [attachment] = await issueAttachmentsService.list({
-    where: { id: attachmentId, status: ISSUE_ATTACHMENT_STATUS.READY, issue: { departmentId } },
+    where: { id: attachmentId, status: ISSUE_ATTACHMENT_STATUS.READY, issue: { departmentId, ...(issueId ? { id: issueId } : {}) } },
     limit: 1,
   })
   if (!attachment || (attachment.messageId === null && attachment.uploaderId !== userId)) {
@@ -41,7 +43,7 @@ export default (server: JsonSchemaFastifyInstance) => {
   server.route({
     method: "POST",
     url: "/attachments/download-url",
-    config: { security: requireRole(USER_ROLE.DEPARTMENT_MEMBER, USER_ROLE.DEPARTMENT_ADMIN) },
+    config: { security: requireRole(USER_ROLE.DEPARTMENT_MEMBER, USER_ROLE.DEPARTMENT_ADMIN, USER_ROLE.ISSUE_SHARED) },
     schema: {
       tags: ["issues"],
       operationId: "getIssueAttachmentDownloadUrl",
@@ -73,7 +75,7 @@ export default (server: JsonSchemaFastifyInstance) => {
       if (!departmentId) {
         return reply.status(404).send({ message: `Attachment ${attachmentId} not found` })
       }
-      const result = await getIssueAttachmentDownloadUrl({ userId: req.user?.id ?? 0, departmentId, attachmentId })
+      const result = await getIssueAttachmentDownloadUrl({ userId: req.user?.id ?? 0, departmentId, issueId: handler.targetIssueId, attachmentId })
       if (result.error) {
         return reply.status(result.error.status).send({ message: result.error.message })
       }

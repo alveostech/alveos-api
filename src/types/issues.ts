@@ -70,6 +70,9 @@ export enum ISSUE_EVENT_KIND {
   CHECKLIST_ITEM_ADDED = "CHECKLIST_ITEM_ADDED",
   CHECKLIST_ITEM_UPDATED = "CHECKLIST_ITEM_UPDATED",
   FIELD_VALUE_CHANGED = "FIELD_VALUE_CHANGED",
+  SHARED = "SHARED",
+  UNSHARED = "UNSHARED",
+  DEPARTMENT_CHANGED = "DEPARTMENT_CHANGED",
 }
 
 /**
@@ -92,6 +95,10 @@ export type IssueEventPayloads = {
   }
   // `to` is what the field holds after the change: text, a date or option ids, null once cleared
   [ISSUE_EVENT_KIND.FIELD_VALUE_CHANGED]: { fieldId: number, to: string | number[] | null }
+  [ISSUE_EVENT_KIND.SHARED]: { userId: number }
+  [ISSUE_EVENT_KIND.UNSHARED]: { userId: number }
+  // `fromKey` is the issue's key before the move, e.g. SUP-12
+  [ISSUE_EVENT_KIND.DEPARTMENT_CHANGED]: { fromDepartmentId: number, toDepartmentId: number, fromKey: string }
 }
 
 export type IssueEventPayload = IssueEventPayloads[ISSUE_EVENT_KIND]

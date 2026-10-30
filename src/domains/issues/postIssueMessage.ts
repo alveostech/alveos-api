@@ -88,7 +88,7 @@ export default (server: JsonSchemaFastifyInstance) => {
   server.route({
     method: "POST",
     url: "/messages/post",
-    config: { security: requireRole(USER_ROLE.DEPARTMENT_MEMBER, USER_ROLE.DEPARTMENT_ADMIN) },
+    config: { security: requireRole(USER_ROLE.DEPARTMENT_MEMBER, USER_ROLE.DEPARTMENT_ADMIN, USER_ROLE.ISSUE_SHARED) },
     schema: {
       tags: ["issues"],
       operationId: "postIssueMessage",

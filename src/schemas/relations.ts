@@ -142,6 +142,28 @@ const relations = defineRelations(schemas, r => ({
       from: r.issuesTable.id,
       to: r.issueFieldValuesTable.issueId,
     }),
+    shares: r.many.issueSharesTable({
+      from: r.issuesTable.id,
+      to: r.issueSharesTable.issueId,
+    }),
+  },
+  issueSharesTable: {
+    issue: r.one.issuesTable({
+      from: r.issueSharesTable.issueId,
+      to: r.issuesTable.id,
+      optional: false,
+    }),
+    user: r.one.usersTable({
+      from: r.issueSharesTable.userId,
+      to: r.usersTable.id,
+      optional: false,
+      alias: "issueShareUser",
+    }),
+    sharedBy: r.one.usersTable({
+      from: r.issueSharesTable.sharedById,
+      to: r.usersTable.id,
+      alias: "issueShareSharedBy",
+    }),
   },
   customFieldsTable: {
     department: r.one.departmentsTable({

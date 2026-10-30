@@ -13,11 +13,13 @@ export type HandlerTarget = {
   targetDepartmentId?: number
   /** Stands for the issue's department, for callers that only know the issue (e.g. a link to it). */
   targetIssueId?: number
+  /** The issue the request acts on, from `body.issueId`: `ISSUE_SHARED` needs it to be the target. */
+  actsOnIssueId?: number
 }
 
 const getHandlerTarget = (req: FastifyRequest): HandlerTarget => {
-  const body = req.body as { handler?: HandlerTarget } | undefined
-  return body?.handler ?? {}
+  const body = req.body as { handler?: HandlerTarget, issueId?: number } | undefined
+  return { ...body?.handler, actsOnIssueId: body?.issueId }
 }
 
 // A blocked membership grants no organization or department role.
@@ -60,6 +62,19 @@ async function isDepartmentAdmin(userId: number, departmentId: number): Promise<
   }
 
   return isOrganizationAdmin(userId, department.organizationId)
+}
+
+/** Whether the user can reach a department's issues: a member, or an admin (org admins included). */
+export const hasDepartmentAccess = async(userId: number, departmentId: number) =>
+  await isDepartmentMember(userId, departmentId) || await isDepartmentAdmin(userId, departmentId)
+
+/** Whether the issue was shared with the user, who must still be in its organization, unblocked. */
+async function isIssueShared(userId: number, issueId: number): Promise<boolean> {
+  const [share] = await service("issueShares").list({
+    where: { issueId, userId, issue: { department: { organization: { organizationUsers: { userId, blocked: false } } } } },
+    limit: 1,
+  })
+  return !!share
 }
 
 /**
@@ -109,6 +124,13 @@ async function getUserRoles(user: UserSchema, target: HandlerTarget): Promise<US
     if (await isDepartmentAdmin(user.id, departmentId)) {
       roles.push(USER_ROLE.DEPARTMENT_ADMIN)
     }
+  }
+
+  // Only for the shared issue itself: routes look the issue up by `body.issueId` inside the
+  // department the handler resolved to, so any other id there would open the department's issues.
+  const { targetIssueId, actsOnIssueId = targetIssueId } = target
+  if (targetIssueId && actsOnIssueId === targetIssueId && await isIssueShared(user.id, targetIssueId)) {
+    roles.push(USER_ROLE.ISSUE_SHARED)
   }
 
   return roles

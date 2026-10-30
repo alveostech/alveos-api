@@ -11,4 +11,6 @@ export enum USER_ROLE {
   DEPARTMENT_ADMIN = "DEPARTMENT_ADMIN",
   ORGANIZATION_MEMBER = "ORGANIZATION_MEMBER",
   DEPARTMENT_MEMBER = "DEPARTMENT_MEMBER",
+  /** The issue was shared with the user: read and comment only. See `getUserRoles`. */
+  ISSUE_SHARED = "ISSUE_SHARED",
 }

@@ -100,6 +100,11 @@ const serviceConfigs = {
     pk: (id: number) => ({ id }),
     defaultOrder: ["position", "id"],
   }),
+  issueShares: CrudMixin({
+    target: "issueSharesTable",
+    pk: (id: number) => ({ id }),
+    defaultOrder: ["creationTimestamp", "id"],
+  }),
   issueFieldValues: CrudMixin({
     target: "issueFieldValuesTable",
     pk: (id: number) => ({ id }),
