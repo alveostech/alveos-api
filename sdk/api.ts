@@ -4332,7 +4332,7 @@ export class Api<
           | "-updateTimestamp";
         /** @maxItems 20 */
         filters?: {
-          /** @pattern ^(status|statusKind|type|assignee|priority|label|due|title|custom:\d+)$ */
+          /** @pattern ^(department|status|statusKind|type|assignee|priority|label|due|title|custom:\d+)$ */
           field: string;
           operator:
             | "IS_ANY_OF"
@@ -4475,6 +4475,181 @@ export class Api<
      * No description
      *
      * @tags issues
+     * @name ListOrganizationIssues
+     * @summary List the issues I can open in an organization, across its departments
+     * @request POST:/issues/list-by-organization
+     */
+    listOrganizationIssues: (
+      data: {
+        handler: {
+          targetOrganizationId: number;
+        };
+        page?: number;
+        nItems?: number;
+        sorter?:
+          | "number"
+          | "-number"
+          | "priority"
+          | "-priority"
+          | "due"
+          | "-due"
+          | "openedAt"
+          | "-openedAt"
+          | "updateTimestamp"
+          | "-updateTimestamp";
+        /** @maxItems 20 */
+        filters?: {
+          field:
+            | "department"
+            | "status"
+            | "statusKind"
+            | "type"
+            | "assignee"
+            | "priority"
+            | "label"
+            | "due"
+            | "title";
+          operator:
+            | "IS_ANY_OF"
+            | "IS_NONE_OF"
+            | "CONTAINS"
+            | "BEFORE"
+            | "AFTER"
+            | "BETWEEN";
+          /**
+           * @maxItems 100
+           * @minItems 1
+           */
+          values: string[];
+        }[];
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          items: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            departmentId: number;
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            number: number;
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            typeId: number;
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            statusId: number;
+            priority: "URGENT" | "HIGH" | "MEDIUM" | "LOW";
+            assigneeId: number | null;
+            creatorId: number | null;
+            /** @maxLength 255 */
+            title: string;
+            due: null | string;
+            labels: string[];
+            requesterName: string | null;
+            channel: "INTERNAL" | "PUBLIC_PAGE" | "EMAIL";
+            openedAt: any;
+            updateTimestamp: any;
+            closedAt: null;
+            key: string;
+            department: {
+              /**
+               * @min -2147483648
+               * @max 2147483647
+               */
+              id: number;
+              /** @maxLength 255 */
+              name: string;
+            };
+            type: {
+              /**
+               * @min -2147483648
+               * @max 2147483647
+               */
+              id: number;
+              /** @maxLength 255 */
+              name: string;
+              color:
+                | "ZINC"
+                | "RED"
+                | "ORANGE"
+                | "AMBER"
+                | "GREEN"
+                | "CYAN"
+                | "BLUE"
+                | "VIOLET";
+            };
+            status: {
+              /**
+               * @min -2147483648
+               * @max 2147483647
+               */
+              id: number;
+              /** @maxLength 255 */
+              name: string;
+              kind: "OPEN" | "WAITING" | "DONE";
+            };
+            assignee: {
+              /**
+               * @min -2147483648
+               * @max 2147483647
+               */
+              id: number;
+              /** @maxLength 255 */
+              name: string;
+              avatarColor:
+                | "BLUE"
+                | "CYAN"
+                | "VIOLET"
+                | "PINK"
+                | "EMERALD"
+                | "ORANGE"
+                | "SKY"
+                | "PURPLE";
+            } | null;
+            checklist: {
+              done: number;
+              total: number;
+            };
+            sharedWith: number;
+          }[];
+          pagination: {
+            page: number;
+            totalPages: number;
+            totalItems: number;
+            nItems: number;
+          };
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/issues/list-by-organization`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags issues
      * @name ListMyIssues
      * @summary List the issues assigned to me, across my departments
      * @request POST:/issues/list-mine
@@ -4497,6 +4672,7 @@ export class Api<
         /** @maxItems 20 */
         filters?: {
           field:
+            | "department"
             | "status"
             | "statusKind"
             | "type"
@@ -5895,6 +6071,22 @@ export class Api<
       data: {
         page?: number;
         nItems?: number;
+        /** @maxItems 20 */
+        filters?: {
+          field: "department" | "priority";
+          operator:
+            | "IS_ANY_OF"
+            | "IS_NONE_OF"
+            | "CONTAINS"
+            | "BEFORE"
+            | "AFTER"
+            | "BETWEEN";
+          /**
+           * @maxItems 100
+           * @minItems 1
+           */
+          values: string[];
+        }[];
       },
       params: RequestParams = {},
     ) =>
@@ -5927,7 +6119,9 @@ export class Api<
             nItems: number;
           };
         },
-        any
+        {
+          message: string;
+        }
       >({
         path: `/issues/checklist/list-mine`,
         method: "POST",
