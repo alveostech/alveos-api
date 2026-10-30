@@ -1,5 +1,6 @@
 import { issueDetailSchema } from "./schema"
 import { ISSUE_WITH, issueHandlerSchema, toListItem } from "./issues"
+import { MESSAGE_WITH } from "./conversation"
 import { messageSchema } from "$domains/issueStatuses/statuses"
 import { JsonSchemaFastifyInstance } from "$types"
 import { ISSUE_EVENT_KIND, type IssueEventPayloads } from "$types/issues"
@@ -57,6 +58,11 @@ export const getIssue = async({ departmentId, issueId }: { departmentId: number,
         with: { actor: { columns: PERSON_COLUMNS } },
         orderBy: { creationTimestamp: "asc", id: "asc" },
       },
+      messages: {
+        columns: { id: true, body: true, internal: true, creationTimestamp: true },
+        with: MESSAGE_WITH,
+        orderBy: { creationTimestamp: "asc", id: "asc" },
+      },
     },
   })
   if (!issue) {
@@ -68,6 +74,7 @@ export const getIssue = async({ departmentId, issueId }: { departmentId: number,
     description: issue.description,
     creator: issue.creator,
     events: issue.events,
+    messages: issue.messages,
     refs: await eventRefs(issue.events),
   })
 }
@@ -80,7 +87,7 @@ export default (server: JsonSchemaFastifyInstance) => {
     schema: {
       tags: ["issues"],
       operationId: "getIssue",
-      summary: "Get an issue with its description and activity log",
+      summary: "Get an issue with its description, activity log and messages",
       body: {
         type: "object",
         properties: {

@@ -1,5 +1,8 @@
 import { issuesTable } from "$schemas/IssuesTable"
 import { issueEventsTable } from "$schemas/IssueEventsTable"
+import { issueAttachmentsTable } from "$schemas/IssueAttachmentsTable"
+import { issueMentionsTable } from "$schemas/IssueMentionsTable"
+import { issueMessagesTable } from "$schemas/IssueMessagesTable"
 import { issueStatusesTable } from "$schemas/IssueStatusesTable"
 import { issueTypesTable } from "$schemas/IssueTypesTable"
 import { departmentsTable } from "$schemas/DepartmentsTable"
@@ -29,6 +32,41 @@ const issueEventZod = selectSchema(issueEventsTable).omit({ issueId: true, actor
 
 export const issueEventSchema = zodToJsonSchema("issueEventSchema", issueEventZod)
 
+// a file sent with a message; downloaded through getIssueAttachmentDownloadUrl
+const issueAttachmentZod = selectSchema(issueAttachmentsTable).pick({
+  id: true,
+  fileName: true,
+  mimeType: true,
+  size: true,
+  creationTimestamp: true,
+})
+
+export const issueAttachmentSchema = zodToJsonSchema("issueAttachmentSchema", issueAttachmentZod)
+
+// a reply or an internal note, with its author and files
+const issueMessageZod = selectSchema(issueMessagesTable).omit({ issueId: true, authorId: true }).extend({
+  author: personSchema.nullable(),
+  attachments: z.array(issueAttachmentZod),
+})
+
+export const issueMessageSchema = zodToJsonSchema("issueMessageSchema", issueMessageZod)
+
+// a message that mentioned the user, as their Mentions list shows it
+export const issueMentionSchema = zodToJsonSchema(
+  "issueMentionSchema",
+  selectSchema(issueMentionsTable).pick({ id: true, readTimestamp: true, creationTimestamp: true }).extend({
+    issue: selectSchema(issuesTable).pick({ id: true, title: true }).extend({
+      key: z.string(),
+      department: selectSchema(departmentsTable).pick({ id: true, name: true }),
+    }),
+    message: selectSchema(issueMessagesTable).pick({ id: true, internal: true }).extend({
+      // the first words of its body
+      excerpt: z.string(),
+      author: personSchema.nullable(),
+    }),
+  }),
+)
+
 // everything the issue page shows; events refer to statuses and people by id, resolved in `refs`
 export const issueDetailSchema = zodToJsonSchema(
   "issueDetailSchema",
@@ -36,6 +74,8 @@ export const issueDetailSchema = zodToJsonSchema(
     description: z.string(),
     creator: personSchema.nullable(),
     events: z.array(issueEventZod),
+    // oldest first
+    messages: z.array(issueMessageZod),
     refs: z.object({
       statuses: z.array(selectSchema(issueStatusesTable).pick({ id: true, name: true, kind: true })),
       people: z.array(personSchema),
@@ -43,4 +83,11 @@ export const issueDetailSchema = zodToJsonSchema(
   }),
 )
 
-export const schemas = [issueListItemSchema, issueEventSchema, issueDetailSchema]
+export const schemas = [
+  issueListItemSchema,
+  issueEventSchema,
+  issueAttachmentSchema,
+  issueMessageSchema,
+  issueMentionSchema,
+  issueDetailSchema,
+]

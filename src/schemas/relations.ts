@@ -135,6 +135,7 @@ const relations = defineRelations(schemas, r => ({
     issue: r.one.issuesTable({
       from: r.issueMessagesTable.issueId,
       to: r.issuesTable.id,
+      optional: false,
     }),
     author: r.one.usersTable({
       from: r.issueMessagesTable.authorId,
@@ -153,10 +154,12 @@ const relations = defineRelations(schemas, r => ({
     message: r.one.issueMessagesTable({
       from: r.issueMentionsTable.messageId,
       to: r.issueMessagesTable.id,
+      optional: false,
     }),
     issue: r.one.issuesTable({
       from: r.issueMentionsTable.issueId,
       to: r.issuesTable.id,
+      optional: false,
     }),
     user: r.one.usersTable({
       from: r.issueMentionsTable.userId,
@@ -167,6 +170,7 @@ const relations = defineRelations(schemas, r => ({
     issue: r.one.issuesTable({
       from: r.issueAttachmentsTable.issueId,
       to: r.issuesTable.id,
+      optional: false,
     }),
     message: r.one.issueMessagesTable({
       from: r.issueAttachmentsTable.messageId,

@@ -6,6 +6,12 @@ import registerListDepartmentIssueLabelsRoute from "./listDepartmentIssueLabels"
 import registerGetIssueRoute from "./getIssue"
 import registerCreateIssueRoute from "./createIssue"
 import registerUpdateIssueRoute from "./updateIssue"
+import registerPostIssueMessageRoute from "./postIssueMessage"
+import registerCreateIssueAttachmentRoute from "./createIssueAttachment"
+import registerConfirmIssueAttachmentUploadRoute from "./confirmIssueAttachmentUpload"
+import registerGetIssueAttachmentDownloadUrlRoute from "./getIssueAttachmentDownloadUrl"
+import registerListMyMentionsRoute from "./listMyMentions"
+import registerMarkMentionsReadRoute from "./markMentionsRead"
 
 const prefix = "/issues"
 
@@ -19,5 +25,11 @@ export default (server: JsonSchemaFastifyInstance) => {
     registerGetIssueRoute(instance)
     registerCreateIssueRoute(instance)
     registerUpdateIssueRoute(instance)
+    registerPostIssueMessageRoute(instance)
+    registerCreateIssueAttachmentRoute(instance)
+    registerConfirmIssueAttachmentUploadRoute(instance)
+    registerGetIssueAttachmentDownloadUrlRoute(instance)
+    registerListMyMentionsRoute(instance)
+    registerMarkMentionsReadRoute(instance)
   }, { prefix })
 }
