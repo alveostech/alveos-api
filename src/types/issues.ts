@@ -45,6 +45,12 @@ export enum ISSUE_CHANNEL {
   EMAIL = "EMAIL",
 }
 
+/** Where an issue attachment's upload stands: declared, or its file found in storage. */
+export enum ISSUE_ATTACHMENT_STATUS {
+  PENDING = "PENDING",
+  READY = "READY",
+}
+
 /** One line of an issue's activity log. */
 export enum ISSUE_EVENT_KIND {
   CREATED = "CREATED",

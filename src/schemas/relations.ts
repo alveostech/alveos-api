@@ -126,6 +126,56 @@ const relations = defineRelations(schemas, r => ({
       from: r.issuesTable.id,
       to: r.issueEventsTable.issueId,
     }),
+    messages: r.many.issueMessagesTable({
+      from: r.issuesTable.id,
+      to: r.issueMessagesTable.issueId,
+    }),
+  },
+  issueMessagesTable: {
+    issue: r.one.issuesTable({
+      from: r.issueMessagesTable.issueId,
+      to: r.issuesTable.id,
+    }),
+    author: r.one.usersTable({
+      from: r.issueMessagesTable.authorId,
+      to: r.usersTable.id,
+    }),
+    attachments: r.many.issueAttachmentsTable({
+      from: r.issueMessagesTable.id,
+      to: r.issueAttachmentsTable.messageId,
+    }),
+    mentions: r.many.issueMentionsTable({
+      from: r.issueMessagesTable.id,
+      to: r.issueMentionsTable.messageId,
+    }),
+  },
+  issueMentionsTable: {
+    message: r.one.issueMessagesTable({
+      from: r.issueMentionsTable.messageId,
+      to: r.issueMessagesTable.id,
+    }),
+    issue: r.one.issuesTable({
+      from: r.issueMentionsTable.issueId,
+      to: r.issuesTable.id,
+    }),
+    user: r.one.usersTable({
+      from: r.issueMentionsTable.userId,
+      to: r.usersTable.id,
+    }),
+  },
+  issueAttachmentsTable: {
+    issue: r.one.issuesTable({
+      from: r.issueAttachmentsTable.issueId,
+      to: r.issuesTable.id,
+    }),
+    message: r.one.issueMessagesTable({
+      from: r.issueAttachmentsTable.messageId,
+      to: r.issueMessagesTable.id,
+    }),
+    uploader: r.one.usersTable({
+      from: r.issueAttachmentsTable.uploaderId,
+      to: r.usersTable.id,
+    }),
   },
   issueEventsTable: {
     issue: r.one.issuesTable({

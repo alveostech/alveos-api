@@ -65,6 +65,21 @@ const serviceConfigs = {
     pk: (id: number) => ({ id }),
     defaultOrder: ["creationTimestamp", "id"],
   }),
+  issueMessages: CrudMixin({
+    target: "issueMessagesTable",
+    pk: (id: number) => ({ id }),
+    defaultOrder: ["creationTimestamp", "id"],
+  }),
+  issueMentions: CrudMixin({
+    target: "issueMentionsTable",
+    pk: (id: number) => ({ id }),
+    defaultOrder: ["-creationTimestamp", "-id"],
+  }),
+  issueAttachments: CrudMixin({
+    target: "issueAttachmentsTable",
+    pk: (id: number) => ({ id }),
+    defaultOrder: ["creationTimestamp", "id"],
+  }),
 }
 
 export default serviceConfigs
