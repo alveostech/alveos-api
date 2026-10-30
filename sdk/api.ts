@@ -584,6 +584,126 @@ export interface IssueEventSchema {
   } | null;
 }
 
+export interface IssueAttachmentSchema {
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  id: number;
+  /** @maxLength 255 */
+  fileName: string;
+  /** @maxLength 255 */
+  mimeType: string;
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  size: number;
+  creationTimestamp: any;
+}
+
+export interface IssueMessageSchema {
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  id: number;
+  body: string;
+  internal: boolean;
+  creationTimestamp: any;
+  author: {
+    /**
+     * @min -2147483648
+     * @max 2147483647
+     */
+    id: number;
+    /** @maxLength 255 */
+    name: string;
+    avatarColor:
+      | "BLUE"
+      | "CYAN"
+      | "VIOLET"
+      | "PINK"
+      | "EMERALD"
+      | "ORANGE"
+      | "SKY"
+      | "PURPLE";
+  } | null;
+  attachments: {
+    /**
+     * @min -2147483648
+     * @max 2147483647
+     */
+    id: number;
+    /** @maxLength 255 */
+    fileName: string;
+    /** @maxLength 255 */
+    mimeType: string;
+    /**
+     * @min -2147483648
+     * @max 2147483647
+     */
+    size: number;
+    creationTimestamp: any;
+  }[];
+}
+
+export interface IssueMentionSchema {
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  id: number;
+  readTimestamp: null;
+  creationTimestamp: any;
+  issue: {
+    /**
+     * @min -2147483648
+     * @max 2147483647
+     */
+    id: number;
+    /** @maxLength 255 */
+    title: string;
+    key: string;
+    department: {
+      /**
+       * @min -2147483648
+       * @max 2147483647
+       */
+      id: number;
+      /** @maxLength 255 */
+      name: string;
+    };
+  };
+  message: {
+    /**
+     * @min -2147483648
+     * @max 2147483647
+     */
+    id: number;
+    internal: boolean;
+    excerpt: string;
+    author: {
+      /**
+       * @min -2147483648
+       * @max 2147483647
+       */
+      id: number;
+      /** @maxLength 255 */
+      name: string;
+      avatarColor:
+        | "BLUE"
+        | "CYAN"
+        | "VIOLET"
+        | "PINK"
+        | "EMERALD"
+        | "ORANGE"
+        | "SKY"
+        | "PURPLE";
+    } | null;
+  };
+}
+
 export interface IssueDetailSchema {
   /**
    * @min -2147483648
@@ -730,6 +850,51 @@ export interface IssueDetailSchema {
         | "SKY"
         | "PURPLE";
     } | null;
+  }[];
+  messages: {
+    /**
+     * @min -2147483648
+     * @max 2147483647
+     */
+    id: number;
+    body: string;
+    internal: boolean;
+    creationTimestamp: any;
+    author: {
+      /**
+       * @min -2147483648
+       * @max 2147483647
+       */
+      id: number;
+      /** @maxLength 255 */
+      name: string;
+      avatarColor:
+        | "BLUE"
+        | "CYAN"
+        | "VIOLET"
+        | "PINK"
+        | "EMERALD"
+        | "ORANGE"
+        | "SKY"
+        | "PURPLE";
+    } | null;
+    attachments: {
+      /**
+       * @min -2147483648
+       * @max 2147483647
+       */
+      id: number;
+      /** @maxLength 255 */
+      fileName: string;
+      /** @maxLength 255 */
+      mimeType: string;
+      /**
+       * @min -2147483648
+       * @max 2147483647
+       */
+      size: number;
+      creationTimestamp: any;
+    }[];
   }[];
   refs: {
     statuses: {
@@ -3567,7 +3732,7 @@ export class Api<
      *
      * @tags issues
      * @name GetIssue
-     * @summary Get an issue with its description and activity log
+     * @summary Get an issue with its description, activity log and messages
      * @request POST:/issues/get
      */
     getIssue: (
@@ -3727,6 +3892,51 @@ export class Api<
                 | "SKY"
                 | "PURPLE";
             } | null;
+          }[];
+          messages: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            body: string;
+            internal: boolean;
+            creationTimestamp: any;
+            author: {
+              /**
+               * @min -2147483648
+               * @max 2147483647
+               */
+              id: number;
+              /** @maxLength 255 */
+              name: string;
+              avatarColor:
+                | "BLUE"
+                | "CYAN"
+                | "VIOLET"
+                | "PINK"
+                | "EMERALD"
+                | "ORANGE"
+                | "SKY"
+                | "PURPLE";
+            } | null;
+            attachments: {
+              /**
+               * @min -2147483648
+               * @max 2147483647
+               */
+              id: number;
+              /** @maxLength 255 */
+              fileName: string;
+              /** @maxLength 255 */
+              mimeType: string;
+              /**
+               * @min -2147483648
+               * @max 2147483647
+               */
+              size: number;
+              creationTimestamp: any;
+            }[];
           }[];
           refs: {
             statuses: {
@@ -4038,6 +4248,364 @@ export class Api<
         }
       >({
         path: `/issues/update`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags issues
+     * @name PostIssueMessage
+     * @summary Post a reply or an internal note on an issue, with mentions and attachments
+     * @request POST:/issues/messages/post
+     */
+    postIssueMessage: (
+      data: {
+        handler: {
+          targetDepartmentId?: number;
+          targetIssueId?: number;
+        };
+        issueId: number;
+        /**
+         * @maxLength 20000
+         * @pattern \S
+         */
+        body: string;
+        internal: boolean;
+        /** @maxItems 50 */
+        mentionedUserIds?: number[];
+        /** @maxItems 10 */
+        attachmentIds?: number[];
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          id: number;
+          body: string;
+          internal: boolean;
+          creationTimestamp: any;
+          author: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+            avatarColor:
+              | "BLUE"
+              | "CYAN"
+              | "VIOLET"
+              | "PINK"
+              | "EMERALD"
+              | "ORANGE"
+              | "SKY"
+              | "PURPLE";
+          } | null;
+          attachments: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            fileName: string;
+            /** @maxLength 255 */
+            mimeType: string;
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            size: number;
+            creationTimestamp: any;
+          }[];
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/issues/messages/post`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description PUT the file to `uploadUrl` with the same `Content-Type`, call `confirmIssueAttachmentUpload`, then post a message with its id in `attachmentIds`.
+     *
+     * @tags issues
+     * @name CreateIssueAttachment
+     * @summary Create a pending attachment on an issue and get the URL to upload its file to
+     * @request POST:/issues/attachments/create
+     */
+    createIssueAttachment: (
+      data: {
+        handler: {
+          targetDepartmentId?: number;
+          targetIssueId?: number;
+        };
+        issueId: number;
+        /**
+         * @maxLength 255
+         * @pattern \S
+         */
+        fileName: string;
+        mimeType:
+          | "application/pdf"
+          | "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+          | "text/plain"
+          | "text/markdown"
+          | "image/png"
+          | "image/jpeg"
+          | "image/gif"
+          | "image/webp";
+        /**
+         * @min 1
+         * @max 26214400
+         */
+        size: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          attachment: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            fileName: string;
+            /** @maxLength 255 */
+            mimeType: string;
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            size: number;
+            creationTimestamp: any;
+          };
+          uploadUrl: string;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/issues/attachments/create`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags issues
+     * @name ConfirmIssueAttachmentUpload
+     * @summary Mark an attachment as ready once its file has been uploaded
+     * @request POST:/issues/attachments/confirm-upload
+     */
+    confirmIssueAttachmentUpload: (
+      data: {
+        handler: {
+          targetDepartmentId?: number;
+          targetIssueId?: number;
+        };
+        attachmentId: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          id: number;
+          /** @maxLength 255 */
+          fileName: string;
+          /** @maxLength 255 */
+          mimeType: string;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          size: number;
+          creationTimestamp: any;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/issues/attachments/confirm-upload`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags issues
+     * @name GetIssueAttachmentDownloadUrl
+     * @summary Get a short-lived URL to download an attachment's file
+     * @request POST:/issues/attachments/download-url
+     */
+    getIssueAttachmentDownloadUrl: (
+      data: {
+        handler: {
+          targetDepartmentId?: number;
+          targetIssueId?: number;
+        };
+        attachmentId: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          url: string;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/issues/attachments/download-url`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags issues
+     * @name ListMyMentions
+     * @summary List the messages that mentioned me, newest first
+     * @request POST:/issues/mentions/list-mine
+     */
+    listMyMentions: (
+      data: {
+        page?: number;
+        nItems?: number;
+        unread?: boolean;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          items: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            readTimestamp: null;
+            creationTimestamp: any;
+            issue: {
+              /**
+               * @min -2147483648
+               * @max 2147483647
+               */
+              id: number;
+              /** @maxLength 255 */
+              title: string;
+              key: string;
+              department: {
+                /**
+                 * @min -2147483648
+                 * @max 2147483647
+                 */
+                id: number;
+                /** @maxLength 255 */
+                name: string;
+              };
+            };
+            message: {
+              /**
+               * @min -2147483648
+               * @max 2147483647
+               */
+              id: number;
+              internal: boolean;
+              excerpt: string;
+              author: {
+                /**
+                 * @min -2147483648
+                 * @max 2147483647
+                 */
+                id: number;
+                /** @maxLength 255 */
+                name: string;
+                avatarColor:
+                  | "BLUE"
+                  | "CYAN"
+                  | "VIOLET"
+                  | "PINK"
+                  | "EMERALD"
+                  | "ORANGE"
+                  | "SKY"
+                  | "PURPLE";
+              } | null;
+            };
+          }[];
+          pagination: {
+            page: number;
+            totalPages: number;
+            totalItems: number;
+            nItems: number;
+          };
+          unreadCount: number;
+        },
+        any
+      >({
+        path: `/issues/mentions/list-mine`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags issues
+     * @name MarkMentionsRead
+     * @summary Mark some of my mentions as read
+     * @request POST:/issues/mentions/mark-read
+     */
+    markMentionsRead: (
+      data: {
+        /** @maxItems 100 */
+        mentionIds: number[];
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          updated: number;
+        },
+        any
+      >({
+        path: `/issues/mentions/mark-read`,
         method: "POST",
         body: data,
         type: ContentType.Json,

@@ -71,7 +71,7 @@ void describe("issue conversation", () => {
 
     const { data: detail } = await client.issues.getIssue({ handler, issueId: issue.id })
     assert.deepStrictEqual(detail.messages.map(message => [message.body, message.internal]), [["We're on it.", false], ["Toner?", true]])
-    assert.ok(new Date(detail.updateTimestamp).getTime() > new Date(issue.updateTimestamp).getTime(), "a message bumps the issue")
+    assert.ok(new Date(String(detail.updateTimestamp)).getTime() > new Date(String(issue.updateTimestamp)).getTime(), "a message bumps the issue")
 
     const blank = await client.issues.postIssueMessage({ handler, issueId: issue.id, body: "   ", internal: false })
     assert.strictEqual(blank.status, 400)
@@ -123,6 +123,7 @@ void describe("issue conversation", () => {
       assert.strictEqual(mine.items.length, 1)
       assert.strictEqual(mine.unreadCount, 1)
       const [mention] = mine.items
+      assert.ok(mention)
       assert.strictEqual(mention.message.id, posted.data.id)
       assert.strictEqual(mention.message.excerpt, "@Member can you restock the paper on floor 2?")
       assert.strictEqual(mention.issue.id, issue.id)
@@ -131,9 +132,9 @@ void describe("issue conversation", () => {
 
       assert.strictEqual((await client.issues.markMentionsRead({ mentionIds: [mention.id] })).data.updated, 1)
       assert.strictEqual((await client.issues.markMentionsRead({ mentionIds: [mention.id] })).data.updated, 0)
-      const { data: after } = await client.issues.listMyMentions({})
-      assert.strictEqual(after.unreadCount, 0)
-      assert.notStrictEqual(after.items[0].readTimestamp, null)
+      const { data: afterRead } = await client.issues.listMyMentions({})
+      assert.strictEqual(afterRead.unreadCount, 0)
+      assert.notStrictEqual(afterRead.items[0]?.readTimestamp, null)
       assert.strictEqual((await client.issues.listMyMentions({ unread: true })).data.items.length, 0)
     } finally {
       await loginAs(fixture.admin.email)
@@ -147,7 +148,7 @@ void describe("issue conversation", () => {
     await loginAs(fixture.member.email)
     let mentionId: number
     try {
-      mentionId = (await client.issues.listMyMentions({ unread: true })).data.items[0].id
+      mentionId = (await client.issues.listMyMentions({ unread: true })).data.items[0]?.id ?? 0
     } finally {
       await loginAs(fixture.admin.email)
     }
@@ -163,7 +164,7 @@ void describe("issue conversation", () => {
     assert.deepStrictEqual(posted.data.attachments.map(file => file.fileName), ["notes.txt"])
 
     const { data: detail } = await client.issues.getIssue({ handler, issueId: issue.id })
-    assert.strictEqual(detail.messages[0].attachments[0].id, attachment.id)
+    assert.strictEqual(detail.messages[0]?.attachments[0]?.id, attachment.id)
 
     const download = await client.issues.getIssueAttachmentDownloadUrl({ handler, attachmentId: attachment.id })
     assert.strictEqual(download.status, 200)
