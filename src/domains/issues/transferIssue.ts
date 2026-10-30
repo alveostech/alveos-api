@@ -60,11 +60,11 @@ export const transferIssue = async({ actorId, departmentId, issueId, toDepartmen
     return fail(400, "This department has no status for the issue")
   }
 
-  const keepAssignee = issue.assigneeId !== null && (await isAssignable(toDepartmentId, issue.assigneeId))
+  const keepAssignee = issue.assigneeId !== null && (await isAssignable(toDepartmentId, issue.assigneeId, issue.projectId))
   const checklistOwners = await issueChecklistItemsService.list({ where: { issueId, assigneeId: { isNotNull: true } }, columns: { id: true, assigneeId: true } })
   const staleOwnerItems: number[] = []
   for (const item of checklistOwners) {
-    if (item.assigneeId !== null && !(await isAssignable(toDepartmentId, item.assigneeId))) {
+    if (item.assigneeId !== null && !(await isAssignable(toDepartmentId, item.assigneeId, issue.projectId))) {
       staleOwnerItems.push(item.id)
     }
   }

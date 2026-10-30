@@ -10,6 +10,7 @@ import { issueMessagesTable } from "$schemas/IssueMessagesTable"
 import { issueStatusesTable } from "$schemas/IssueStatusesTable"
 import { issueTypesTable } from "$schemas/IssueTypesTable"
 import { departmentsTable } from "$schemas/DepartmentsTable"
+import { projectsTable } from "$schemas/ProjectsTable"
 import { usersTable } from "$schemas/UsersTable"
 import { selectSchema, zodToJsonSchema } from "$utils/drizzle/jsonSchema"
 import { z } from "zod"
@@ -21,6 +22,7 @@ const issueListItemZod = selectSchema(issuesTable).omit({ description: true }).e
   // <department issuePrefix>-<number>, e.g. SUP-12
   key: z.string(),
   department: selectSchema(departmentsTable).pick({ id: true, name: true }),
+  project: selectSchema(projectsTable).pick({ id: true, name: true }).nullable(),
   type: selectSchema(issueTypesTable).pick({ id: true, name: true, color: true }),
   status: selectSchema(issueStatusesTable).pick({ id: true, name: true, kind: true }),
   assignee: personSchema.nullable(),
@@ -160,8 +162,8 @@ export const issueDetailSchema = zodToJsonSchema(
     checklistItems: z.array(issueChecklistItemZod),
     // in the order the type shows them
     fields: z.array(issueFieldZod),
-    // the caller's access: SHARED means read and comment only
-    access: z.enum(["DEPARTMENT", "SHARED"]),
+    // the caller's access: SHARED means read and comment only; PROJECT edits it, but can't share or move it
+    access: z.enum(["DEPARTMENT", "PROJECT", "SHARED"]),
     // people outside the department who can see it
     sharedWithPeople: z.array(personSchema),
     refs: z.object({
@@ -169,6 +171,7 @@ export const issueDetailSchema = zodToJsonSchema(
       people: z.array(personSchema),
       fields: z.array(selectSchema(customFieldsTable).pick({ id: true, name: true }).extend({ options: z.array(fieldOptionZod) })),
       departments: z.array(selectSchema(departmentsTable).pick({ id: true, name: true })),
+      projects: z.array(selectSchema(projectsTable).pick({ id: true, name: true })),
     }),
   }),
 )

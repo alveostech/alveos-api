@@ -4,11 +4,13 @@ import {
   LABEL_SCHEMA,
   PRIORITY_SCHEMA,
   checklistCounts,
+  canUseProject,
   closedAtFor,
   findIssueInDepartment,
   isAssignable,
   issueAssigneeError,
   issueHandlerSchema,
+  issueProjectError,
   recordEvents,
   toListItem,
 } from "./issues"
@@ -38,12 +40,14 @@ type UpdateIssueInput = {
   /** YYYY-MM-DD, `null` clears it. */
   due?: string | null
   labels?: string[]
+  /** `null` takes it out of its project. */
+  projectId?: number | null
 }
 
 const sameLabels = (a: string[], b: string[]) => a.length === b.length && a.every(label => b.includes(label))
 
 /** Changes an issue's properties (only the ones given), logging each change; shared by the route and the MCP tool. */
-export const updateIssue = async({ actorId, departmentId, issueId, statusId, priority, assigneeId, due, labels: rawLabels }: UpdateIssueInput) => {
+export const updateIssue = async({ actorId, departmentId, issueId, statusId, priority, assigneeId, due, labels: rawLabels, projectId }: UpdateIssueInput) => {
   const issue = await findIssueInDepartment(departmentId, issueId)
   if (!issue) {
     return fail(404, `Issue ${issueId} not found`)
@@ -65,8 +69,15 @@ export const updateIssue = async({ actorId, departmentId, issueId, statusId, pri
     changes.priority = priority
     events.push({ kind: ISSUE_EVENT_KIND.PRIORITY_CHANGED, payload: { from: issue.priority, to: priority } })
   }
+  if (projectId !== undefined && projectId !== issue.projectId) {
+    if (projectId !== null && !(await canUseProject(actorId, departmentId, projectId))) {
+      return fail(400, issueProjectError)
+    }
+    changes.projectId = projectId
+    events.push({ kind: ISSUE_EVENT_KIND.PROJECT_CHANGED, payload: { fromProjectId: issue.projectId, toProjectId: projectId } })
+  }
   if (assigneeId !== undefined && assigneeId !== issue.assigneeId) {
-    if (assigneeId !== null && !(await isAssignable(departmentId, assigneeId))) {
+    if (assigneeId !== null && !(await isAssignable(departmentId, assigneeId, projectId === undefined ? issue.projectId : projectId))) {
       return fail(400, issueAssigneeError)
     }
     changes.assigneeId = assigneeId
@@ -101,11 +112,11 @@ export default (server: JsonSchemaFastifyInstance) => {
   server.route({
     method: "POST",
     url: "/update",
-    config: { security: requireRole(USER_ROLE.DEPARTMENT_MEMBER, USER_ROLE.DEPARTMENT_ADMIN) },
+    config: { security: requireRole(USER_ROLE.DEPARTMENT_MEMBER, USER_ROLE.DEPARTMENT_ADMIN, USER_ROLE.PROJECT_ISSUE) },
     schema: {
       tags: ["issues"],
       operationId: "updateIssue",
-      summary: "Change an issue's status, priority, assignee, due date or labels",
+      summary: "Change an issue's status, priority, assignee, due date, labels or project",
       body: {
         type: "object",
         properties: {
@@ -116,6 +127,7 @@ export default (server: JsonSchemaFastifyInstance) => {
           assigneeId: { type: ["number", "null"] },
           due: DUE_SCHEMA,
           labels: { type: "array", maxItems: 20, items: LABEL_SCHEMA },
+          projectId: { type: ["number", "null"] },
         },
         required: ["handler", "issueId"],
       },

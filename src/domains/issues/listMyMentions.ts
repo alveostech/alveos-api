@@ -1,6 +1,7 @@
 import { issueMentionSchema } from "./schema"
 import { excerptOf } from "./conversation"
 import { JsonSchemaFastifyInstance } from "$types"
+import { issueInReachOf } from "$utils/auth/issueVisibility"
 import { requireAuth } from "$utils/auth/securityHook"
 import service from "$utils/service"
 
@@ -8,10 +9,10 @@ const issueMentionsService = service("issueMentions")
 
 const PERSON_COLUMNS = { id: true, name: true, avatarColor: true } as const
 
-/** Mentions of `userId` on issues of departments they still belong to (unblocked), like listMyIssues. */
+/** Mentions of `userId` on issues of departments and projects they still belong to (unblocked), like listMyIssues. */
 const myMentionsWhere = (userId: number) => ({
   userId,
-  issue: { department: { departmentUsers: { organizationUser: { userId, blocked: false } } } },
+  issue: issueInReachOf(userId),
 })
 
 /**

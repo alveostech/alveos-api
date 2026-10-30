@@ -37,7 +37,8 @@ export const postIssueMessage = async({
   mentionedUserIds = [],
   attachmentIds = [],
 }: PostIssueMessageInput) => {
-  if (!(await findIssueInDepartment(departmentId, issueId))) {
+  const issue = await findIssueInDepartment(departmentId, issueId)
+  if (!issue) {
     return fail(404, `Issue ${issueId} not found`)
   }
 
@@ -60,9 +61,9 @@ export const postIssueMessage = async({
 
   // mentioning yourself notifies nobody
   const mentioned = [...new Set(mentionedUserIds)].filter(userId => userId !== authorId)
-  const members = await Promise.all(mentioned.map(userId => isAssignable(departmentId, userId)))
+  const members = await Promise.all(mentioned.map(userId => isAssignable(departmentId, userId, issue.projectId)))
   if (members.includes(false)) {
-    return fail(400, "Only members of the issue's department can be mentioned")
+    return fail(400, "Only members of the issue's department or project can be mentioned")
   }
 
   const messageId = await transaction(async() => {
@@ -88,7 +89,7 @@ export default (server: JsonSchemaFastifyInstance) => {
   server.route({
     method: "POST",
     url: "/messages/post",
-    config: { security: requireRole(USER_ROLE.DEPARTMENT_MEMBER, USER_ROLE.DEPARTMENT_ADMIN, USER_ROLE.ISSUE_SHARED) },
+    config: { security: requireRole(USER_ROLE.DEPARTMENT_MEMBER, USER_ROLE.DEPARTMENT_ADMIN, USER_ROLE.ISSUE_SHARED, USER_ROLE.PROJECT_ISSUE) },
     schema: {
       tags: ["issues"],
       operationId: "postIssueMessage",

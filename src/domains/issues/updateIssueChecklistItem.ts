@@ -42,7 +42,8 @@ export const updateIssueChecklistItem = async({
   itemId,
   ...input
 }: UpdateIssueChecklistItemInput) => {
-  if (!(await findIssueInDepartment(departmentId, issueId))) {
+  const issue = await findIssueInDepartment(departmentId, issueId)
+  if (!issue) {
     return fail(404, `Issue ${issueId} not found`)
   }
   const item = await findChecklistItem(issueId, itemId)
@@ -61,7 +62,7 @@ export const updateIssueChecklistItem = async({
   }
   if (assigneeId !== (item.assignee?.id ?? null)) {
     // an owner who has since left the department can stay, but can't be picked again
-    if (assigneeId !== null && !(await isAssignable(departmentId, assigneeId))) {
+    if (assigneeId !== null && !(await isAssignable(departmentId, assigneeId, issue.projectId))) {
       return fail(400, checklistOwnerError)
     }
     changes.assigneeId = assigneeId
@@ -91,7 +92,7 @@ export default (server: JsonSchemaFastifyInstance) => {
   server.route({
     method: "POST",
     url: "/checklist/update",
-    config: { security: requireRole(USER_ROLE.DEPARTMENT_MEMBER, USER_ROLE.DEPARTMENT_ADMIN) },
+    config: { security: requireRole(USER_ROLE.DEPARTMENT_MEMBER, USER_ROLE.DEPARTMENT_ADMIN, USER_ROLE.PROJECT_ISSUE) },
     schema: {
       tags: ["issues"],
       operationId: "updateIssueChecklistItem",

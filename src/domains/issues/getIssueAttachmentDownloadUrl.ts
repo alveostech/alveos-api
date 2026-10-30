@@ -6,6 +6,7 @@ import { ISSUE_ATTACHMENT_STATUS } from "$types/issues"
 import { USER_ROLE } from "$types/roles"
 import { requireRole, resolveTargetDepartmentId } from "$utils/auth/securityHook"
 import { fail, ok } from "$utils/actionResult"
+import { issueVisibleTo } from "$utils/auth/issueVisibility"
 import service from "$utils/service"
 
 const issueAttachmentsService = service("issueAttachments")
@@ -24,7 +25,11 @@ export const getIssueAttachmentDownloadUrl = async({ userId, departmentId, issue
   attachmentId: number
 }) => {
   const [attachment] = await issueAttachmentsService.list({
-    where: { id: attachmentId, status: ISSUE_ATTACHMENT_STATUS.READY, issue: { departmentId, ...(issueId ? { id: issueId } : {}) } },
+    where: {
+      id: attachmentId,
+      status: ISSUE_ATTACHMENT_STATUS.READY,
+      issue: { departmentId, ...(issueId ? { id: issueId } : {}), ...issueVisibleTo(userId) },
+    },
     limit: 1,
   })
   if (!attachment || (attachment.messageId === null && attachment.uploaderId !== userId)) {
@@ -43,7 +48,7 @@ export default (server: JsonSchemaFastifyInstance) => {
   server.route({
     method: "POST",
     url: "/attachments/download-url",
-    config: { security: requireRole(USER_ROLE.DEPARTMENT_MEMBER, USER_ROLE.DEPARTMENT_ADMIN, USER_ROLE.ISSUE_SHARED) },
+    config: { security: requireRole(USER_ROLE.DEPARTMENT_MEMBER, USER_ROLE.DEPARTMENT_ADMIN, USER_ROLE.ISSUE_SHARED, USER_ROLE.PROJECT_ISSUE) },
     schema: {
       tags: ["issues"],
       operationId: "getIssueAttachmentDownloadUrl",

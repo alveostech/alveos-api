@@ -4,14 +4,15 @@ import { messageSchema } from "$domains/issueStatuses/statuses"
 import { issuesTable } from "$schemas/IssuesTable"
 import { JsonSchemaFastifyInstance } from "$types"
 import { USER_ROLE } from "$types/roles"
+import { issueInReachOf, issueVisibleTo } from "$utils/auth/issueVisibility"
 import { isOrganizationAdmin, requireRole } from "$utils/auth/securityHook"
 import type { StructuredFilter } from "$utils/drizzle/filters"
 import type { SortableField } from "$utils/drizzle/CrudMixin"
 
 /**
  * A page of the issues `userId` can open in an organization, without those waiting for triage. Its
- * admins reach every department; anyone else reaches their own (unblocked) and what was shared with
- * them. The scope comes from `userId`, never from the request. Shared by the route and the MCP tool.
+ * admins reach every department; anyone else reaches their own (unblocked), their projects and what
+ * was shared with them, less the project issues hidden from them. The scope comes from `userId`, never from the request. Shared by the route and the MCP tool.
  */
 export const listOrganizationIssues = async({ organizationId, userId, ...input }: {
   organizationId: number
@@ -27,9 +28,14 @@ export const listOrganizationIssues = async({ organizationId, userId, ...input }
       department: { organizationId },
       RAW: table => offTriage(table as typeof issuesTable),
       ...(!isAdmin && {
-        OR: [
-          { department: { departmentUsers: { organizationUser: { userId, blocked: false } } } },
-          { shares: { userId } },
+        AND: [
+          issueVisibleTo(userId),
+          {
+            OR: [
+              issueInReachOf(userId),
+              { shares: { userId } },
+            ],
+          },
         ],
       }),
     },

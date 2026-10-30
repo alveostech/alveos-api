@@ -5,7 +5,8 @@ import { messageSchema } from "$domains/issueStatuses/statuses"
 import { JsonSchemaFastifyInstance } from "$types"
 import { ISSUE_EVENT_KIND } from "$types/issues"
 import { USER_ROLE } from "$types/roles"
-import { requireRole, resolveTargetDepartmentId } from "$utils/auth/securityHook"
+import { PROJECT_ISSUE_SHARERS } from "$types/projects"
+import { getProjectRoles, requireRole, resolveTargetDepartmentId } from "$utils/auth/securityHook"
 import { fail, ok } from "$utils/actionResult"
 import { transaction } from "$utils/drizzle/transaction"
 import service from "$utils/service"
@@ -14,6 +15,17 @@ const issuesService = service("issues")
 const issueSharesService = service("issueShares")
 const departmentsService = service("departments")
 const organizationUsersService = service("organizationUsers")
+const projectsService = service("projects")
+
+/** Whether `userId` can share the project's issues, by the project's setting; supervision always can. */
+const canShareInProject = async(userId: number, projectId: number) => {
+  const project = await projectsService.getOrFail(projectId)
+  if (project.shareIssues === PROJECT_ISSUE_SHARERS.EVERYONE) {
+    return true
+  }
+  const roles = await getProjectRoles(userId, projectId)
+  return roles.includes(project.shareIssues === PROJECT_ISSUE_SHARERS.ADMINS ? USER_ROLE.PROJECT_ADMIN : USER_ROLE.PROJECT_MEMBER)
+}
 
 /**
  * Shares an issue with someone in its organization, outside its department, who can then read it
@@ -25,8 +37,12 @@ export const shareIssue = async({ actorId, departmentId, issueId, userId }: {
   issueId: number
   userId: number
 }) => {
-  if (!(await findIssueInDepartment(departmentId, issueId))) {
+  const issue = await findIssueInDepartment(departmentId, issueId)
+  if (!issue) {
     return fail(404, `Issue ${issueId} not found`)
+  }
+  if (issue.projectId && !(await canShareInProject(actorId, issue.projectId))) {
+    return fail(403, "This project doesn't let you share its issues")
   }
   const { organizationId } = await departmentsService.getOrFail(departmentId)
   const [membership] = await organizationUsersService.list({ where: { organizationId, userId, blocked: false }, limit: 1 })
@@ -70,6 +86,7 @@ export default (server: JsonSchemaFastifyInstance) => {
       response: {
         200: issueSharedWithSchema,
         400: messageSchema,
+        403: messageSchema,
         404: messageSchema,
       },
     },

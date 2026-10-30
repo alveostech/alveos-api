@@ -1,7 +1,7 @@
 import { eq, sql } from "drizzle-orm"
 import { issueListItemSchema } from "./schema"
 import { FIELD_VALUE_PROPERTIES, listTypeFields, toNewIssueValueRows, type FieldValueInput } from "./fields"
-import { DUE_SCHEMA, LABEL_SCHEMA, PRIORITY_SCHEMA, closedAtFor, findIssueInDepartment, isAssignable, issueAssigneeError, recordEvents, toListItem } from "./issues"
+import { DUE_SCHEMA, LABEL_SCHEMA, PRIORITY_SCHEMA, canUseProject, closedAtFor, findIssueInDepartment, isAssignable, issueAssigneeError, issueProjectError, recordEvents, toListItem } from "./issues"
 import { departmentHandlerSchema, messageSchema } from "$domains/issueStatuses/statuses"
 import { departmentsTable } from "$schemas/DepartmentsTable"
 import { JsonSchemaFastifyInstance } from "$types"
@@ -35,6 +35,8 @@ type CreateIssueInput = {
   requesterName?: string | null
   /** Values of the type's fields; every required one needs a value. */
   fields?: FieldValueInput[]
+  /** The project it goes in, one of the actor's. */
+  projectId?: number | null
 }
 
 /** Takes the department's next issue number; the row stays locked until the transaction ends. */
@@ -51,7 +53,7 @@ export const takeIssueNumber = async(departmentId: number) => {
 }
 
 /** Creates an issue in its home department; shared by the route and the MCP tool. */
-export const createIssue = async({ actorId, departmentId, title, description = "", typeId, priority, statusId, assigneeId = null, due = null, labels = [], requesterName = null, fields = [] }: CreateIssueInput) => {
+export const createIssue = async({ actorId, departmentId, title, description = "", typeId, priority, statusId, assigneeId = null, due = null, labels = [], requesterName = null, fields = [], projectId = null }: CreateIssueInput) => {
   const [type] = await issueTypesService.list({ where: { id: typeId, departmentId }, limit: 1 })
   if (!type || type.archived) {
     return fail(400, `Issue type ${typeId} can't be used in this department`)
@@ -68,7 +70,10 @@ export const createIssue = async({ actorId, departmentId, title, description = "
     return fail(400, `Status ${statusId} can't be used in this department`)
   }
 
-  if (assigneeId !== null && !(await isAssignable(departmentId, assigneeId))) {
+  if (projectId !== null && !(await canUseProject(actorId, departmentId, projectId))) {
+    return fail(400, issueProjectError)
+  }
+  if (assigneeId !== null && !(await isAssignable(departmentId, assigneeId, projectId))) {
     return fail(400, issueAssigneeError)
   }
 
@@ -80,6 +85,7 @@ export const createIssue = async({ actorId, departmentId, title, description = "
   const issueId = await transaction(async() => {
     const issue = await issuesService.insert({
       departmentId,
+      projectId,
       number: await takeIssueNumber(departmentId),
       title: title.trim(),
       description,
@@ -126,6 +132,7 @@ export default (server: JsonSchemaFastifyInstance) => {
           assigneeId: { type: ["number", "null"] },
           due: DUE_SCHEMA,
           labels: { type: "array", maxItems: 20, items: LABEL_SCHEMA },
+          projectId: { type: ["number", "null"] },
           requesterName: { type: ["string", "null"], maxLength: 255 },
           fields: {
             type: "array",

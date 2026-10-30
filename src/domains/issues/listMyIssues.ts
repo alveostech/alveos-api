@@ -1,13 +1,14 @@
 import { ISSUES_PAGE_RESPONSE_SCHEMA, ISSUE_FILTERS_BODY_SCHEMA, SORTER_ENUM, listIssues } from "./listDepartmentIssues"
 import { messageSchema } from "$domains/issueStatuses/statuses"
 import { JsonSchemaFastifyInstance } from "$types"
+import { issueInReachOf } from "$utils/auth/issueVisibility"
 import { requireAuth } from "$utils/auth/securityHook"
 import type { StructuredFilter } from "$utils/drizzle/filters"
 import type { SortableField } from "$utils/drizzle/CrudMixin"
 
 /**
- * A page of the issues assigned to `userId`, across their departments. Only departments they still
- * belong to (unblocked) count: an assignment left behind in a department they left stays hidden.
+ * A page of the issues assigned to `userId`, across their departments and projects. Only those they
+ * still belong to (unblocked) count: an assignment left behind in a department they left stays hidden.
  * Shared by the route and the MCP tool.
  */
 export const listMyIssues = ({ userId, ...input }: {
@@ -18,7 +19,7 @@ export const listMyIssues = ({ userId, ...input }: {
   filters?: StructuredFilter[]
 }) =>
   listIssues(
-    { assigneeId: userId, department: { departmentUsers: { organizationUser: { userId, blocked: false } } } },
+    { assigneeId: userId, ...issueInReachOf(userId) },
     input,
   )
 

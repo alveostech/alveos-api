@@ -8,6 +8,7 @@ import { JsonSchemaFastifyInstance } from "$types"
 import { FILTER_OPERATOR } from "$types/filters"
 import { CUSTOM_FIELD_KIND, ISSUE_PRIORITY, ISSUE_STATUS_KIND } from "$types/issues"
 import { USER_ROLE } from "$types/roles"
+import { issueVisibleTo } from "$utils/auth/issueVisibility"
 import { requireRole } from "$utils/auth/securityHook"
 import { fail, ok } from "$utils/actionResult"
 import { SortableField } from "$utils/drizzle/CrudMixin"
@@ -63,6 +64,7 @@ const statusKindField = enumField("kind", Object.values(ISSUE_STATUS_KIND))
 /** What an issue listing can be filtered by: the issue's own fields (custom fields come later). */
 export const ISSUE_FILTER_FIELDS: Record<string, FilterField> = {
   department: idField("departmentId"),
+  project: idField("projectId", { nullable: true }),
   status: idField("statusId"),
   // one board column per kind across departments, e.g. "open work" in My work
   statusKind: filter => {
@@ -76,7 +78,7 @@ export const ISSUE_FILTER_FIELDS: Record<string, FilterField> = {
   due: dateField("due"),
   title: textField("title"),
 }
-export const ISSUE_FILTERS_BODY_SCHEMA = filtersBodySchema(["department", "status", "statusKind", "type", "assignee", "priority", "label", "due", "title"])
+export const ISSUE_FILTERS_BODY_SCHEMA = filtersBodySchema(["department", "project", "status", "statusKind", "type", "assignee", "priority", "label", "due", "title"])
 
 // the same, plus custom fields: one department's listing is the only one that takes them
 const DEPARTMENT_ISSUE_FILTERS_BODY_SCHEMA = {
@@ -115,7 +117,7 @@ export const listIssues = async(
 
   const { items, pagination } = await issuesService.paginatedList(
     {
-      where: { ...where, AND: conditions } as IssueWhere,
+      where: { ...where, AND: [...(where.AND ?? []), ...conditions] } as IssueWhere,
       page,
       nItems,
       orderBy: [sorter, sorter.startsWith("-") ? "-id" : "id"],
@@ -128,9 +130,9 @@ export const listIssues = async(
 }
 
 /** A page of a department's issues, without those waiting for triage; shared by the route and the MCP tool. */
-export const listDepartmentIssues = async({ departmentId, filters = [], ...input }: { departmentId: number } & ListIssuesInput) =>
+export const listDepartmentIssues = async({ departmentId, userId, filters = [], ...input }: { departmentId: number, userId: number } & ListIssuesInput) =>
   listIssues(
-    { departmentId, RAW: table => offTriage(table as typeof issuesTable) },
+    { departmentId, RAW: table => offTriage(table as typeof issuesTable), AND: [issueVisibleTo(userId)] },
     { ...input, filters },
     await customFilterFields(departmentId, filters),
   )
@@ -180,7 +182,7 @@ export default (server: JsonSchemaFastifyInstance) => {
     },
     handler: async(req, reply) => {
       const { handler, ...input } = req.body
-      const result = await listDepartmentIssues({ departmentId: handler.targetDepartmentId, ...input })
+      const result = await listDepartmentIssues({ departmentId: handler.targetDepartmentId, userId: req.user?.id ?? 0, ...input })
       if (result.error) {
         return reply.status(result.error.status).send({ message: result.error.message })
       }

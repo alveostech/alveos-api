@@ -3,12 +3,17 @@ import type { NewIssueEventSchema } from "$schemas"
 import { issueChecklistItemsTable } from "$schemas/IssueChecklistItemsTable"
 import { issuesTable } from "$schemas/IssuesTable"
 import { ISSUE_PRIORITY, ISSUE_STATUS_KIND } from "$types/issues"
+import { PROJECT_STATUS } from "$types/projects"
+import { getProjectRoles } from "$utils/auth/securityHook"
 import { db } from "$utils/drizzle/transaction"
 import service from "$utils/service"
 
 const issuesService = service("issues")
 const issueEventsService = service("issueEvents")
 const departmentUsersService = service("departmentUsers")
+const projectMembersService = service("projectMembers")
+const projectsService = service("projects")
+const departmentsService = service("departments")
 
 const PERSON_COLUMNS = { id: true, name: true, avatarColor: true } as const
 
@@ -33,6 +38,7 @@ export const ISSUE_WITH = {
   type: { columns: { id: true, name: true, color: true } },
   status: { columns: { id: true, name: true, kind: true } },
   assignee: { columns: PERSON_COLUMNS },
+  project: { columns: { id: true, name: true } },
 } as const
 
 type IssueRow = Awaited<ReturnType<typeof issuesService.list<{ with: typeof ISSUE_WITH }>>>[number]
@@ -73,13 +79,23 @@ export const findIssueInDepartment = async(departmentId: number, issueId: number
   return issue ?? null
 }
 
-/** Whether `userId` can be assigned issues of the department: an unblocked member of it. */
-export const isAssignable = async(departmentId: number, userId: number) => {
+/**
+ * Whether `userId` can be assigned an issue of the department: an unblocked member of it, or of
+ * the issue's project.
+ */
+export const isAssignable = async(departmentId: number, userId: number, projectId: number | null = null) => {
   const [membership] = await departmentUsersService.list({
     where: { departmentId, organizationUser: { userId, blocked: false } },
     limit: 1,
   })
-  return membership !== undefined
+  if (membership) {
+    return true
+  }
+  if (projectId === null) {
+    return false
+  }
+  const [member] = await projectMembersService.list({ where: { projectId, organizationUser: { userId, blocked: false } }, limit: 1 })
+  return member !== undefined
 }
 
 /** `closedAt` for an issue entering a status of `kind`: set on reaching Done, cleared when leaving it. */
@@ -93,7 +109,19 @@ export const recordEvents = async(issueId: number, actorId: number | null, event
   }
 }
 
-export const issueAssigneeError = "The assignee must be a member of the issue's department"
+/** Whether `userId` can put an issue of the department in a project: one of its people, in the same organization, not archived. */
+export const canUseProject = async(userId: number, departmentId: number, projectId: number) => {
+  const project = await projectsService.get(projectId)
+  const department = await departmentsService.get(departmentId)
+  if (!project || project.organizationId !== department?.organizationId || project.status === PROJECT_STATUS.ARCHIVED) {
+    return false
+  }
+  return (await getProjectRoles(userId, projectId)).length > 0
+}
+
+export const issueProjectError = "This project can't take the issue"
+
+export const issueAssigneeError = "The assignee must be a member of the issue's department or project"
 
 // body schemas shared by the routes that set these fields
 export const LABEL_SCHEMA = { type: "string", minLength: 1, maxLength: 50 } as const

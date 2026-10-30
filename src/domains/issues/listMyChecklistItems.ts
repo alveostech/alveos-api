@@ -4,6 +4,7 @@ import { messageSchema } from "$domains/issueStatuses/statuses"
 import { JsonSchemaFastifyInstance } from "$types"
 import { ISSUE_STATUS_KIND } from "$types/issues"
 import { fail, ok } from "$utils/actionResult"
+import { issueInReachOf } from "$utils/auth/issueVisibility"
 import { requireAuth } from "$utils/auth/securityHook"
 import { buildFilters, filtersBodySchema, type FilterField, type StructuredFilter } from "$utils/drizzle/filters"
 import service from "$utils/service"
@@ -44,7 +45,7 @@ export const listMyChecklistItems = async({ userId, page, nItems, filters = [] }
         doneAt: { isNull: true as const },
         issue: {
           status: { kind: { ne: ISSUE_STATUS_KIND.DONE } },
-          department: { departmentUsers: { organizationUser: { userId, blocked: false } } },
+          ...issueInReachOf(userId),
         },
         AND: conditions,
       } as NonNullable<Parameters<typeof issueChecklistItemsService.paginatedList>[0]["where"]>,

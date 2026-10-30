@@ -33,10 +33,11 @@ export const createIssueChecklistItem = async({
   due = null,
   reminder = false,
 }: CreateIssueChecklistItemInput) => {
-  if (!(await findIssueInDepartment(departmentId, issueId))) {
+  const issue = await findIssueInDepartment(departmentId, issueId)
+  if (!issue) {
     return fail(404, `Issue ${issueId} not found`)
   }
-  if (assigneeId !== null && !(await isAssignable(departmentId, assigneeId))) {
+  if (assigneeId !== null && !(await isAssignable(departmentId, assigneeId, issue.projectId))) {
     return fail(400, checklistOwnerError)
   }
 
@@ -65,7 +66,7 @@ export default (server: JsonSchemaFastifyInstance) => {
   server.route({
     method: "POST",
     url: "/checklist/create",
-    config: { security: requireRole(USER_ROLE.DEPARTMENT_MEMBER, USER_ROLE.DEPARTMENT_ADMIN) },
+    config: { security: requireRole(USER_ROLE.DEPARTMENT_MEMBER, USER_ROLE.DEPARTMENT_ADMIN, USER_ROLE.PROJECT_ISSUE) },
     schema: {
       tags: ["issues"],
       operationId: "createIssueChecklistItem",

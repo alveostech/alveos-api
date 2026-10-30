@@ -5,6 +5,7 @@ import { departmentHandlerSchema } from "$domains/issueStatuses/statuses"
 import { issuesTable } from "$schemas/IssuesTable"
 import { JsonSchemaFastifyInstance } from "$types"
 import { USER_ROLE } from "$types/roles"
+import { issueVisibleTo } from "$utils/auth/issueVisibility"
 import { requireAuth, requireRole } from "$utils/auth/securityHook"
 import service from "$utils/service"
 
@@ -21,6 +22,7 @@ export const listMyTriageIssues = async({ userId, page, nItems }: { userId: numb
       where: {
         department: { departmentUsers: { organizationUser: { userId, blocked: false } } },
         RAW: table => needsTriage(table as typeof issuesTable),
+        AND: [issueVisibleTo(userId)],
       },
       page,
       nItems,
@@ -36,8 +38,10 @@ export const listMyTriageIssues = async({ userId, page, nItems }: { userId: numb
 }
 
 /** How many of a department's issues wait for triage; shared by the route and the MCP tool. */
-export const countDepartmentTriageIssues = async({ departmentId }: { departmentId: number }) => ({
-  count: await issuesService.count({ where: { departmentId, RAW: table => needsTriage(table as typeof issuesTable) } }),
+export const countDepartmentTriageIssues = async({ departmentId, userId }: { departmentId: number, userId: number }) => ({
+  count: await issuesService.count({
+    where: { departmentId, RAW: table => needsTriage(table as typeof issuesTable), AND: [issueVisibleTo(userId)] },
+  }),
 })
 
 export default (server: JsonSchemaFastifyInstance) => {
@@ -104,6 +108,6 @@ export default (server: JsonSchemaFastifyInstance) => {
         },
       },
     },
-    handler: async(req, reply) => reply.send(await countDepartmentTriageIssues({ departmentId: req.body.handler.targetDepartmentId })),
+    handler: async(req, reply) => reply.send(await countDepartmentTriageIssues({ departmentId: req.body.handler.targetDepartmentId, userId: req.user?.id ?? 0 })),
   })
 }

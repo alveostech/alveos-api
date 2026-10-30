@@ -8,7 +8,7 @@ import { messageSchema } from "$domains/issueStatuses/statuses"
 import { JsonSchemaFastifyInstance } from "$types"
 import { ISSUE_EVENT_KIND, type IssueEventPayloads } from "$types/issues"
 import { USER_ROLE } from "$types/roles"
-import { hasDepartmentAccess, requireRole, resolveTargetDepartmentId } from "$utils/auth/securityHook"
+import { getProjectRoles, hasDepartmentAccess, requireRole, resolveTargetDepartmentId } from "$utils/auth/securityHook"
 import { fail, ok } from "$utils/actionResult"
 import service from "$utils/service"
 
@@ -17,8 +17,13 @@ const issueStatusesService = service("issueStatuses")
 const usersService = service("users")
 const customFieldsService = service("customFields")
 const departmentsService = service("departments")
+const projectsService = service("projects")
 
 const PERSON_COLUMNS = { id: true, name: true, avatarColor: true } as const
+
+/** Whether someone with a shared issue sees which project it's in: a setting of the project. */
+const showsProjectName = async(projectId: number | null) =>
+  projectId !== null && (await projectsService.get(projectId))?.showProjectName === true
 
 /** The statuses and people the events point to by id, so the log shows their current names. */
 const eventRefs = async(events: { kind: ISSUE_EVENT_KIND, payload: unknown }[]) => {
@@ -26,6 +31,7 @@ const eventRefs = async(events: { kind: ISSUE_EVENT_KIND, payload: unknown }[]) 
   const userIds = new Set<number>()
   const fieldIds = new Set<number>()
   const departmentIds = new Set<number>()
+  const projectIds = new Set<number>()
   for (const { kind, payload } of events) {
     if (kind === ISSUE_EVENT_KIND.STATUS_CHANGED) {
       const { fromStatusId, toStatusId } = payload as IssueEventPayloads[ISSUE_EVENT_KIND.STATUS_CHANGED]
@@ -52,12 +58,20 @@ const eventRefs = async(events: { kind: ISSUE_EVENT_KIND, payload: unknown }[]) 
       const { fromDepartmentId, toDepartmentId } = payload as IssueEventPayloads[ISSUE_EVENT_KIND.DEPARTMENT_CHANGED]
       departmentIds.add(fromDepartmentId).add(toDepartmentId)
     }
+    if (kind === ISSUE_EVENT_KIND.PROJECT_CHANGED) {
+      const { fromProjectId, toProjectId } = payload as IssueEventPayloads[ISSUE_EVENT_KIND.PROJECT_CHANGED]
+      for (const id of [fromProjectId, toProjectId]) {
+        if (id !== null) {
+          projectIds.add(id)
+        }
+      }
+    }
     if (kind === ISSUE_EVENT_KIND.FIELD_VALUE_CHANGED) {
       fieldIds.add((payload as IssueEventPayloads[ISSUE_EVENT_KIND.FIELD_VALUE_CHANGED]).fieldId)
     }
   }
 
-  const [statuses, people, fields, departments] = await Promise.all([
+  const [statuses, people, fields, departments, projects] = await Promise.all([
     statusIds.size > 0
       ? issueStatusesService.list({ where: { id: { in: [...statusIds] } }, columns: { id: true, name: true, kind: true } })
       : [],
@@ -74,8 +88,11 @@ const eventRefs = async(events: { kind: ISSUE_EVENT_KIND, payload: unknown }[]) 
     departmentIds.size > 0
       ? departmentsService.list({ where: { id: { in: [...departmentIds] } }, columns: { id: true, name: true } })
       : [],
+    projectIds.size > 0
+      ? projectsService.list({ where: { id: { in: [...projectIds] } }, columns: { id: true, name: true } })
+      : [],
   ])
-  return { statuses, people, fields, departments }
+  return { statuses, people, fields, departments, projects }
 }
 
 /** An issue with its description and activity log, oldest first; shared by the route and the MCP tool. */
@@ -104,6 +121,10 @@ export const getIssue = async({ departmentId, issueId, userId }: { departmentId:
   }
 
   const sharedWithPeople = await listSharedWith(issueId)
+  const access = await hasDepartmentAccess(userId, departmentId)
+    ? "DEPARTMENT" as const
+    : issue.projectId && (await getProjectRoles(userId, issue.projectId)).length > 0 ? "PROJECT" as const : "SHARED" as const
+  const project = access === "SHARED" && !(await showsProjectName(issue.projectId)) ? null : issue.project
 
   return ok({
     ...toListItem(
@@ -111,7 +132,8 @@ export const getIssue = async({ departmentId, issueId, userId }: { departmentId:
       { done: issue.checklistItems.filter(item => item.doneAt !== null).length, total: issue.checklistItems.length },
       sharedWithPeople.length,
     ),
-    access: (await hasDepartmentAccess(userId, departmentId)) ? "DEPARTMENT" as const : "SHARED" as const,
+    access,
+    project,
     sharedWithPeople,
     description: issue.description,
     creator: issue.creator,
@@ -127,7 +149,7 @@ export default (server: JsonSchemaFastifyInstance) => {
   server.route({
     method: "POST",
     url: "/get",
-    config: { security: requireRole(USER_ROLE.DEPARTMENT_MEMBER, USER_ROLE.DEPARTMENT_ADMIN, USER_ROLE.ISSUE_SHARED) },
+    config: { security: requireRole(USER_ROLE.DEPARTMENT_MEMBER, USER_ROLE.DEPARTMENT_ADMIN, USER_ROLE.ISSUE_SHARED, USER_ROLE.PROJECT_ISSUE) },
     schema: {
       tags: ["issues"],
       operationId: "getIssue",
