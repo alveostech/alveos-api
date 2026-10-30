@@ -85,6 +85,26 @@ const serviceConfigs = {
     pk: (id: number) => ({ id }),
     defaultOrder: ["creationTimestamp", "id"],
   }),
+  customFields: CrudMixin({
+    target: "customFieldsTable",
+    pk: (id: number) => ({ id }),
+    defaultOrder: ["creationTimestamp", "id"],
+  }),
+  customFieldOptions: CrudMixin({
+    target: "customFieldOptionsTable",
+    pk: (id: number) => ({ id }),
+    defaultOrder: ["position", "id"],
+  }),
+  issueTypeFields: CrudMixin({
+    target: "issueTypeFieldsTable",
+    pk: (id: number) => ({ id }),
+    defaultOrder: ["position", "id"],
+  }),
+  issueFieldValues: CrudMixin({
+    target: "issueFieldValuesTable",
+    pk: (id: number) => ({ id }),
+    defaultOrder: ["id"],
+  }),
 }
 
 export default serviceConfigs

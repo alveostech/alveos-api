@@ -12,6 +12,7 @@ export const issueEventKindEnum = pgEnum("ISSUE_EVENT_KIND", [
   ISSUE_EVENT_KIND.LABELS_CHANGED,
   ISSUE_EVENT_KIND.CHECKLIST_ITEM_ADDED,
   ISSUE_EVENT_KIND.CHECKLIST_ITEM_UPDATED,
+  ISSUE_EVENT_KIND.FIELD_VALUE_CHANGED,
 ])
 
 // An issue's activity log: one row per change, written in the same transaction as the change.

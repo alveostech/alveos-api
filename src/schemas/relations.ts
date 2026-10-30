@@ -91,6 +91,10 @@ const relations = defineRelations(schemas, r => ({
     }),
   },
   issueTypesTable: {
+    fields: r.many.issueTypeFieldsTable({
+      from: r.issueTypesTable.id,
+      to: r.issueTypeFieldsTable.typeId,
+    }),
     department: r.one.departmentsTable({
       from: r.issueTypesTable.departmentId,
       to: r.departmentsTable.id,
@@ -133,6 +137,60 @@ const relations = defineRelations(schemas, r => ({
     checklistItems: r.many.issueChecklistItemsTable({
       from: r.issuesTable.id,
       to: r.issueChecklistItemsTable.issueId,
+    }),
+    fieldValues: r.many.issueFieldValuesTable({
+      from: r.issuesTable.id,
+      to: r.issueFieldValuesTable.issueId,
+    }),
+  },
+  customFieldsTable: {
+    department: r.one.departmentsTable({
+      from: r.customFieldsTable.departmentId,
+      to: r.departmentsTable.id,
+      optional: false,
+    }),
+    options: r.many.customFieldOptionsTable({
+      from: r.customFieldsTable.id,
+      to: r.customFieldOptionsTable.fieldId,
+    }),
+    values: r.many.issueFieldValuesTable({
+      from: r.customFieldsTable.id,
+      to: r.issueFieldValuesTable.fieldId,
+    }),
+  },
+  customFieldOptionsTable: {
+    field: r.one.customFieldsTable({
+      from: r.customFieldOptionsTable.fieldId,
+      to: r.customFieldsTable.id,
+      optional: false,
+    }),
+  },
+  issueTypeFieldsTable: {
+    type: r.one.issueTypesTable({
+      from: r.issueTypeFieldsTable.typeId,
+      to: r.issueTypesTable.id,
+      optional: false,
+    }),
+    field: r.one.customFieldsTable({
+      from: r.issueTypeFieldsTable.fieldId,
+      to: r.customFieldsTable.id,
+      optional: false,
+    }),
+  },
+  issueFieldValuesTable: {
+    issue: r.one.issuesTable({
+      from: r.issueFieldValuesTable.issueId,
+      to: r.issuesTable.id,
+      optional: false,
+    }),
+    field: r.one.customFieldsTable({
+      from: r.issueFieldValuesTable.fieldId,
+      to: r.customFieldsTable.id,
+      optional: false,
+    }),
+    option: r.one.customFieldOptionsTable({
+      from: r.issueFieldValuesTable.optionId,
+      to: r.customFieldOptionsTable.id,
     }),
   },
   issueChecklistItemsTable: {

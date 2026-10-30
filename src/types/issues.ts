@@ -33,6 +33,14 @@ export enum DEPARTMENT_TEMPLATE {
   BLANK = "BLANK",
 }
 
+/** What a custom field holds. */
+export enum CUSTOM_FIELD_KIND {
+  TEXT = "TEXT",
+  SINGLE_SELECT = "SINGLE_SELECT",
+  MULTI_SELECT = "MULTI_SELECT",
+  DATE = "DATE",
+}
+
 /** SLA targets in hours for one priority. */
 export type SlaTarget = { firstResponseHours: number, resolutionHours: number }
 
@@ -61,6 +69,7 @@ export enum ISSUE_EVENT_KIND {
   LABELS_CHANGED = "LABELS_CHANGED",
   CHECKLIST_ITEM_ADDED = "CHECKLIST_ITEM_ADDED",
   CHECKLIST_ITEM_UPDATED = "CHECKLIST_ITEM_UPDATED",
+  FIELD_VALUE_CHANGED = "FIELD_VALUE_CHANGED",
 }
 
 /**
@@ -81,6 +90,8 @@ export type IssueEventPayloads = {
     text: string
     changes: { text?: string, assigneeId?: number | null, due?: string | null, reminder?: boolean }
   }
+  // `to` is what the field holds after the change: text, a date or option ids, null once cleared
+  [ISSUE_EVENT_KIND.FIELD_VALUE_CHANGED]: { fieldId: number, to: string | number[] | null }
 }
 
 export type IssueEventPayload = IssueEventPayloads[ISSUE_EVENT_KIND]
