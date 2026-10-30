@@ -2,6 +2,7 @@ import { issuesTable } from "$schemas/IssuesTable"
 import { issueEventsTable } from "$schemas/IssueEventsTable"
 import { issueAttachmentsTable } from "$schemas/IssueAttachmentsTable"
 import { issueChecklistItemsTable } from "$schemas/IssueChecklistItemsTable"
+import { issueSharesTable } from "$schemas/IssueSharesTable"
 import { customFieldOptionsTable } from "$schemas/CustomFieldOptionsTable"
 import { customFieldsTable } from "$schemas/CustomFieldsTable"
 import { issueMentionsTable } from "$schemas/IssueMentionsTable"
@@ -24,6 +25,8 @@ const issueListItemZod = selectSchema(issuesTable).omit({ description: true }).e
   status: selectSchema(issueStatusesTable).pick({ id: true, name: true, kind: true }),
   assignee: personSchema.nullable(),
   checklist: z.object({ done: z.number(), total: z.number() }),
+  // how many people outside the department it's shared with
+  sharedWith: z.number(),
 })
 
 export const issueListItemSchema = zodToJsonSchema("issueListItemSchema", issueListItemZod)
@@ -112,6 +115,38 @@ export const triageIssueSchema = zodToJsonSchema(
   issueListItemZod.extend({ missingFields: z.array(z.string()) }),
 )
 
+// who an issue is shared with, first shared first
+export const issueSharedWithSchema = zodToJsonSchema(
+  "issueSharedWithSchema",
+  z.object({ sharedWith: z.array(personSchema) }),
+)
+
+// someone an issue can be shared with
+export const issueShareCandidateSchema = zodToJsonSchema(
+  "issueShareCandidateSchema",
+  selectSchema(usersTable).pick({ id: true, name: true, avatarColor: true, email: true }),
+)
+
+// an issue shared with the user, as Shared with me lists it
+export const mySharedIssueSchema = zodToJsonSchema(
+  "mySharedIssueSchema",
+  selectSchema(issueSharesTable).pick({ id: true, creationTimestamp: true }).extend({
+    sharedBy: personSchema.nullable(),
+    issue: selectSchema(issuesTable).pick({ id: true, title: true }).extend({
+      key: z.string(),
+      department: selectSchema(departmentsTable).pick({ id: true, name: true }),
+    }),
+  }),
+)
+
+// a department an issue can move to, with the types it can take there
+export const issueTransferTargetSchema = zodToJsonSchema(
+  "issueTransferTargetSchema",
+  selectSchema(departmentsTable).pick({ id: true, name: true }).extend({
+    issueTypes: z.array(selectSchema(issueTypesTable).pick({ id: true, name: true, color: true })),
+  }),
+)
+
 // everything the issue page shows; events refer to statuses and people by id, resolved in `refs`
 export const issueDetailSchema = zodToJsonSchema(
   "issueDetailSchema",
@@ -125,10 +160,15 @@ export const issueDetailSchema = zodToJsonSchema(
     checklistItems: z.array(issueChecklistItemZod),
     // in the order the type shows them
     fields: z.array(issueFieldZod),
+    // the caller's access: SHARED means read and comment only
+    access: z.enum(["DEPARTMENT", "SHARED"]),
+    // people outside the department who can see it
+    sharedWithPeople: z.array(personSchema),
     refs: z.object({
       statuses: z.array(selectSchema(issueStatusesTable).pick({ id: true, name: true, kind: true })),
       people: z.array(personSchema),
       fields: z.array(selectSchema(customFieldsTable).pick({ id: true, name: true }).extend({ options: z.array(fieldOptionZod) })),
+      departments: z.array(selectSchema(departmentsTable).pick({ id: true, name: true })),
     }),
   }),
 )
@@ -143,5 +183,9 @@ export const schemas = [
   myChecklistItemSchema,
   issueFieldSchema,
   triageIssueSchema,
+  issueSharedWithSchema,
+  issueShareCandidateSchema,
+  mySharedIssueSchema,
+  issueTransferTargetSchema,
   issueDetailSchema,
 ]

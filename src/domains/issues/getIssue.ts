@@ -2,12 +2,13 @@ import { issueDetailSchema } from "./schema"
 import { ISSUE_WITH, issueHandlerSchema, toListItem } from "./issues"
 import { CHECKLIST_ITEM_QUERY } from "./checklist"
 import { issueFields } from "./fields"
+import { listSharedWith } from "./shares"
 import { MESSAGE_WITH } from "./conversation"
 import { messageSchema } from "$domains/issueStatuses/statuses"
 import { JsonSchemaFastifyInstance } from "$types"
 import { ISSUE_EVENT_KIND, type IssueEventPayloads } from "$types/issues"
 import { USER_ROLE } from "$types/roles"
-import { requireRole, resolveTargetDepartmentId } from "$utils/auth/securityHook"
+import { hasDepartmentAccess, requireRole, resolveTargetDepartmentId } from "$utils/auth/securityHook"
 import { fail, ok } from "$utils/actionResult"
 import service from "$utils/service"
 
@@ -15,6 +16,7 @@ const issuesService = service("issues")
 const issueStatusesService = service("issueStatuses")
 const usersService = service("users")
 const customFieldsService = service("customFields")
+const departmentsService = service("departments")
 
 const PERSON_COLUMNS = { id: true, name: true, avatarColor: true } as const
 
@@ -23,6 +25,7 @@ const eventRefs = async(events: { kind: ISSUE_EVENT_KIND, payload: unknown }[]) 
   const statusIds = new Set<number>()
   const userIds = new Set<number>()
   const fieldIds = new Set<number>()
+  const departmentIds = new Set<number>()
   for (const { kind, payload } of events) {
     if (kind === ISSUE_EVENT_KIND.STATUS_CHANGED) {
       const { fromStatusId, toStatusId } = payload as IssueEventPayloads[ISSUE_EVENT_KIND.STATUS_CHANGED]
@@ -42,12 +45,19 @@ const eventRefs = async(events: { kind: ISSUE_EVENT_KIND, payload: unknown }[]) 
         userIds.add(assigneeId)
       }
     }
+    if (kind === ISSUE_EVENT_KIND.SHARED || kind === ISSUE_EVENT_KIND.UNSHARED) {
+      userIds.add((payload as IssueEventPayloads[ISSUE_EVENT_KIND.SHARED]).userId)
+    }
+    if (kind === ISSUE_EVENT_KIND.DEPARTMENT_CHANGED) {
+      const { fromDepartmentId, toDepartmentId } = payload as IssueEventPayloads[ISSUE_EVENT_KIND.DEPARTMENT_CHANGED]
+      departmentIds.add(fromDepartmentId).add(toDepartmentId)
+    }
     if (kind === ISSUE_EVENT_KIND.FIELD_VALUE_CHANGED) {
       fieldIds.add((payload as IssueEventPayloads[ISSUE_EVENT_KIND.FIELD_VALUE_CHANGED]).fieldId)
     }
   }
 
-  const [statuses, people, fields] = await Promise.all([
+  const [statuses, people, fields, departments] = await Promise.all([
     statusIds.size > 0
       ? issueStatusesService.list({ where: { id: { in: [...statusIds] } }, columns: { id: true, name: true, kind: true } })
       : [],
@@ -61,12 +71,15 @@ const eventRefs = async(events: { kind: ISSUE_EVENT_KIND, payload: unknown }[]) 
         with: { options: { columns: { id: true, name: true, archived: true } } },
       })
       : [],
+    departmentIds.size > 0
+      ? departmentsService.list({ where: { id: { in: [...departmentIds] } }, columns: { id: true, name: true } })
+      : [],
   ])
-  return { statuses, people, fields }
+  return { statuses, people, fields, departments }
 }
 
 /** An issue with its description and activity log, oldest first; shared by the route and the MCP tool. */
-export const getIssue = async({ departmentId, issueId }: { departmentId: number, issueId: number }) => {
+export const getIssue = async({ departmentId, issueId, userId }: { departmentId: number, issueId: number, userId: number }) => {
   const [issue] = await issuesService.list({
     where: { id: issueId, departmentId },
     limit: 1,
@@ -90,11 +103,16 @@ export const getIssue = async({ departmentId, issueId }: { departmentId: number,
     return fail(404, `Issue ${issueId} not found`)
   }
 
+  const sharedWithPeople = await listSharedWith(issueId)
+
   return ok({
-    ...toListItem(issue, {
-      done: issue.checklistItems.filter(item => item.doneAt !== null).length,
-      total: issue.checklistItems.length,
-    }),
+    ...toListItem(
+      issue,
+      { done: issue.checklistItems.filter(item => item.doneAt !== null).length, total: issue.checklistItems.length },
+      sharedWithPeople.length,
+    ),
+    access: (await hasDepartmentAccess(userId, departmentId)) ? "DEPARTMENT" as const : "SHARED" as const,
+    sharedWithPeople,
     description: issue.description,
     creator: issue.creator,
     events: issue.events,
@@ -133,7 +151,7 @@ export default (server: JsonSchemaFastifyInstance) => {
       if (!departmentId) {
         return reply.status(404).send({ message: `Issue ${req.body.issueId} not found` })
       }
-      const result = await getIssue({ departmentId, issueId: req.body.issueId })
+      const result = await getIssue({ departmentId, issueId: req.body.issueId, userId: req.user?.id ?? 0 })
       if (result.error) {
         return reply.status(result.error.status).send({ message: result.error.message })
       }

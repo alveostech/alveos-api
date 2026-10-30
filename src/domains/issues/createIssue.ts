@@ -38,7 +38,7 @@ type CreateIssueInput = {
 }
 
 /** Takes the department's next issue number; the row stays locked until the transaction ends. */
-const takeIssueNumber = async(departmentId: number) => {
+export const takeIssueNumber = async(departmentId: number) => {
   const [row] = await db()
     .update(departmentsTable)
     .set({ nextIssueNumber: sql`${departmentsTable.nextIssueNumber} + 1` })

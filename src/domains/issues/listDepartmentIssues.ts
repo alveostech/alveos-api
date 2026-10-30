@@ -1,6 +1,7 @@
 import { issueListItemSchema } from "./schema"
 import { offTriage } from "./fields"
 import { ISSUE_WITH, checklistCounts, toListItem } from "./issues"
+import { shareCounts } from "./shares"
 import { departmentHandlerSchema, messageSchema } from "$domains/issueStatuses/statuses"
 import { issuesTable } from "$schemas/IssuesTable"
 import { JsonSchemaFastifyInstance } from "$types"
@@ -120,8 +121,9 @@ export const listIssues = async(
     },
     { with: ISSUE_WITH },
   )
-  const counts = await checklistCounts(items.map(item => item.id))
-  return ok({ items: items.map(item => toListItem(item, counts.get(item.id))), pagination })
+  const ids = items.map(item => item.id)
+  const [counts, shares] = await Promise.all([checklistCounts(ids), shareCounts(ids)])
+  return ok({ items: items.map(item => toListItem(item, counts.get(item.id), shares.get(item.id))), pagination })
 }
 
 /** A page of a department's issues, without those waiting for triage; shared by the route and the MCP tool. */

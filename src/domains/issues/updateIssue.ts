@@ -12,6 +12,7 @@ import {
   recordEvents,
   toListItem,
 } from "./issues"
+import { shareCounts } from "./shares"
 import { messageSchema } from "$domains/issueStatuses/statuses"
 import type { IssueSchema, NewIssueEventSchema } from "$schemas"
 import { JsonSchemaFastifyInstance } from "$types"
@@ -92,8 +93,8 @@ export const updateIssue = async({ actorId, departmentId, issueId, statusId, pri
   if (!updated) {
     return fail(404, `Issue ${issueId} not found`)
   }
-  const counts = await checklistCounts([issueId])
-  return ok(toListItem(updated, counts.get(issueId)))
+  const [counts, shares] = await Promise.all([checklistCounts([issueId]), shareCounts([issueId])])
+  return ok(toListItem(updated, counts.get(issueId), shares.get(issueId)))
 }
 
 export default (server: JsonSchemaFastifyInstance) => {

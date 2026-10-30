@@ -18,6 +18,12 @@ import registerSetIssueChecklistItemDoneRoute from "./setIssueChecklistItemDone"
 import registerListMyChecklistItemsRoute from "./listMyChecklistItems"
 import registerSetIssueFieldValueRoute from "./setIssueFieldValue"
 import registerListMyTriageIssuesRoutes from "./listMyTriageIssues"
+import registerShareIssueRoute from "./shareIssue"
+import registerUnshareIssueRoute from "./unshareIssue"
+import registerListIssueShareCandidatesRoute from "./listIssueShareCandidates"
+import registerListMySharedIssuesRoute from "./listMySharedIssues"
+import registerListIssueTransferTargetsRoute from "./listIssueTransferTargets"
+import registerTransferIssueRoute from "./transferIssue"
 
 const prefix = "/issues"
 
@@ -43,5 +49,11 @@ export default (server: JsonSchemaFastifyInstance) => {
     registerListMyChecklistItemsRoute(instance)
     registerSetIssueFieldValueRoute(instance)
     registerListMyTriageIssuesRoutes(instance)
+    registerShareIssueRoute(instance)
+    registerUnshareIssueRoute(instance)
+    registerListIssueShareCandidatesRoute(instance)
+    registerListMySharedIssuesRoute(instance)
+    registerListIssueTransferTargetsRoute(instance)
+    registerTransferIssueRoute(instance)
   }, { prefix })
 }

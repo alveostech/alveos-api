@@ -41,11 +41,13 @@ type IssueRow = Awaited<ReturnType<typeof issuesService.list<{ with: typeof ISSU
 export const toListItem = (
   { department: { issuePrefix, ...department }, description: _description, ...issue }: IssueRow,
   checklist = { done: 0, total: 0 },
+  sharedWith = 0,
 ) => ({
   ...issue,
   key: `${issuePrefix}-${issue.number}`,
   department,
   checklist,
+  sharedWith,
 })
 
 /** How many checklist items each of the issues has, and how many are ticked off, by issue id. */
