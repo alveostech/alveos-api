@@ -365,6 +365,13 @@ const relations = defineRelations(schemas, r => ({
     }),
   },
   aiUsageTable: {},
+  projectKnowledgeItemsTable: {
+    item: r.one.knowledgeItemsTable({
+      from: r.projectKnowledgeItemsTable.itemId,
+      to: r.knowledgeItemsTable.id,
+      optional: false,
+    }),
+  },
   issueEmbeddingsTable: {
     issue: r.one.issuesTable({
       from: r.issueEmbeddingsTable.issueId,

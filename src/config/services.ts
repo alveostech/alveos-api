@@ -40,6 +40,11 @@ const serviceConfigs = {
     pk: (id: number) => ({ id }),
     defaultOrder: ["name"],
   }),
+  projectKnowledgeItems: CrudMixin({
+    target: "projectKnowledgeItemsTable",
+    pk: (id: number) => ({ id }),
+    defaultOrder: ["creationTimestamp"],
+  }),
   knowledgeItems: CrudMixin({
     target: "knowledgeItemsTable",
     pk: (id: number) => ({ id }),

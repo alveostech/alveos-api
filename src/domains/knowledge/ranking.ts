@@ -1,6 +1,6 @@
 import { publishedItemsWhere, toKnowledgeItem, withAuthor } from "./items"
 import service from "$utils/service"
-import type { ChunkMatch } from "$utils/knowledgeIndex/search"
+import { findNearestChunks, type ChunkMatch } from "$utils/knowledgeIndex/search"
 
 const knowledgeItemsService = service("knowledgeItems")
 
@@ -44,4 +44,14 @@ export const loadMatchedItems = async(matches: Map<number, ItemMatch>, readableS
   return items
     .map(item => ({ ...toKnowledgeItem(item), ...matches.get(item.id) ?? { score: 0, snippets: [] } }))
     .sort((a, b) => b.score - a.score)
+}
+
+/**
+ * The published knowledge item closest to `vector` (e.g. a group of issues) among the readable spaces,
+ * `null` if none is close enough to cover it, or if the search fails.
+ */
+export const closestKnowledgeItem = async({ vector, organizationId, departmentIds }: { vector: number[], organizationId: number, departmentIds: number[] }) => {
+  const chunks = await findNearestChunks({ vector, organizationId, departmentIds }).catch(() => [])
+  const [item] = await loadMatchedItems(groupChunkMatches(chunks), readableSpacesWhere(organizationId, departmentIds))
+  return item ?? null
 }
