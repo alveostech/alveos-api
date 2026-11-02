@@ -1,4 +1,5 @@
 import { departmentUserPublicSchema } from "./schema"
+import { openAssignedCounts } from "$domains/issues/counts"
 import { JsonSchemaFastifyInstance } from "$types"
 import { requireRole } from "$utils/auth/securityHook"
 import { USER_ROLE } from "$types/roles"
@@ -18,7 +19,7 @@ type ListDepartmentUsersInput = {
   sorter?: DepartmentUsersSorter
 }
 
-/** A page of a department's users, with their department role; shared by the route and the MCP tool. */
+/** A page of a department's users, with their department role and open issues there; shared by the route and the MCP tool. */
 export const listDepartmentUsers = async({ departmentId, page, nItems, sorter }: ListDepartmentUsersInput) => {
   const { items, pagination } = await usersService.paginatedList(
     {
@@ -46,8 +47,9 @@ export const listDepartmentUsers = async({ departmentId, page, nItems, sorter }:
     }
     return [{ ...publicUser, role: membership.role, blocked: organizationUser.blocked }]
   })
+  const openIssues = await openAssignedCounts(users.map(({ id }) => id), { departmentId })
 
-  return { items: users, pagination }
+  return { items: users.map(user => ({ ...user, openIssueCount: openIssues.get(user.id) ?? 0 })), pagination }
 }
 
 export default (server: JsonSchemaFastifyInstance) => {

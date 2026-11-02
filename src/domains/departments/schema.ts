@@ -19,6 +19,8 @@ export const departmentSummarySchema = zodToJsonSchema(
   departmentSelectSchema.extend({
     memberCount: z.number(),
     admins: z.array(userSelectSchema.pick({ id: true, name: true })),
+    // "open" is not Done: open or waiting
+    issueCounts: z.object({ open: z.number(), total: z.number() }),
   }),
 )
 
@@ -29,6 +31,8 @@ export const departmentUserPublicSchema = zodToJsonSchema(
   userSelectSchema.omit({ passwordHash: true, blocked: true }).extend({
     role: departmentUserSelectSchema.shape.role,
     blocked: organizationUserSelectSchema.shape.blocked,
+    // the department's issues assigned to them that aren't Done
+    openIssueCount: z.number(),
   }),
 )
 

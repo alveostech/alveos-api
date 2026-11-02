@@ -208,6 +208,19 @@ export interface OrganizationUserPublicSchema {
     name: string;
     role: "ADMIN" | "MEMBER";
   }[];
+  openIssueCount: number;
+  sharedIssues: {
+    department: {
+      /**
+       * @min -2147483648
+       * @max 2147483647
+       */
+      id: number;
+      /** @maxLength 255 */
+      name: string;
+    };
+    count: number;
+  }[];
 }
 
 export interface DepartmentSchema {
@@ -276,6 +289,10 @@ export interface DepartmentSummarySchema {
     /** @maxLength 255 */
     name: string;
   }[];
+  issueCounts: {
+    open: number;
+    total: number;
+  };
 }
 
 export interface DepartmentUserPublicSchema {
@@ -301,6 +318,7 @@ export interface DepartmentUserPublicSchema {
     | "PURPLE";
   creationTimestamp: any;
   blocked: boolean;
+  openIssueCount: number;
 }
 
 export interface IssueStatusSchema {
@@ -2829,6 +2847,19 @@ export class Api<
               name: string;
               role: "ADMIN" | "MEMBER";
             }[];
+            openIssueCount: number;
+            sharedIssues: {
+              department: {
+                /**
+                 * @min -2147483648
+                 * @max 2147483647
+                 */
+                id: number;
+                /** @maxLength 255 */
+                name: string;
+              };
+              count: number;
+            }[];
           }[];
           pagination: {
             page: number;
@@ -3131,6 +3162,10 @@ export class Api<
               /** @maxLength 255 */
               name: string;
             }[];
+            issueCounts: {
+              open: number;
+              total: number;
+            };
           }[];
           pagination: {
             page: number;
@@ -3256,6 +3291,7 @@ export class Api<
               | "PURPLE";
             creationTimestamp: any;
             blocked: boolean;
+            openIssueCount: number;
           }[];
           pagination: {
             page: number;

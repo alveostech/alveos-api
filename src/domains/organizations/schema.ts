@@ -27,6 +27,10 @@ export const organizationUserPublicSchema = zodToJsonSchema(
         role: departmentUserSelectSchema.shape.role,
       }),
     ),
+    // issues assigned to them in the organization that aren't Done
+    openIssueCount: z.number(),
+    // the organization's issues shared with them, per department they come from
+    sharedIssues: z.array(z.object({ department: departmentSelectSchema.pick({ id: true, name: true }), count: z.number() })),
   }),
 )
 

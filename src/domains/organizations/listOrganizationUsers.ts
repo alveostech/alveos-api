@@ -1,4 +1,5 @@
 import { organizationUserPublicSchema } from "./schema"
+import { openAssignedCounts, sharedIssueCounts } from "$domains/issues/counts"
 import { JsonSchemaFastifyInstance } from "$types"
 import { requireRole } from "$utils/auth/securityHook"
 import { USER_ROLE } from "$types/roles"
@@ -18,7 +19,10 @@ type ListOrganizationUsersInput = {
   sorter?: UsersSorter
 }
 
-/** A page of an organization's users, with their role, block state and departments; shared by the route and the MCP tool. */
+/**
+ * A page of an organization's users, with their role, block state, departments, open issues and what's
+ * shared with them; shared by the route and the MCP tool.
+ */
 export const listOrganizationUsers = async({ organizationId, page, nItems, sorter }: ListOrganizationUsersInput) => {
   const { items, pagination } = await usersService.paginatedList(
     {
@@ -51,8 +55,16 @@ export const listOrganizationUsers = async({ organizationId, page, nItems, sorte
     const departments = membership.departmentUsers.map(({ role, department }) => ({ ...department, role }))
     return [{ ...publicUser, role: membership.role, blocked: membership.blocked, departments }]
   })
+  const userIds = users.map(({ id }) => id)
+  const [openIssues, shared] = await Promise.all([
+    openAssignedCounts(userIds, { organizationId }),
+    sharedIssueCounts(userIds, organizationId),
+  ])
 
-  return { items: users, pagination }
+  return {
+    items: users.map(user => ({ ...user, openIssueCount: openIssues.get(user.id) ?? 0, sharedIssues: shared.get(user.id) ?? [] })),
+    pagination,
+  }
 }
 
 export default (server: JsonSchemaFastifyInstance) => {

@@ -1,4 +1,5 @@
 import { departmentSummarySchema } from "./schema"
+import { departmentIssueCounts } from "$domains/issues/counts"
 import { JsonSchemaFastifyInstance } from "$types"
 import { requireRole } from "$utils/auth/securityHook"
 import { USER_ROLE } from "$types/roles"
@@ -19,7 +20,7 @@ type ListOrganizationDepartmentsInput = {
   sorter?: DepartmentsSorter
 }
 
-/** A page of an organization's departments, with member count and admins; shared by the route and the MCP tool. */
+/** A page of an organization's departments, with member count, admins and issue counts; shared by the route and the MCP tool. */
 export const listOrganizationDepartments = async({ organizationId, page, nItems, sorter }: ListOrganizationDepartmentsInput) => {
   const { items, pagination } = await departmentsService.paginatedList(
     {
@@ -43,6 +44,7 @@ export const listOrganizationDepartments = async({ organizationId, page, nItems,
     },
   )
 
+  const issueCounts = await departmentIssueCounts(items.map(({ id }) => id))
   const departments = items.map(({ departmentUsers, ...department }) => {
     const activeMembers = departmentUsers.flatMap(({ role, organizationUser }) =>
       organizationUser && !organizationUser.blocked ? [{ role, user: organizationUser.user }] : [],
@@ -50,7 +52,7 @@ export const listOrganizationDepartments = async({ organizationId, page, nItems,
     const admins = activeMembers
       .filter(({ role }) => role === DEPARTMENT_USER_ROLE.ADMIN)
       .map(({ user }) => user)
-    return { ...department, memberCount: activeMembers.length, admins }
+    return { ...department, memberCount: activeMembers.length, admins, issueCounts: issueCounts.get(department.id) ?? { open: 0, total: 0 } }
   })
 
   return { items: departments, pagination }
