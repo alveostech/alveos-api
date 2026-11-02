@@ -39,6 +39,8 @@ export const envSchema = z.object({
   MAILHOG_SMTP_PORT: z.coerce.number().default(1025),
   // MailHog's inbox and API (the tests read the emails sent through it)
   MAILHOG_UI_PORT: z.coerce.number().default(8025),
+  // Scheduled jobs (pg-boss, in its own Postgres schema): their cron times and "today" follow this zone
+  JOBS_TIMEZONE: z.string().default("Europe/Rome"),
 })
 
 export type Env = z.infer<typeof envSchema>
