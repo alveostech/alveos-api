@@ -7991,6 +7991,79 @@ export class Api<
         format: "json",
         ...params,
       }),
+
+    /**
+     * No description
+     *
+     * @tags issues
+     * @name ListIssueRelatedKnowledge
+     * @summary The knowledge base articles and documents closest in meaning to an issue, with their matching passages
+     * @request POST:/issues/related-knowledge
+     */
+    listIssueRelatedKnowledge: (
+      data: {
+        handler: {
+          targetDepartmentId?: number;
+          targetIssueId?: number;
+        };
+        issueId: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          items: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            organizationId: number;
+            departmentId: number | null;
+            folderId: number | null;
+            type: "ARTICLE" | "DOCUMENT" | "WEBSITE";
+            /** @maxLength 255 */
+            title: string;
+            mimeType: string | null;
+            size: number | null;
+            documentStatus: "PENDING" | "READY" | null;
+            url: string | null;
+            indexStatus: "PENDING" | "INDEXED" | "FAILED";
+            indexError: null | string;
+            indexedTimestamp: null;
+            creationTimestamp: any;
+            updateTimestamp: any;
+            author: {
+              /**
+               * @min -2147483648
+               * @max 2147483647
+               */
+              id: number;
+              /** @maxLength 255 */
+              name: string;
+            } | null;
+            score: number;
+            snippets: {
+              headingPath: null | string;
+              text: string;
+            }[];
+          }[];
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/issues/related-knowledge`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
   };
   projects = {
     /**

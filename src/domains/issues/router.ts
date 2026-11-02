@@ -7,6 +7,7 @@ import registerGetIssueEditOptionsRoute from "./getIssueEditOptions"
 import registerListMyIssuesRoute from "./listMyIssues"
 import registerListDepartmentIssueLabelsRoute from "./listDepartmentIssueLabels"
 import registerGetIssueRoute from "./getIssue"
+import registerListIssueRelatedKnowledgeRoute from "./listIssueRelatedKnowledge"
 import registerCreateIssueRoute from "./createIssue"
 import registerUpdateIssueRoute from "./updateIssue"
 import registerPostIssueMessageRoute from "./postIssueMessage"
@@ -63,5 +64,6 @@ export default (server: JsonSchemaFastifyInstance) => {
     registerListIssueTransferTargetsRoute(instance)
     registerTransferIssueRoute(instance)
     registerGetDepartmentOverviewRoute(instance)
+    registerListIssueRelatedKnowledgeRoute(instance)
   }, { prefix })
 }

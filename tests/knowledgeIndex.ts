@@ -160,4 +160,33 @@ void describe("knowledge indexing", () => {
     assert.ok(!data.items.some(({ id }) => id === article.id))
     await loginAs(fixture.admin.email)
   })
+  void it("listIssueRelatedKnowledge: the viewer's readable knowledge closest to the issue", async() => {
+    const word = uniqueWord("router")
+    const { data: department } = await client.departments.createDepartment({ handler, name: "Related desk", template: "SUPPORT" })
+    const departmentHandler = { targetDepartmentId: department.id }
+    const { data: orgArticle } = await client.knowledge.createKnowledgeArticle({ handler, title: "Reset", content: `The ${word} reset procedure.` })
+    const { data: departmentArticle } = await client.knowledge.createKnowledgeArticle({ handler: departmentHandler, title: "Reset", content: `Internal ${word} reset notes.` })
+    await waitForIndexing(handler, orgArticle.id)
+    await waitForIndexing(departmentHandler, departmentArticle.id)
+
+    const typeId = (await client.issueTypes.listIssueTypes({ handler: departmentHandler })).data.find(type => !type.hasRequester)?.id ?? 0
+    const { data: issue } = await client.issues.createIssue({ handler: departmentHandler, title: `${word} reset`, typeId, priority: "MEDIUM" })
+
+    const { status, data } = await client.issues.listIssueRelatedKnowledge({ handler: departmentHandler, issueId: issue.id })
+    assert.strictEqual(status, 200)
+    const ids = data.items.map(({ id }) => id)
+    assert.ok(ids.includes(orgArticle.id) && ids.includes(departmentArticle.id))
+    assert.ok(data.items[0]?.snippets.length)
+
+    // shared with someone outside the department: they see the issue, not the department's knowledge
+    const guest = await addOrganizationMember(fixture.organizationId, "related-guest")
+    assert.strictEqual((await client.issues.shareIssue({ handler: departmentHandler, issueId: issue.id, userId: guest.id })).status, 200)
+    await loginAs(guest.email)
+    const shared = await client.issues.listIssueRelatedKnowledge({ handler: { targetIssueId: issue.id }, issueId: issue.id })
+    assert.strictEqual(shared.status, 200)
+    const sharedIds = shared.data.items.map(({ id }) => id)
+    assert.ok(sharedIds.includes(orgArticle.id))
+    assert.ok(!sharedIds.includes(departmentArticle.id))
+    await loginAs(fixture.admin.email)
+  })
 })

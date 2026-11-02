@@ -1,12 +1,13 @@
 import { knowledgeFolderSchema, knowledgeItemSearchResultSchema } from "./schema"
-import { ITEMS_SORTER_ENUM, listedItemsWhere, toKnowledgeItem, withAuthor } from "./items"
+import { ITEMS_SORTER_ENUM, listedItemsWhere } from "./items"
 import { readableDepartmentIds } from "./space"
+import { groupChunkMatches, loadMatchedItems, readableSpacesWhere } from "./ranking"
 import { JsonSchemaFastifyInstance } from "$types"
 import { requireRole } from "$utils/auth/securityHook"
 import { USER_ROLE } from "$types/roles"
 import service from "$utils/service"
 import { containsPattern } from "$utils/drizzle/filters"
-import { findNearestChunks, type ChunkMatch } from "$utils/knowledgeIndex/search"
+import { findNearestChunks } from "$utils/knowledgeIndex/search"
 
 const knowledgeFoldersService = service("knowledgeFolders")
 const knowledgeItemsService = service("knowledgeItems")
@@ -17,12 +18,9 @@ const MAX_FOLDER_RESULTS = 50
 const MAX_KEYWORD_MATCHES = 200
 // added to the score of an item that also contains the exact words, so codes and names rank high (default, to tune)
 const KEYWORD_BOOST = 0.3
-const MAX_SNIPPETS_PER_ITEM = 3
 const DEFAULT_N_ITEMS = 10
 
 type Sorter = (typeof ITEMS_SORTER_ENUM)[number]
-
-type Snippet = Pick<ChunkMatch, "headingPath" | "text">
 
 /**
  * Hybrid search across every knowledge space the user reads in an organization: folders by name, and
@@ -43,10 +41,7 @@ export const semanticSearchKnowledge = async({ userId, organizationId, q, page =
 
   // the organization's space and every readable department's, computed here — never taken from the client
   const departmentIds = await readableDepartmentIds(userId, organizationId)
-  const readableSpaces = {
-    organizationId,
-    departmentId: { OR: [{ isNull: true as const }, { in: departmentIds }] },
-  }
+  const readableSpaces = readableSpacesWhere(organizationId, departmentIds)
 
   const folders = await knowledgeFoldersService.list({
     where: { ...readableSpaces, name: { ilike: pattern } },
@@ -68,28 +63,17 @@ export const semanticSearchKnowledge = async({ userId, organizationId, q, page =
     limit: MAX_KEYWORD_MATCHES,
   })
 
-  // per item: its best passage's score (chunks come best first) and its best passages
-  const matches = new Map<number, { score: number, snippets: Snippet[] }>()
-  for (const { itemId, headingPath, text, score } of chunkMatches) {
-    const match = matches.get(itemId) ?? { score, snippets: [] }
-    if (match.snippets.length < MAX_SNIPPETS_PER_ITEM) {
-      match.snippets.push({ headingPath, text })
-    }
-    matches.set(itemId, match)
-  }
+  const matches = groupChunkMatches(chunkMatches)
   for (const { id } of keywordMatches) {
     const match = matches.get(id) ?? { score: 0, snippets: [] }
     matches.set(id, { ...match, score: match.score + KEYWORD_BOOST })
   }
 
-  // loaded again within the readable spaces and listed items: the chunks' copy of the space is only a filter
-  const items = (await knowledgeItemsService.list({
-    where: { ...readableSpaces, ...listedItemsWhere, id: { in: [...matches.keys()] } },
-    with: withAuthor,
-  })).map(item => ({ ...toKnowledgeItem(item), ...matches.get(item.id) ?? { score: 0, snippets: [] } }))
-
-  const compare = sorter ? compareBy(sorter) : (a: typeof items[number], b: typeof items[number]) => b.score - a.score
-  items.sort(compare)
+  // best first; a sorter reorders them
+  const items = await loadMatchedItems(matches, readableSpaces)
+  if (sorter) {
+    items.sort(compareBy(sorter))
+  }
 
   const totalItems = items.length
   const totalPages = Math.max(1, Math.ceil(totalItems / nItems))
