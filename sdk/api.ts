@@ -3196,6 +3196,55 @@ export class Api<
         format: "json",
         ...params,
       }),
+
+    /**
+     * No description
+     *
+     * @tags organizations
+     * @name GetOrganizationAiUsage
+     * @summary An organization's AI usage this month: input tokens and calls per operation, and per person
+     * @request POST:/organizations/ai-usage
+     */
+    getOrganizationAiUsage: (
+      data: {
+        handler: {
+          targetOrganizationId: number;
+        };
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /** @format date-time */
+          since: string;
+          inputTokens: number;
+          byOperation: {
+            operation:
+              | "KNOWLEDGE_INDEXING"
+              | "KNOWLEDGE_SEARCH"
+              | "ISSUE_INDEXING"
+              | "ISSUE_SEARCH";
+            calls: number;
+            inputTokens: number;
+          }[];
+          byUser: {
+            user: {
+              id: number;
+              name: string;
+            };
+            calls: number;
+            inputTokens: number;
+          }[];
+        },
+        any
+      >({
+        path: `/organizations/ai-usage`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
   };
   departments = {
     /**

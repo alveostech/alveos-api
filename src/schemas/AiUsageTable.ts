@@ -1,0 +1,27 @@
+import { index, integer, pgEnum, pgTable, serial, timestamp, varchar } from "drizzle-orm/pg-core"
+import { organizationsTable } from "./OrganizationsTable"
+import { usersTable } from "./UsersTable"
+import { AI_USAGE_OPERATION } from "$types/aiUsage"
+
+export const aiUsageOperationEnum = pgEnum("AI_USAGE_OPERATION", [
+  AI_USAGE_OPERATION.KNOWLEDGE_INDEXING,
+  AI_USAGE_OPERATION.KNOWLEDGE_SEARCH,
+  AI_USAGE_OPERATION.ISSUE_INDEXING,
+  AI_USAGE_OPERATION.ISSUE_SEARCH,
+])
+
+// One row per call to an AI model: what an organization (and who in it) used, for cost and future AI credits
+export const aiUsageTable = pgTable("AiUsage", {
+  id: serial().primaryKey(),
+  organizationId: integer().notNull().references(() => organizationsTable.id, { onDelete: "cascade" }),
+  // null for background work (indexing), or once the account is deleted
+  userId: integer().references(() => usersTable.id, { onDelete: "set null" }),
+  operation: aiUsageOperationEnum().notNull(),
+  modelId: varchar({ length: 255 }).notNull(),
+  inputTokens: integer().notNull(),
+  creationTimestamp: timestamp({ withTimezone: true }).notNull().defaultNow(),
+}, table => [
+  index().on(table.organizationId, table.creationTimestamp),
+])
+
+export type AiUsageSchema = typeof aiUsageTable.$inferSelect

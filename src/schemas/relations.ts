@@ -364,6 +364,7 @@ const relations = defineRelations(schemas, r => ({
       to: r.knowledgeChunksTable.itemId,
     }),
   },
+  aiUsageTable: {},
   issueEmbeddingsTable: {
     issue: r.one.issuesTable({
       from: r.issueEmbeddingsTable.issueId,

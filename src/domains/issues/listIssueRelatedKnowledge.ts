@@ -43,7 +43,7 @@ export const listIssueRelatedKnowledge = async({ departmentId, issueId, userId }
 
   const departmentIds = await readableDepartmentIds(userId, organizationId)
   const query = `${issue.title}\n\n${issue.description}`.slice(0, MAX_QUERY_LENGTH)
-  const chunks = await findNearestChunks({ query, organizationId, departmentIds }).catch((error: unknown) => {
+  const chunks = await findNearestChunks({ query, userId, organizationId, departmentIds }).catch((error: unknown) => {
     console.error(`Related knowledge for issue ${issueId} failed`, error)
     return []
   })

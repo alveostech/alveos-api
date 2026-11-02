@@ -49,7 +49,7 @@ export const semanticSearchKnowledge = async({ userId, organizationId, q, page =
     limit: MAX_FOLDER_RESULTS,
   })
 
-  const chunkMatches = await findNearestChunks({ query, organizationId, departmentIds }).catch((error: unknown) => {
+  const chunkMatches = await findNearestChunks({ query, userId, organizationId, departmentIds }).catch((error: unknown) => {
     console.error("Semantic knowledge search failed, keyword results only", error)
     return []
   })

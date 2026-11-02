@@ -4,6 +4,9 @@ import { USER_ROLE } from "$types/roles"
 import { requireRole } from "$utils/auth/securityHook"
 import { issueText } from "$utils/issueIndex/worker"
 import { textVector } from "$utils/issueIndex/search"
+import service from "$utils/service"
+
+const departmentsService = service("departments")
 
 /**
  * The department's issues closest to an issue being written: possible duplicates, before creating it.
@@ -15,7 +18,12 @@ export const findSimilarIssues = async({ departmentId, userId, title, descriptio
   title: string
   description: string
 }) => {
-  const vector = await textVector(issueText({ title, description })).catch((error: unknown) => {
+  const department = await departmentsService.get(departmentId)
+  if (!department) {
+    return { items: [] }
+  }
+  const usage = { organizationId: department.organizationId, userId }
+  const vector = await textVector(issueText({ title, description }), usage).catch((error: unknown) => {
     console.error("Possible duplicates lookup failed", error)
     return null
   })

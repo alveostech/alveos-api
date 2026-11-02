@@ -255,4 +255,24 @@ void describe("knowledge indexing", () => {
     assert.strictEqual((await client.issues.createIssueArticleDraft({ handler: issueHandler, issueId: issue.id })).status, 403)
     await loginAs(fixture.admin.email)
   })
+  void it("getOrganizationAiUsage: indexing and searches are metered to the organization, searches to their person", async() => {
+    const word = uniqueWord("meter")
+    const { data: article } = await client.knowledge.createKnowledgeArticle({ handler, title: "Metered", content: `The ${word} gauge.` })
+    await waitForIndexing(handler, article.id)
+    await client.knowledge.semanticSearchKnowledge({ handler, q: word })
+    // recording doesn't hold up the search: give it a moment
+    await sleep(500)
+
+    const { status, data } = await client.organizations.getOrganizationAiUsage({ handler })
+    assert.strictEqual(status, 200)
+    const of = (operation: string) => data.byOperation.find(row => row.operation === operation)
+    assert.ok((of("KNOWLEDGE_INDEXING")?.calls ?? 0) >= 1)
+    assert.ok((of("KNOWLEDGE_SEARCH")?.inputTokens ?? 0) >= 1)
+    assert.ok(data.byUser.some(({ user }) => user.id === fixture.admin.id))
+    assert.strictEqual(data.inputTokens, data.byOperation.reduce((total, row) => total + row.inputTokens, 0))
+
+    await loginAs(fixture.member.email)
+    assert.strictEqual((await client.organizations.getOrganizationAiUsage({ handler })).status, 403)
+    await loginAs(fixture.admin.email)
+  })
 })

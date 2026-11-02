@@ -2,6 +2,8 @@ import { and, asc, eq, getColumns, inArray, isNull, lte, or, sql } from "drizzle
 import { knowledgeChunksTable, knowledgeItemsTable, type KnowledgeItemSchema } from "$schemas"
 import { db, transaction } from "$utils/drizzle"
 import { INDEXABLE_ITEM_TYPES, KNOWLEDGE_DOCUMENT_STATUS, KNOWLEDGE_INDEX_STATUS } from "$types/knowledge"
+import { AI_USAGE_OPERATION } from "$types/aiUsage"
+import { recordAiUsage } from "$utils/aiUsage"
 import { CHUNKING_VERSION, chunkText } from "./chunk"
 import { embeddingProvider } from "./embeddings"
 import { PermanentIndexError, extractText, hashText } from "./extractText"
@@ -122,7 +124,11 @@ export const indexItem = async(item: ClaimedItem) => {
     }
 
     const chunks = chunkText(text)
-    const { vectors } = await embeddingProvider.embed(chunks.map(({ embeddedText }) => embeddedText))
+    const { vectors, tokens } = await embeddingProvider.embed(chunks.map(({ embeddedText }) => embeddedText))
+    recordAiUsage(
+      { organizationId: item.organizationId, userId: null, operation: AI_USAGE_OPERATION.KNOWLEDGE_INDEXING },
+      { modelId: embeddingProvider.modelId, inputTokens: tokens },
+    )
     await markIndexed(item, hash, chunks.map((chunk, i) => ({
       itemId: item.id,
       organizationId: item.organizationId,

@@ -2,6 +2,8 @@ import { and, cosineDistance, eq, isNotNull, ne, sql } from "drizzle-orm"
 import { issueEmbeddingsTable } from "$schemas"
 import { db, transaction } from "$utils/drizzle"
 import { embeddingProvider } from "$utils/knowledgeIndex/embeddings"
+import { AI_USAGE_OPERATION } from "$types/aiUsage"
+import { recordAiUsage } from "$utils/aiUsage"
 
 const embeddings = issueEmbeddingsTable
 
@@ -20,8 +22,12 @@ export const issueVector = async(issueId: number) => {
   return row?.embedding ?? null
 }
 
-/** The vector of a text, e.g. an issue being written. */
-export const textVector = async(text: string) => (await embeddingProvider.embed([text])).vectors[0] ?? null
+/** The vector of a text, e.g. an issue being written, metered as the user's issue search. */
+export const textVector = async(text: string, { organizationId, userId }: { organizationId: number, userId: number }) => {
+  const { vectors: [vector], tokens } = await embeddingProvider.embed([text])
+  recordAiUsage({ organizationId, userId, operation: AI_USAGE_OPERATION.ISSUE_SEARCH }, { modelId: embeddingProvider.modelId, inputTokens: tokens })
+  return vector ?? null
+}
 
 /**
  * The department's issues closest to `vector`, best first, above `minScore`, leaving out `excludeIssueId`.

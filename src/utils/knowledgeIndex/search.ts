@@ -1,6 +1,8 @@
 import { and, cosineDistance, eq, inArray, isNull, or, sql } from "drizzle-orm"
 import { knowledgeChunksTable } from "$schemas"
 import { db, transaction } from "$utils/drizzle"
+import { AI_USAGE_OPERATION } from "$types/aiUsage"
+import { recordAiUsage } from "$utils/aiUsage"
 import { embeddingProvider } from "./embeddings"
 
 const chunks = knowledgeChunksTable
@@ -9,6 +11,13 @@ const chunks = knowledgeChunksTable
 const MAX_CHUNKS = 200
 // below this cosine similarity a chunk isn't a match (default, to tune on real content)
 export const MIN_SEMANTIC_SCORE = 0.3
+
+/** Embeds a search's question, metered as the user's knowledge search. */
+const embedQuery = async(query: string, { organizationId, userId }: { organizationId: number, userId: number | null }) => {
+  const { vectors: [vector], tokens } = await embeddingProvider.embed([query])
+  recordAiUsage({ organizationId, userId, operation: AI_USAGE_OPERATION.KNOWLEDGE_SEARCH }, { modelId: embeddingProvider.modelId, inputTokens: tokens })
+  return vector
+}
 
 export type ChunkMatch = {
   itemId: number
@@ -27,8 +36,8 @@ export type ChunkMatch = {
 export const findNearestChunks = async({ organizationId, departmentIds, ...target }: {
   organizationId: number
   departmentIds: number[]
-} & ({ query: string } | { vector: number[] })): Promise<ChunkMatch[]> => {
-  const vector = "vector" in target ? target.vector : (await embeddingProvider.embed([target.query])).vectors[0]
+} & ({ query: string, userId: number | null } | { vector: number[] })): Promise<ChunkMatch[]> => {
+  const vector = "vector" in target ? target.vector : await embedQuery(target.query, { organizationId, userId: target.userId })
   if (!vector) {
     return []
   }

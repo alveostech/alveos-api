@@ -4,6 +4,9 @@ import { issueEmbeddingsTable, issuesTable } from "$schemas"
 import { db } from "$utils/drizzle"
 import { embeddingProvider } from "$utils/knowledgeIndex/embeddings"
 import { normalizeText } from "$utils/knowledgeIndex/extractText"
+import { AI_USAGE_OPERATION } from "$types/aiUsage"
+import { recordAiUsage } from "$utils/aiUsage"
+import service from "$utils/service"
 
 const POLL_INTERVAL_MS = 5_000
 // issues looked at per poll; a full batch polls again right away
@@ -13,6 +16,8 @@ const MAX_TEXT_LENGTH = 2000
 // delay before attempt 2, 3, 4, 5; after that, once a day
 const RETRY_DELAYS_MS = [60_000, 10 * 60_000, 60 * 60_000, 60 * 60_000]
 const GIVE_UP_DELAY_MS = 24 * 60 * 60_000
+
+const departmentsService = service("departments")
 
 const issues = issuesTable
 const embeddings = issueEmbeddingsTable
@@ -85,10 +90,24 @@ export const indexDueIssues = async(limit = BATCH_SIZE) => {
     }
   }
 
-  if (toEmbed.length > 0) {
+  // embedded per organization, so each one's usage is metered to it
+  const departments = toEmbed.length === 0
+    ? []
+    : await departmentsService.list({ where: { id: { in: [...new Set(toEmbed.map(({ issue }) => issue.departmentId))] } }, columns: { id: true, organizationId: true } })
+  const organizationOf = new Map(departments.map(({ id, organizationId }) => [id, organizationId]))
+  const byOrganization = new Map<number, typeof toEmbed>()
+  for (const entry of toEmbed) {
+    const organizationId = organizationOf.get(entry.issue.departmentId)
+    if (organizationId !== undefined) {
+      byOrganization.set(organizationId, [...byOrganization.get(organizationId) ?? [], entry])
+    }
+  }
+
+  for (const [organizationId, group] of byOrganization) {
     try {
-      const { vectors } = await embeddingProvider.embed(toEmbed.map(({ text }) => text))
-      for (const [i, { issue, hash }] of toEmbed.entries()) {
+      const { vectors, tokens } = await embeddingProvider.embed(group.map(({ text }) => text))
+      recordAiUsage({ organizationId, userId: null, operation: AI_USAGE_OPERATION.ISSUE_INDEXING }, { modelId: embeddingProvider.modelId, inputTokens: tokens })
+      for (const [i, { issue, hash }] of group.entries()) {
         await upsert(issue, {
           embedding: vectors[i],
           modelId: embeddingProvider.modelId,
@@ -98,8 +117,8 @@ export const indexDueIssues = async(limit = BATCH_SIZE) => {
         })
       }
     } catch (error) {
-      console.error(`Issue indexing failed for ${toEmbed.length} issues`, error)
-      for (const { issue } of toEmbed) {
+      console.error(`Issue indexing failed for ${group.length} issues`, error)
+      for (const { issue } of group) {
         const attempts = (issue.attempts ?? 0) + 1
         const delay = RETRY_DELAYS_MS[attempts - 1] ?? GIVE_UP_DELAY_MS
         // the version stays behind, so the issue is due again once the delay is over

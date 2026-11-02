@@ -10,6 +10,7 @@ import { issueText } from "$utils/issueIndex/worker"
 import { issueVector, textVector } from "$utils/issueIndex/search"
 
 const issuesService = service("issues")
+const departmentsService = service("departments")
 
 /**
  * The department's issues most like this one (e.g. how it was solved before), that the user may see.
@@ -20,7 +21,9 @@ export const listSimilarIssues = async({ departmentId, issueId, userId }: { depa
   if (!issue) {
     return fail(404, `Issue ${issueId} not found`)
   }
-  const vector = await issueVector(issueId) ?? await textVector(issueText(issue)).catch((error: unknown) => {
+  const department = await departmentsService.getOrFail(departmentId)
+  const usage = { organizationId: department.organizationId, userId }
+  const vector = await issueVector(issueId) ?? await textVector(issueText(issue), usage).catch((error: unknown) => {
     console.error(`Similar issues for issue ${issueId} failed`, error)
     return null
   })
