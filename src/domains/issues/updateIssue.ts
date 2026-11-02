@@ -14,6 +14,7 @@ import {
   recordEvents,
   toListItem,
 } from "./issues"
+import { slaClockFor } from "./sla"
 import { shareCounts } from "./shares"
 import { messageSchema } from "$domains/issueStatuses/statuses"
 import type { IssueSchema, NewIssueEventSchema } from "$schemas"
@@ -63,6 +64,7 @@ export const updateIssue = async({ actorId, departmentId, issueId, statusId, pri
     }
     changes.statusId = status.id
     changes.closedAt = closedAtFor(status.kind, issue.closedAt)
+    Object.assign(changes, slaClockFor(issue, issue.status.kind, status.kind))
     events.push({ kind: ISSUE_EVENT_KIND.STATUS_CHANGED, payload: { fromStatusId: issue.statusId, toStatusId: status.id } })
   }
   if (priority !== undefined && priority !== issue.priority) {

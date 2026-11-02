@@ -3,6 +3,7 @@ import { issueListItemSchema } from "./schema"
 import { takeIssueNumber } from "./createIssue"
 import { checklistCounts, findIssueInDepartment, isAssignable, issueHandlerSchema, recordEvents, toListItem } from "./issues"
 import { listSharedWith, shareCounts } from "./shares"
+import { slaClockFor } from "./sla"
 import { messageSchema } from "$domains/issueStatuses/statuses"
 import { issueFieldValuesTable } from "$schemas/IssueFieldValuesTable"
 import { JsonSchemaFastifyInstance } from "$types"
@@ -78,6 +79,8 @@ export const transferIssue = async({ actorId, departmentId, issueId, toDepartmen
       number: await takeIssueNumber(toDepartmentId),
       typeId,
       statusId: status.id,
+      // the SLA clock goes on: only a status of another kind can stop or restart it
+      ...slaClockFor(issue, issue.status.kind, status.kind),
       assigneeId: keepAssignee ? issue.assigneeId : null,
       requesterName: type.hasRequester ? issue.requesterName : null,
     })

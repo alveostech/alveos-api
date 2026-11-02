@@ -1,3 +1,4 @@
+import { slaDetailOf } from "./sla"
 import { issueDetailSchema } from "./schema"
 import { ISSUE_WITH, issueHandlerSchema, toListItem } from "./issues"
 import { CHECKLIST_ITEM_QUERY } from "./checklist"
@@ -160,6 +161,7 @@ export const getIssue = async({ departmentId, issueId, userId }: { departmentId:
     checklistItems: issue.checklistItems,
     fields: await issueFields(issue.id, issue.typeId),
     refs: await eventRefs(issue.events),
+    slaDetail: slaDetailOf(issue),
   })
 }
 

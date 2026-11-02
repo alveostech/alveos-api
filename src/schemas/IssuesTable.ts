@@ -49,6 +49,15 @@ export const issuesTable = pgTable("Issues", {
   updateTimestamp: timestamp({ withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
   // set when the issue reaches a Done status, cleared when it leaves it
   closedAt: timestamp({ withTimezone: true }),
+  // SLA clock, counted 24/7 (see domains/issues/sla.ts): it stops in Waiting and Done statuses.
+  // Since when it's stopped, and the minutes of the earlier stops
+  slaStoppedSince: timestamp({ withTimezone: true }),
+  slaStoppedMinutes: integer().notNull().default(0),
+  // minutes the clock had run at the first response; null until then
+  firstResponseMinutes: integer(),
+  // when the SLA breach email went out for each target, so it goes once
+  firstResponseBreachNotifiedAt: timestamp({ withTimezone: true }),
+  resolutionBreachNotifiedAt: timestamp({ withTimezone: true }),
 }, table => [
   unique().on(table.departmentId, table.number),
   index().on(table.departmentId, table.statusId),

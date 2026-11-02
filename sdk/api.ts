@@ -656,6 +656,11 @@ export interface IssueListItemSchema {
       | "SKY"
       | "PURPLE";
   } | null;
+  sla: {
+    target: "FIRST_RESPONSE" | "RESOLUTION";
+    dueAt: string;
+    paused: boolean;
+  } | null;
   checklist: {
     done: number;
     total: number;
@@ -1005,6 +1010,11 @@ export interface TriageIssueSchema {
       | "SKY"
       | "PURPLE";
   } | null;
+  sla: {
+    target: "FIRST_RESPONSE" | "RESOLUTION";
+    dueAt: string;
+    paused: boolean;
+  } | null;
   checklist: {
     done: number;
     total: number;
@@ -1233,6 +1243,11 @@ export interface IssueDetailSchema {
       | "SKY"
       | "PURPLE";
   } | null;
+  sla: {
+    target: "FIRST_RESPONSE" | "RESOLUTION";
+    dueAt: string;
+    paused: boolean;
+  } | null;
   checklist: {
     done: number;
     total: number;
@@ -1417,6 +1432,18 @@ export interface IssueDetailSchema {
       | "SKY"
       | "PURPLE";
   }[];
+  slaDetail: {
+    firstResponse: {
+      targetMinutes: number;
+      metInMinutes: number | null;
+    };
+    resolution: {
+      targetMinutes: number;
+      dueAt: string;
+      resolvedInMinutes: number | null;
+    };
+    pausedMinutes: number;
+  } | null;
   refs: {
     statuses: {
       /**
@@ -5132,6 +5159,11 @@ export class Api<
                 | "SKY"
                 | "PURPLE";
             } | null;
+            sla: {
+              target: "FIRST_RESPONSE" | "RESOLUTION";
+              dueAt: string;
+              paused: boolean;
+            } | null;
             checklist: {
               done: number;
               total: number;
@@ -5318,6 +5350,11 @@ export class Api<
                 | "SKY"
                 | "PURPLE";
             } | null;
+            sla: {
+              target: "FIRST_RESPONSE" | "RESOLUTION";
+              dueAt: string;
+              paused: boolean;
+            } | null;
             checklist: {
               done: number;
               total: number;
@@ -5503,6 +5540,11 @@ export class Api<
                 | "ORANGE"
                 | "SKY"
                 | "PURPLE";
+            } | null;
+            sla: {
+              target: "FIRST_RESPONSE" | "RESOLUTION";
+              dueAt: string;
+              paused: boolean;
             } | null;
             checklist: {
               done: number;
@@ -5730,6 +5772,11 @@ export class Api<
                 | "SKY"
                 | "PURPLE";
             } | null;
+            sla: {
+              target: "FIRST_RESPONSE" | "RESOLUTION";
+              dueAt: string;
+              paused: boolean;
+            } | null;
             checklist: {
               done: number;
               total: number;
@@ -5902,6 +5949,11 @@ export class Api<
               | "ORANGE"
               | "SKY"
               | "PURPLE";
+          } | null;
+          sla: {
+            target: "FIRST_RESPONSE" | "RESOLUTION";
+            dueAt: string;
+            paused: boolean;
           } | null;
           checklist: {
             done: number;
@@ -6087,6 +6139,18 @@ export class Api<
               | "SKY"
               | "PURPLE";
           }[];
+          slaDetail: {
+            firstResponse: {
+              targetMinutes: number;
+              metInMinutes: number | null;
+            };
+            resolution: {
+              targetMinutes: number;
+              dueAt: string;
+              resolvedInMinutes: number | null;
+            };
+            pausedMinutes: number;
+          } | null;
           refs: {
             statuses: {
               /**
@@ -6314,6 +6378,11 @@ export class Api<
               | "SKY"
               | "PURPLE";
           } | null;
+          sla: {
+            target: "FIRST_RESPONSE" | "RESOLUTION";
+            dueAt: string;
+            paused: boolean;
+          } | null;
           checklist: {
             done: number;
             total: number;
@@ -6462,6 +6531,11 @@ export class Api<
               | "ORANGE"
               | "SKY"
               | "PURPLE";
+          } | null;
+          sla: {
+            target: "FIRST_RESPONSE" | "RESOLUTION";
+            dueAt: string;
+            paused: boolean;
           } | null;
           checklist: {
             done: number;
@@ -7293,6 +7367,11 @@ export class Api<
                 | "SKY"
                 | "PURPLE";
             } | null;
+            sla: {
+              target: "FIRST_RESPONSE" | "RESOLUTION";
+              dueAt: string;
+              paused: boolean;
+            } | null;
             checklist: {
               done: number;
               total: number;
@@ -7763,6 +7842,11 @@ export class Api<
               | "ORANGE"
               | "SKY"
               | "PURPLE";
+          } | null;
+          sla: {
+            target: "FIRST_RESPONSE" | "RESOLUTION";
+            dueAt: string;
+            paused: boolean;
           } | null;
           checklist: {
             done: number;

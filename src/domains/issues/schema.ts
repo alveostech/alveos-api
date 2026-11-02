@@ -12,13 +12,21 @@ import { issueTypesTable } from "$schemas/IssueTypesTable"
 import { departmentsTable } from "$schemas/DepartmentsTable"
 import { projectsTable } from "$schemas/ProjectsTable"
 import { usersTable } from "$schemas/UsersTable"
+import { ISSUE_SLA_TARGET } from "$types/issues"
 import { selectSchema, zodToJsonSchema } from "$utils/drizzle/jsonSchema"
 import { z } from "zod"
 
 const personSchema = selectSchema(usersTable).pick({ id: true, name: true, avatarColor: true })
 
 // an issue as boards and lists show it: its own fields, plus what it points to, resolved
-const issueListItemZod = selectSchema(issuesTable).omit({ description: true }).extend({
+const issueListItemZod = selectSchema(issuesTable).omit({
+  description: true,
+  slaStoppedSince: true,
+  slaStoppedMinutes: true,
+  firstResponseMinutes: true,
+  firstResponseBreachNotifiedAt: true,
+  resolutionBreachNotifiedAt: true,
+}).extend({
   // <department issuePrefix>-<number>, e.g. SUP-12
   key: z.string(),
   department: selectSchema(departmentsTable).pick({ id: true, name: true }),
@@ -26,6 +34,8 @@ const issueListItemZod = selectSchema(issuesTable).omit({ description: true }).e
   type: selectSchema(issueTypesTable).pick({ id: true, name: true, color: true }),
   status: selectSchema(issueStatusesTable).pick({ id: true, name: true, kind: true }),
   assignee: personSchema.nullable(),
+  // the SLA target it works towards and when it's due (past it and not paused: breached); null without SLA or once Done
+  sla: z.object({ target: z.enum(ISSUE_SLA_TARGET), dueAt: z.string(), paused: z.boolean() }).nullable(),
   checklist: z.object({ done: z.number(), total: z.number() }),
   // how many people outside the department it's shared with
   sharedWith: z.number(),
@@ -169,6 +179,12 @@ export const issueDetailSchema = zodToJsonSchema(
     projectMembersOutside: z.number(),
     // people outside the department who can see it
     sharedWithPeople: z.array(personSchema),
+    // where it stands against both SLA targets, in minutes of the 24/7 clock; null when its type has no SLA
+    slaDetail: z.object({
+      firstResponse: z.object({ targetMinutes: z.number(), metInMinutes: z.number().nullable() }),
+      resolution: z.object({ targetMinutes: z.number(), dueAt: z.string(), resolvedInMinutes: z.number().nullable() }),
+      pausedMinutes: z.number(),
+    }).nullable(),
     refs: z.object({
       statuses: z.array(selectSchema(issueStatusesTable).pick({ id: true, name: true, kind: true })),
       people: z.array(personSchema),

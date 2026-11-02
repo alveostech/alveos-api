@@ -25,6 +25,27 @@ type DeleteIssueStatusInput = {
  * Deletes a status, moving its issues to `replacementStatusId` first (each move logged), and closes the
  * gap in board order; shared by the route and the MCP tool.
  */
+/**
+ * The SLA clock's columns for issues moving in bulk between statuses of these kinds, like
+ * `slaClockFor` (domains/issues/sla.ts) in SQL: it runs only in Open statuses.
+ */
+const slaClockMove = (fromKind: ISSUE_STATUS_KIND, toKind: ISSUE_STATUS_KIND) => {
+  const fromOpen = fromKind === ISSUE_STATUS_KIND.OPEN
+  const toOpen = toKind === ISSUE_STATUS_KIND.OPEN
+  if (fromOpen === toOpen) {
+    return {}
+  }
+  if (fromOpen) {
+    return { slaStoppedSince: sql`now()` }
+  }
+  // stopped before the clock was recorded: since its closing, or last change
+  const since = sql`coalesce(${issuesTable.slaStoppedSince}, ${issuesTable.closedAt}, ${issuesTable.updateTimestamp})`
+  return {
+    slaStoppedSince: null,
+    slaStoppedMinutes: sql`${issuesTable.slaStoppedMinutes} + greatest(0, floor(extract(epoch from now() - ${since}) / 60))::int`,
+  }
+}
+
 export const deleteIssueStatus = async({ actorId, departmentId, statusId, replacementStatusId }: DeleteIssueStatusInput) => {
   return transaction(async() => {
     const statuses = await listStatuses(departmentId)
@@ -52,6 +73,7 @@ export const deleteIssueStatus = async({ actorId, departmentId, statusId, replac
           statusId: replacement.id,
           // closing keeps the date of issues that were already closed
           closedAt: replacement.kind === ISSUE_STATUS_KIND.DONE ? sql`coalesce(${issuesTable.closedAt}, now())` : null,
+          ...slaClockMove(statuses.find(status => status.id === statusId)?.kind ?? replacement.kind, replacement.kind),
           updateTimestamp: new Date(),
         })
         .where(and(eq(issuesTable.departmentId, departmentId), eq(issuesTable.statusId, statusId)))

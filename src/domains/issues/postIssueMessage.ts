@@ -1,5 +1,6 @@
 import { issueMessageSchema } from "./schema"
 import { MAX_MESSAGE_ATTACHMENTS, MAX_MESSAGE_MENTIONS, MESSAGE_WITH } from "./conversation"
+import { firstResponseFor } from "./sla"
 import { findIssueInDepartment, isAssignable, issueHandlerSchema } from "./issues"
 import { messageSchema } from "$domains/issueStatuses/statuses"
 import { JsonSchemaFastifyInstance } from "$types"
@@ -74,8 +75,8 @@ export const postIssueMessage = async({
     if (mentioned.length > 0) {
       await issueMentionsService.insert(mentioned.map(userId => ({ messageId: message.id, issueId, userId })))
     }
-    // a new message counts as activity: the issue rises in lists sorted by last update
-    await issuesService.update(issueId, { updateTimestamp: new Date() })
+    // a new message counts as activity: the issue rises in lists sorted by last update; it can be the SLA's first response
+    await issuesService.update(issueId, { updateTimestamp: new Date(), ...firstResponseFor(issue, { authorId, internal }) })
     return message.id
   })
 

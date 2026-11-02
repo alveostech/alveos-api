@@ -110,3 +110,9 @@ export enum ISSUE_VIEW_LAYOUT {
   BOARD = "BOARD",
   LIST = "LIST",
 }
+
+/** The SLA target an issue is working towards: its first response, then its resolution. */
+export enum ISSUE_SLA_TARGET {
+  FIRST_RESPONSE = "FIRST_RESPONSE",
+  RESOLUTION = "RESOLUTION",
+}

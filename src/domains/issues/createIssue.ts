@@ -98,6 +98,8 @@ export const createIssue = async({ actorId, departmentId, title, description = "
       labels: [...new Set(labels.map(label => label.trim()).filter(Boolean))],
       requesterName: requesterName?.trim() || null,
       closedAt: closedAtFor(status.kind, null),
+      // the SLA clock only runs in Open statuses
+      ...(status.kind !== ISSUE_STATUS_KIND.OPEN && { slaStoppedSince: new Date() }),
     })
     await recordEvents(issue.id, actorId, [{ kind: ISSUE_EVENT_KIND.CREATED, payload: {} }])
     if (fieldValues.rows.length > 0) {

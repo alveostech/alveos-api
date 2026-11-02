@@ -6,6 +6,7 @@ import { ISSUE_PRIORITY, ISSUE_STATUS_KIND } from "$types/issues"
 import { PROJECT_STATUS } from "$types/projects"
 import { getProjectRoles } from "$utils/auth/securityHook"
 import { db } from "$utils/drizzle/transaction"
+import { SLA_TYPE_COLUMNS, slaOf } from "./sla"
 import service from "$utils/service"
 
 const issuesService = service("issues")
@@ -35,7 +36,8 @@ export const issueHandlerSchema = {
 /** What a listed issue points to, resolved in the same query. */
 export const ISSUE_WITH = {
   department: { columns: { id: true, name: true, issuePrefix: true } },
-  type: { columns: { id: true, name: true, color: true } },
+  // with what the SLA needs from it (`toListItem` leaves that out)
+  type: { columns: { id: true, name: true, color: true, hasRequester: true, ...SLA_TYPE_COLUMNS } },
   status: { columns: { id: true, name: true, kind: true } },
   assignee: { columns: PERSON_COLUMNS },
   project: { columns: { id: true, name: true } },
@@ -43,18 +45,32 @@ export const ISSUE_WITH = {
 
 type IssueRow = Awaited<ReturnType<typeof issuesService.list<{ with: typeof ISSUE_WITH }>>>[number]
 
-/** A row with its relations as `issueListItemSchema` shows it: the key built, the description left out. */
-export const toListItem = (
-  { department: { issuePrefix, ...department }, description: _description, ...issue }: IssueRow,
-  checklist = { done: 0, total: 0 },
-  sharedWith = 0,
-) => ({
-  ...issue,
-  key: `${issuePrefix}-${issue.number}`,
-  department,
-  checklist,
-  sharedWith,
-})
+/**
+ * A row with its relations as `issueListItemSchema` shows it: the key built, the SLA worked out, the
+ * description and the SLA clock's own columns left out.
+ */
+export const toListItem = (row: IssueRow, checklist = { done: 0, total: 0 }, sharedWith = 0) => {
+  const {
+    department: { issuePrefix, ...department },
+    type: { id, name, color },
+    description: _description,
+    slaStoppedSince: _stoppedSince,
+    slaStoppedMinutes: _stoppedMinutes,
+    firstResponseMinutes: _firstResponse,
+    firstResponseBreachNotifiedAt: _firstResponseNotified,
+    resolutionBreachNotifiedAt: _resolutionNotified,
+    ...issue
+  } = row
+  return {
+    ...issue,
+    key: `${issuePrefix}-${issue.number}`,
+    department,
+    type: { id, name, color },
+    sla: slaOf(row),
+    checklist,
+    sharedWith,
+  }
+}
 
 /** How many checklist items each of the issues has, and how many are ticked off, by issue id. */
 export const checklistCounts = async(issueIds: number[]) => {
