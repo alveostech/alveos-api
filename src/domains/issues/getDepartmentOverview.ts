@@ -97,6 +97,7 @@ export const getDepartmentOverview = async({ departmentId, userId }: { departmen
   const medianFix = median(fixMinutes(now.getTime() - WEEK_MS, now.getTime() + 1))
   const medianFixBefore = median(fixMinutes(now.getTime() - 2 * WEEK_MS, now.getTime() - WEEK_MS))
 
+  const withSla = issues.filter(issue => slaOf(issue, now) !== null)
   const breached = issues.flatMap(issue => {
     const sla = slaOf(issue, now)
     return sla && !sla.paused && new Date(sla.dueAt) < now ? [{ issue, sla }] : []
@@ -115,6 +116,8 @@ export const getDepartmentOverview = async({ departmentId, userId }: { departmen
     firstReplyOnTime: firstReplies.length > 0 ? Math.round(100 * firstReplies.filter(Boolean).length / firstReplies.length) : null,
     medianFixMinutes: medianFix,
     medianFixDelta: medianFix !== null && medianFixBefore !== null ? medianFix - medianFixBefore : null,
+    // open issues with SLA not breaching it now (paused ones included), percent; null without any
+    slaOnTime: withSla.length > 0 ? Math.round(100 * (withSla.length - breached.length) / withSla.length) : null,
     breachedCount: breached.length,
     breached: breached.slice(0, OVERDUE_LIMIT).map(({ issue, sla }) => ({
       id: issue.id,
@@ -193,6 +196,7 @@ export default (server: JsonSchemaFastifyInstance) => {
             // minutes of the SLA clock; null without closed issues that week (or the one before, for the delta)
             medianFixMinutes: { type: ["number", "null"] },
             medianFixDelta: { type: ["number", "null"] },
+            slaOnTime: { type: ["number", "null"] },
             breachedCount: { type: "number" },
             breached: {
               type: "array",
@@ -211,7 +215,7 @@ export default (server: JsonSchemaFastifyInstance) => {
           },
           required: [
             "openSinceYesterday", "types", "teamLoad", "overdue", "moreOverdue",
-            "firstReplyOnTime", "medianFixMinutes", "medianFixDelta", "breachedCount", "breached",
+            "firstReplyOnTime", "medianFixMinutes", "medianFixDelta", "slaOnTime", "breachedCount", "breached",
           ],
         },
       },

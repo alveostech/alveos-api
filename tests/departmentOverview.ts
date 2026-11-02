@@ -73,6 +73,7 @@ void describe("department overview", () => {
     assert.strictEqual(data.medianFixMinutes, 0, "closed as soon as it was opened")
     assert.strictEqual(data.medianFixDelta, null, "nothing closed the week before")
     assert.strictEqual(data.breachedCount, 1)
+    assert.strictEqual(data.slaOnTime, 67, "one of the three open issues with SLA is breaching it")
     assert.deepStrictEqual(data.breached.map(issue => [issue.title, issue.target]), [["Later still", "FIRST_RESPONSE"]])
   })
 

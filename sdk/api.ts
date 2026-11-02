@@ -7922,6 +7922,7 @@ export class Api<
           firstReplyOnTime: null | number;
           medianFixMinutes: null | number;
           medianFixDelta: null | number;
+          slaOnTime: null | number;
           breachedCount: number;
           breached: {
             id: number;
