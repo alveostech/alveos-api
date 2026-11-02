@@ -1576,6 +1576,14 @@ export interface ProjectDepartmentSchema {
     name: string;
     kind: "OPEN" | "WAITING" | "DONE";
   }[];
+  issueTypes: {
+    id: number;
+    name: string;
+  }[];
+  assignees: {
+    id: number;
+    name: string;
+  }[];
 }
 
 export interface ProjectOverviewSchema {
@@ -8244,6 +8252,14 @@ export class Api<
             /** @maxLength 255 */
             name: string;
             kind: "OPEN" | "WAITING" | "DONE";
+          }[];
+          issueTypes: {
+            id: number;
+            name: string;
+          }[];
+          assignees: {
+            id: number;
+            name: string;
           }[];
         }[],
         {

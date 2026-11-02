@@ -29,7 +29,17 @@ const ATTENTION_LIMIT = 5
 
 const NOT_DONE = { status: { kind: { ne: ISSUE_STATUS_KIND.DONE } } }
 
-/** The project's departments, lead first, each with its statuses in board order; shared by the route and the MCP tool. */
+type Named = { id: number, name: string }
+
+/** Each distinct entry once, by name. */
+const distinctByName = (entries: Named[]) =>
+  [...new Map(entries.map(entry => [entry.id, entry])).values()].sort((a, b) => a.name.localeCompare(b.name))
+
+/**
+ * The project's departments, lead first, each with its statuses in board order and the types and
+ * assignees its project issues use (members outside a department can't list the department's own);
+ * shared by the route and the MCP tool.
+ */
 export const listProjectDepartments = async({ projectId }: { projectId: number }) => {
   const project = await projectsService.get(projectId)
   if (!project) {
@@ -40,16 +50,28 @@ export const listProjectDepartments = async({ projectId }: { projectId: number }
     .map(({ department }) => department)
     .filter(({ id }) => id !== lead.id)
   const departments = [{ id: lead.id, name: lead.name }, ...others]
-  const statuses = await issueStatusesService.list({
-    where: { departmentId: { in: departments.map(({ id }) => id) } },
-    columns: { id: true, name: true, kind: true, departmentId: true },
-  })
-  return ok(departments.map(department => ({
-    department,
-    statuses: statuses
-      .filter(({ departmentId }) => departmentId === department.id)
-      .map(({ id, name, kind }) => ({ id, name, kind })),
-  })))
+  const [statuses, issues] = await Promise.all([
+    issueStatusesService.list({
+      where: { departmentId: { in: departments.map(({ id }) => id) } },
+      columns: { id: true, name: true, kind: true, departmentId: true },
+    }),
+    issuesService.list({
+      where: { projectId },
+      columns: { departmentId: true },
+      with: { type: { columns: { id: true, name: true } }, assignee: { columns: { id: true, name: true } } },
+    }),
+  ])
+  return ok(departments.map(department => {
+    const inDepartment = issues.filter(({ departmentId }) => departmentId === department.id)
+    return {
+      department,
+      statuses: statuses
+        .filter(({ departmentId }) => departmentId === department.id)
+        .map(({ id, name, kind }) => ({ id, name, kind })),
+      issueTypes: distinctByName(inDepartment.map(({ type }) => type)),
+      assignees: distinctByName(inDepartment.flatMap(({ assignee }) => (assignee ? [assignee] : []))),
+    }
+  }))
 }
 
 /** The Overview tab of a project, for `userId`; shared by the route and the MCP tool. */
