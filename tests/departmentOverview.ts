@@ -2,6 +2,7 @@ import { after, before, describe, it } from "node:test"
 import assert from "node:assert"
 import client from "$sdk/client"
 import { postgresInstance } from "$utils/drizzle/instance"
+import service from "$utils/service"
 import { addOrganizationMember, createOrganizationFixture, loginAs } from "./_fixtures"
 
 void describe("department overview", () => {
@@ -52,6 +53,27 @@ void describe("department overview", () => {
     assert.deepStrictEqual(data.overdue.map(issue => issue.title), ["Later still", "Late"], "most overdue first, Done ones left out")
     assert.strictEqual(data.overdue[0]?.assignee, null)
     assert.strictEqual(data.moreOverdue, 0)
+  })
+
+  void it("getDepartmentOverview: first replies on time, time to fix and SLA breaches", async() => {
+    await loginAs(fixture.admin.email)
+    const target = { firstResponseHours: 1, resolutionHours: 4 }
+    await client.issueTypes.updateIssueType({ handler, typeId, slaEnabled: true, slaTargets: { URGENT: target, HIGH: target, MEDIUM: target, LOW: target } })
+    await loginAs(fixture.member.email)
+    const { data: listed } = await client.issues.listDepartmentIssues({ handler, nItems: 100 })
+    const id = (title: string) => listed.items.find(issue => issue.title === title)?.id ?? 0
+    // answered in 10 minutes (on time) and in 2 hours (late)
+    await service("issues").update(id("On time"), { firstResponseMinutes: 10 })
+    await service("issues").update(id("Late"), { firstResponseMinutes: 120 })
+    // opened 2 hours ago, never answered: breaching its first response now
+    await service("issues").update(id("Later still"), { openedAt: new Date(Date.now() - 2 * 60 * 60 * 1000) })
+
+    const { data } = await client.issues.getDepartmentOverview({ handler })
+    assert.strictEqual(data.firstReplyOnTime, 33, "two late out of three decided")
+    assert.strictEqual(data.medianFixMinutes, 0, "closed as soon as it was opened")
+    assert.strictEqual(data.medianFixDelta, null, "nothing closed the week before")
+    assert.strictEqual(data.breachedCount, 1)
+    assert.deepStrictEqual(data.breached.map(issue => [issue.title, issue.target]), [["Later still", "FIRST_RESPONSE"]])
   })
 
   void it("getDepartmentOverview:403 outside the department", async() => {

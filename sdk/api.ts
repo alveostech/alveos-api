@@ -7919,6 +7919,20 @@ export class Api<
             } | null;
           }[];
           moreOverdue: number;
+          firstReplyOnTime: null | number;
+          medianFixMinutes: null | number;
+          medianFixDelta: null | number;
+          breachedCount: number;
+          breached: {
+            id: number;
+            title: string;
+            target: "FIRST_RESPONSE" | "RESOLUTION";
+            breachedAt: string;
+            assignee: {
+              id: number;
+              name: string;
+            } | null;
+          }[];
         },
         any
       >({
