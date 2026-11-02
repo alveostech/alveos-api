@@ -1,0 +1,1 @@
+ALTER TABLE "Projects" ADD COLUMN "archivedAt" timestamp with time zone;

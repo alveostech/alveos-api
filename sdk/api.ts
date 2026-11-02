@@ -32,6 +32,7 @@ export interface UserPublicSchema {
     | "ORANGE"
     | "SKY"
     | "PURPLE";
+  locale: "EN" | "IT" | "DE" | "RO" | null;
   creationTimestamp: any;
 }
 
@@ -68,6 +69,7 @@ export interface UserExtendedSchema {
     | "ORANGE"
     | "SKY"
     | "PURPLE";
+  locale: "EN" | "IT" | "DE" | "RO" | null;
   creationTimestamp: any;
   displayName: string;
 }
@@ -94,6 +96,7 @@ export interface UserWithOrganizationsSchema {
     | "ORANGE"
     | "SKY"
     | "PURPLE";
+  locale: "EN" | "IT" | "DE" | "RO" | null;
   creationTimestamp: any;
   organizationUsers: {
     /**
@@ -196,6 +199,7 @@ export interface OrganizationUserPublicSchema {
     | "ORANGE"
     | "SKY"
     | "PURPLE";
+  locale: "EN" | "IT" | "DE" | "RO" | null;
   creationTimestamp: any;
   blocked: boolean;
   departments: {
@@ -316,6 +320,7 @@ export interface DepartmentUserPublicSchema {
     | "ORANGE"
     | "SKY"
     | "PURPLE";
+  locale: "EN" | "IT" | "DE" | "RO" | null;
   creationTimestamp: any;
   blocked: boolean;
   openIssueCount: number;
@@ -1496,6 +1501,7 @@ export interface ProjectSummarySchema {
   name: string;
   description: string;
   status: "ACTIVE" | "COMPLETED" | "ARCHIVED";
+  archivedAt: null;
   startDate: string | null;
   endDate: string | null;
   manageMembers: "ADMINS" | "MEMBERS";
@@ -2125,6 +2131,7 @@ export class Api<
             | "ORANGE"
             | "SKY"
             | "PURPLE";
+          locale: "EN" | "IT" | "DE" | "RO" | null;
           creationTimestamp: any;
         }[],
         any
@@ -2174,6 +2181,7 @@ export class Api<
             | "ORANGE"
             | "SKY"
             | "PURPLE";
+          locale: "EN" | "IT" | "DE" | "RO" | null;
           creationTimestamp: any;
         },
         {
@@ -2238,6 +2246,7 @@ export class Api<
             | "ORANGE"
             | "SKY"
             | "PURPLE";
+          locale: "EN" | "IT" | "DE" | "RO" | null;
           creationTimestamp: any;
         },
         {
@@ -2378,6 +2387,7 @@ export class Api<
             | "ORANGE"
             | "SKY"
             | "PURPLE";
+          locale: "EN" | "IT" | "DE" | "RO" | null;
           creationTimestamp: any;
         },
         {
@@ -2447,6 +2457,7 @@ export class Api<
             | "ORANGE"
             | "SKY"
             | "PURPLE";
+          locale: "EN" | "IT" | "DE" | "RO" | null;
           creationTimestamp: any;
           organizationUsers: {
             /**
@@ -2612,6 +2623,7 @@ export class Api<
             | "ORANGE"
             | "SKY"
             | "PURPLE";
+          locale: "EN" | "IT" | "DE" | "RO" | null;
           creationTimestamp: any;
         },
         | {
@@ -2700,6 +2712,7 @@ export class Api<
             | "ORANGE"
             | "SKY"
             | "PURPLE";
+          locale: "EN" | "IT" | "DE" | "RO" | null;
           creationTimestamp: any;
         },
         | {
@@ -2835,6 +2848,7 @@ export class Api<
               | "ORANGE"
               | "SKY"
               | "PURPLE";
+            locale: "EN" | "IT" | "DE" | "RO" | null;
             creationTimestamp: any;
             blocked: boolean;
             departments: {
@@ -3289,6 +3303,7 @@ export class Api<
               | "ORANGE"
               | "SKY"
               | "PURPLE";
+            locale: "EN" | "IT" | "DE" | "RO" | null;
             creationTimestamp: any;
             blocked: boolean;
             openIssueCount: number;
@@ -7880,6 +7895,7 @@ export class Api<
           name: string;
           description: string;
           status: "ACTIVE" | "COMPLETED" | "ARCHIVED";
+          archivedAt: null;
           startDate: null | string;
           endDate: null | string;
           manageMembers: "ADMINS" | "MEMBERS";
@@ -8015,6 +8031,7 @@ export class Api<
             name: string;
             description: string;
             status: "ACTIVE" | "COMPLETED" | "ARCHIVED";
+            archivedAt: null;
             startDate: null | string;
             endDate: null | string;
             manageMembers: "ADMINS" | "MEMBERS";
@@ -8157,6 +8174,7 @@ export class Api<
             name: string;
             description: string;
             status: "ACTIVE" | "COMPLETED" | "ARCHIVED";
+            archivedAt: null;
             startDate: null | string;
             endDate: null | string;
             manageMembers: "ADMINS" | "MEMBERS";
@@ -8299,6 +8317,7 @@ export class Api<
             name: string;
             description: string;
             status: "ACTIVE" | "COMPLETED" | "ARCHIVED";
+            archivedAt: null;
             startDate: null | string;
             endDate: null | string;
             manageMembers: "ADMINS" | "MEMBERS";
@@ -8422,6 +8441,7 @@ export class Api<
           name: string;
           description: string;
           status: "ACTIVE" | "COMPLETED" | "ARCHIVED";
+          archivedAt: null;
           startDate: null | string;
           endDate: null | string;
           manageMembers: "ADMINS" | "MEMBERS";
@@ -8555,6 +8575,7 @@ export class Api<
           name: string;
           description: string;
           status: "ACTIVE" | "COMPLETED" | "ARCHIVED";
+          archivedAt: null;
           startDate: null | string;
           endDate: null | string;
           manageMembers: "ADMINS" | "MEMBERS";
@@ -9031,6 +9052,7 @@ export class Api<
           name: string;
           description: string;
           status: "ACTIVE" | "COMPLETED" | "ARCHIVED";
+          archivedAt: null;
           startDate: null | string;
           endDate: null | string;
           manageMembers: "ADMINS" | "MEMBERS";
@@ -9149,6 +9171,7 @@ export class Api<
           name: string;
           description: string;
           status: "ACTIVE" | "COMPLETED" | "ARCHIVED";
+          archivedAt: null;
           startDate: null | string;
           endDate: null | string;
           manageMembers: "ADMINS" | "MEMBERS";
@@ -9266,6 +9289,7 @@ export class Api<
           name: string;
           description: string;
           status: "ACTIVE" | "COMPLETED" | "ARCHIVED";
+          archivedAt: null;
           startDate: null | string;
           endDate: null | string;
           manageMembers: "ADMINS" | "MEMBERS";
@@ -10443,6 +10467,7 @@ export class Api<
               | "ORANGE"
               | "SKY"
               | "PURPLE";
+            locale: "EN" | "IT" | "DE" | "RO" | null;
             creationTimestamp: any;
             organizationUsers: {
               /**
@@ -10596,6 +10621,7 @@ export class Api<
             | "ORANGE"
             | "SKY"
             | "PURPLE";
+          locale: "EN" | "IT" | "DE" | "RO" | null;
           creationTimestamp: any;
         },
         {

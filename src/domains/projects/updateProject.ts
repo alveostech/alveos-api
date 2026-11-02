@@ -35,7 +35,11 @@ export const updateProject = async({ projectId, userId, ...changes }: { projectI
     return fail(400, projectDatesError)
   }
 
-  await projectsService.update(projectId, { ...changes, name: changes.name?.trim() })
+  // archiving starts the time an org admin has to restore it
+  const archivedAt = changes.status === undefined || changes.status === project.status
+    ? {}
+    : { archivedAt: changes.status === PROJECT_STATUS.ARCHIVED ? new Date() : null }
+  await projectsService.update(projectId, { ...changes, ...archivedAt, name: changes.name?.trim() })
   return getProject({ projectId, userId })
 }
 
