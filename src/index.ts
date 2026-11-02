@@ -39,7 +39,7 @@ import { securityHook } from "$utils/auth/securityHook"
 import { AUTH_MARKER_COOKIE, clearAuthMarkerCookie, setAuthMarkerCookie } from "$utils/auth/authMarkerCookie"
 import { startExpiredSessionsCleanup } from "$utils/auth/sessionCleanup"
 import { registerOidcProvider } from "$utils/oidc/provider"
-import { DEFAULT_LOCALE, parseAcceptLanguage } from "$utils/i18n"
+import { DEFAULT_LOCALE, parseAcceptLanguage, toUserLocale } from "$utils/i18n"
 import S3, { bucketConfigs } from "$utils/S3"
 
 const server = Fastify().withTypeProvider<JsonSchemaToTsProvider>()
@@ -91,6 +91,12 @@ void (async() => {
     if (!user || user.blocked) {
       await req.session.destroy()
       return
+    }
+    // remembered for emails sent outside their requests; only when the request names a language
+    const locale = req.headers["accept-language"] && toUserLocale(parseAcceptLanguage(req.headers["accept-language"]))
+    if (locale && locale !== user.locale) {
+      await service("users").update(user.id, { locale })
+      user.locale = locale
     }
     req.user = user
   })

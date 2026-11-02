@@ -14,3 +14,11 @@ export enum AVATAR_COLOR {
   SKY = "SKY",
   PURPLE = "PURPLE",
 }
+
+/** The language a user last used the app in: emails sent without a request of theirs (e.g. reminders) use it. */
+export enum USER_LOCALE {
+  EN = "EN",
+  IT = "IT",
+  DE = "DE",
+  RO = "RO",
+}

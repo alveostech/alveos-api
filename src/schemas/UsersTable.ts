@@ -1,8 +1,10 @@
 import { sql } from "drizzle-orm"
 import { boolean, pgEnum, pgTable, serial, timestamp, uniqueIndex, varchar } from "drizzle-orm/pg-core"
-import { ACCOUNT_ROLE, AVATAR_COLOR } from "$types/users"
+import { ACCOUNT_ROLE, AVATAR_COLOR, USER_LOCALE } from "$types/users"
 
 export const userRoleEnum = pgEnum("USER_ROLE", [ACCOUNT_ROLE.CUSTOMER, ACCOUNT_ROLE.STAFF])
+
+export const userLocaleEnum = pgEnum("USER_LOCALE", [USER_LOCALE.EN, USER_LOCALE.IT, USER_LOCALE.DE, USER_LOCALE.RO])
 
 export const avatarColorEnum = pgEnum("AVATAR_COLOR", [
   AVATAR_COLOR.BLUE,
@@ -26,6 +28,8 @@ export const usersTable = pgTable("Users", {
   accountCompleted: boolean().notNull().default(true),
   // an invite picks one at random; accounts created before the column existed are BLUE
   avatarColor: avatarColorEnum().notNull().default(AVATAR_COLOR.BLUE),
+  // from the Accept-Language of their requests; null until they use the app, then emails go out in English
+  locale: userLocaleEnum(),
   creationTimestamp: timestamp({ withTimezone: true }).notNull().defaultNow(),
 }, table => [
   // one account per email in any case — see `findUserByEmail`
