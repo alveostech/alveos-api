@@ -232,4 +232,16 @@ void describe("issues in a project", () => {
     assert.strictEqual(departments.data[0]?.department.id, department.targetDepartmentId)
     assert.ok(departments.data[0].statuses.length > 0)
   })
+
+  void it("listProjectDepartments:200 types and assignees in use, for a member outside the department too", async() => {
+    await createIssue("Assigned for the chips", projectHandler.targetProjectId, { assigneeId: insider.id })
+
+    await loginAs(outsiderMember.email)
+    const { status, data } = await client.projects.listProjectDepartments({ handler: projectHandler })
+    assert.strictEqual(status, 200)
+    const lead = data.find(entry => entry.department.id === department.targetDepartmentId)
+    assert.deepStrictEqual(lead?.issueTypes.map(({ id }) => id), [typeId])
+    assert.ok(lead.assignees.some(({ id }) => id === insider.id))
+    assert.ok(new Set(lead.assignees.map(({ id }) => id)).size === lead.assignees.length, "each assignee once")
+  })
 })

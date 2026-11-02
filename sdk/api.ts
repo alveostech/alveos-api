@@ -1576,6 +1576,14 @@ export interface ProjectDepartmentSchema {
     name: string;
     kind: "OPEN" | "WAITING" | "DONE";
   }[];
+  issueTypes: {
+    id: number;
+    name: string;
+  }[];
+  assignees: {
+    id: number;
+    name: string;
+  }[];
 }
 
 export interface ProjectOverviewSchema {
@@ -7835,6 +7843,148 @@ export class Api<
      * No description
      *
      * @tags projects
+     * @name ListVisibleProjects
+     * @summary List the projects I'm in or supervise, in an organization
+     * @request POST:/projects/list-visible
+     */
+    listVisibleProjects: (
+      data: {
+        handler: {
+          targetOrganizationId: number;
+        };
+        page?: number;
+        nItems?: number;
+        /** @maxItems 20 */
+        filters?: {
+          field: "name" | "leadDepartment";
+          operator:
+            | "IS_ANY_OF"
+            | "IS_NONE_OF"
+            | "CONTAINS"
+            | "BEFORE"
+            | "AFTER"
+            | "BETWEEN";
+          /**
+           * @maxItems 100
+           * @minItems 1
+           */
+          values: string[];
+        }[];
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          items: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            organizationId: number;
+            /** @maxLength 255 */
+            name: string;
+            description: string;
+            status: "ACTIVE" | "COMPLETED" | "ARCHIVED";
+            startDate: null | string;
+            endDate: null | string;
+            manageMembers: "ADMINS" | "MEMBERS";
+            defaultRole: "ADMIN" | "MEMBER";
+            wholeDepartment: boolean;
+            shareIssues: "ADMINS" | "MEMBERS" | "EVERYONE";
+            showProjectName: boolean;
+            creationTimestamp: any;
+            updateTimestamp: any;
+            leadDepartment: {
+              /**
+               * @min -2147483648
+               * @max 2147483647
+               */
+              id: number;
+              /** @maxLength 255 */
+              name: string;
+            };
+            creator: {
+              /**
+               * @min -2147483648
+               * @max 2147483647
+               */
+              id: number;
+              /** @maxLength 255 */
+              name: string;
+              avatarColor:
+                | "BLUE"
+                | "CYAN"
+                | "VIOLET"
+                | "PINK"
+                | "EMERALD"
+                | "ORANGE"
+                | "SKY"
+                | "PURPLE";
+            } | null;
+            members: {
+              /**
+               * @min -2147483648
+               * @max 2147483647
+               */
+              id: number;
+              /** @maxLength 255 */
+              name: string;
+              avatarColor:
+                | "BLUE"
+                | "CYAN"
+                | "VIOLET"
+                | "PINK"
+                | "EMERALD"
+                | "ORANGE"
+                | "SKY"
+                | "PURPLE";
+              role: "ADMIN" | "MEMBER";
+            }[];
+            myRole: "ADMIN" | "MEMBER" | null;
+            departments: {
+              /**
+               * @min -2147483648
+               * @max 2147483647
+               */
+              id: number;
+              /** @maxLength 255 */
+              name: string;
+            }[];
+            issueCounts: {
+              OPEN: number;
+              WAITING: number;
+              DONE: number;
+            };
+            health: "AT_RISK" | "ON_TRACK" | "QUIET" | "EMPTY";
+          }[];
+          pagination: {
+            page: number;
+            totalPages: number;
+            totalItems: number;
+            nItems: number;
+          };
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/projects/list-visible`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags projects
      * @name GetProject
      * @summary Get a project
      * @request POST:/projects/get
@@ -8244,6 +8394,14 @@ export class Api<
             /** @maxLength 255 */
             name: string;
             kind: "OPEN" | "WAITING" | "DONE";
+          }[];
+          issueTypes: {
+            id: number;
+            name: string;
+          }[];
+          assignees: {
+            id: number;
+            name: string;
           }[];
         }[],
         {

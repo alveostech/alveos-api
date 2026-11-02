@@ -48,6 +48,9 @@ export const projectDepartmentSchema = zodToJsonSchema(
   z.object({
     department: departmentRefSchema,
     statuses: z.array(selectSchema(issueStatusesTable).pick({ id: true, name: true, kind: true })),
+    // what the project's issues in this department use, for its filter chips: by name
+    issueTypes: z.array(z.object({ id: z.number(), name: z.string() })),
+    assignees: z.array(z.object({ id: z.number(), name: z.string() })),
   }),
 )
 

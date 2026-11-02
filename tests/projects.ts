@@ -135,6 +135,23 @@ void describe("projects", () => {
     assert.strictEqual(all.data.items[0]?.status, "ARCHIVED")
   })
 
+  void it("listVisibleProjects: members and supervision, without archived ones", async() => {
+    const project = await createProject("Visible")
+    const archived = await createProject("Visible but archived")
+    await client.projects.updateProject({ handler: { targetProjectId: archived.id }, status: "ARCHIVED" })
+    const filters = [{ field: "name" as const, operator: "CONTAINS" as const, values: ["visible"] }]
+    const visibleIds = async(email: string) => {
+      await loginAs(email)
+      const { status, data } = await client.projects.listVisibleProjects({ handler: organization, filters })
+      assert.strictEqual(status, 200)
+      return data.items.map(item => item.id)
+    }
+
+    assert.deepStrictEqual(await visibleIds(fixture.admin.email), [project.id], "an org admin, not a member")
+    assert.deepStrictEqual(await visibleIds(leadAdmin.email), [project.id], "the lead department's admin")
+    assert.deepStrictEqual(await visibleIds(outsider.email), [])
+  })
+
   void it("members: add, change and remove, always keeping one admin", async() => {
     const project = await createProject("Team", [{ userId: fixture.member.id, role: "MEMBER" }])
     const handler = { targetProjectId: project.id }
