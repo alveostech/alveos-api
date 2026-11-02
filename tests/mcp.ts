@@ -5,7 +5,9 @@ import client from "$sdk/client"
 import env from "$env"
 import service from "$utils/service"
 import { OAUTH_CLIENT } from "$types/oauth"
+import { KNOWLEDGE_INDEX_STATUS } from "$types/knowledge"
 import { postgresInstance } from "$utils/drizzle/instance"
+import { indexPendingItems } from "$utils/knowledgeIndex/worker"
 import { createAccount, createOrganizationFixture, loginAs, uniqueEmail } from "./_fixtures"
 
 // file-level: runs once both suites are done. An open pool keeps this test process alive forever
@@ -291,6 +293,7 @@ void describe("mcp tools", () => {
     assert.ok(!names.includes("list_department_users"))
     assert.ok(!names.includes("create_department"))
     assert.ok(!names.includes("update_my_profile"))
+    assert.ok(!names.includes("search_knowledge"))
   })
 
   void it("organizations: a member reads, only an admin manages", async() => {
@@ -395,6 +398,92 @@ void describe("mcp tools", () => {
       assert.strictEqual(deleted.structuredContent.id, departmentId)
     } finally {
       await cleanup()
+    }
+  })
+
+  void it("knowledge: search finds indexed passages and reading gives the full text, only in the spaces the user reads", async() => {
+    const { organizationId, admin, member, cleanup } = await createOrganizationFixture()
+    const other = await createOrganizationFixture()
+    try {
+      // made-up words: with the fake embeddings (tests), a shared word is what makes a match
+      const orgWord = `wombat${Date.now().toString(36)}`
+      const departmentWord = `pangolin${Date.now().toString(36)}`
+
+      await loginAs(admin.email)
+      const { data: department } = await client.departments.createDepartment({ handler: { targetOrganizationId: organizationId }, name: "Research" })
+      const { data: orgArticle } = await client.knowledge.createKnowledgeArticle({
+        handler: { targetOrganizationId: organizationId },
+        title: "Fauna",
+        content: `# Diet\n\nThe ${orgWord} eats roots.`,
+      })
+      const { data: departmentArticle } = await client.knowledge.createKnowledgeArticle({
+        handler: { targetDepartmentId: department.id },
+        title: "Internal",
+        content: `The ${departmentWord} study.`,
+      })
+
+      // works the indexing queue from here too, rather than waiting for the dev server's worker
+      const knowledgeItemsService = service("knowledgeItems")
+      for (let attempt = 0; attempt < 30; attempt++) {
+        await indexPendingItems()
+        const items = await knowledgeItemsService.mGet([orgArticle.id, departmentArticle.id])
+        if (items.every(item => item?.indexStatus === KNOWLEDGE_INDEX_STATUS.INDEXED)) {
+          break
+        }
+        await new Promise(resolve => setTimeout(resolve, 500))
+      }
+
+      type SearchResult = { results: { id: number, passages: { headingPath: string | null, text: string }[] }[] }
+      const { access_token: memberToken } = await authorize(member.email, ["knowledge:read"])
+      const { access_token: adminToken } = await authorize(admin.email, ["knowledge:read"])
+
+      const found = await callTool<SearchResult>(memberToken, "search_knowledge", { organizationId, query: orgWord })
+      assert.ok(!found.isError)
+      const result = found.structuredContent.results.find(({ id }) => id === orgArticle.id)
+      assert.ok(result, "the organization's article is found")
+      assert.deepStrictEqual(result.passages[0], { headingPath: "Diet", text: `The ${orgWord} eats roots.` })
+
+      // the member isn't in the department: its article stays out, the admin finds it
+      const hidden = await callTool<SearchResult>(memberToken, "search_knowledge", { organizationId, query: departmentWord })
+      assert.ok(!hidden.structuredContent.results.some(({ id }) => id === departmentArticle.id))
+      const adminSearch = await callTool<SearchResult>(adminToken, "search_knowledge", { organizationId, query: departmentWord })
+      assert.ok(adminSearch.structuredContent.results.some(({ id }) => id === departmentArticle.id))
+
+      assertForbidden(await callTool(memberToken, "search_knowledge", { organizationId: other.organizationId, query: orgWord }))
+
+      // reading in full: an article's Markdown, a document's text from its file, nothing outside the user's spaces
+      type ReadResult = { type: string, text: string | null, totalLength: number, nextOffset: number | null }
+      const article = await callTool<ReadResult>(memberToken, "read_knowledge_item", { organizationId, itemId: orgArticle.id })
+      assert.ok(!article.isError)
+      assert.strictEqual(article.structuredContent.text, `# Diet\n\nThe ${orgWord} eats roots.`)
+      assert.strictEqual(article.structuredContent.nextOffset, null)
+
+      const fromOffset = await callTool<ReadResult>(memberToken, "read_knowledge_item", { organizationId, itemId: orgArticle.id, offset: 8 })
+      assert.strictEqual(fromOffset.structuredContent.text, `The ${orgWord} eats roots.`)
+
+      await loginAs(admin.email)
+      const content = "Field notes.\n\nSecond paragraph."
+      const created = await client.knowledge.createKnowledgeDocument({
+        handler: { targetOrganizationId: organizationId },
+        title: "notes.txt",
+        mimeType: "text/plain",
+        size: Buffer.byteLength(content),
+      })
+      await fetch(created.data.uploadUrl, { method: "PUT", headers: { "Content-Type": "text/plain" }, body: content })
+      await client.knowledge.confirmKnowledgeDocumentUpload({ handler: { targetOrganizationId: organizationId }, itemId: created.data.item.id })
+      const document = await callTool<ReadResult>(memberToken, "read_knowledge_item", { organizationId, itemId: created.data.item.id })
+      assert.ok(!document.isError)
+      assert.deepStrictEqual(
+        { type: document.structuredContent.type, text: document.structuredContent.text },
+        { type: "DOCUMENT", text: content },
+      )
+
+      const outside = await callTool(memberToken, "read_knowledge_item", { organizationId, itemId: departmentArticle.id })
+      assert.strictEqual(outside.isError, true)
+      assert.match(outside.content[0]?.text ?? "", /not found/)
+    } finally {
+      await cleanup()
+      await other.cleanup()
     }
   })
 
