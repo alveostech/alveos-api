@@ -1,0 +1,1 @@
+ALTER TABLE "IssueChecklistItems" ADD COLUMN "reminderSentOn" date;

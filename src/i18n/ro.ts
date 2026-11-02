@@ -33,6 +33,13 @@ export default {
       notYou: "Dacă nu ai făcut tu această schimbare, resetează-ți parola imediat.",
       cta: "Resetează parola",
     },
+    checklistReminder: {
+      subject: "Scadent azi în Alveos",
+      heading: "Scadent azi",
+      intro: "Aceste elemente din checklist-ul tău sunt scadente azi:",
+      inIssue: "în {{issue}}",
+      cta: "Deschide Munca mea",
+    },
     sample: {
       subject: "Verificarea emailurilor Alveos",
       heading: "Emailurile funcționează",

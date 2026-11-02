@@ -12,8 +12,10 @@ export const issueChecklistItemsTable = pgTable("IssueChecklistItems", {
   assigneeId: integer().references(() => usersTable.id, { onDelete: "set null" }),
   // a local calendar date, YYYY-MM-DD
   due: date({ mode: "string" }),
-  // the owner asked for an email the morning it's due; nothing sends it until the API has a scheduler
+  // the owner asked for an email the morning it's due (the checklist reminders job sends it)
   reminder: boolean().notNull().default(false),
+  // the due date the reminder went out for: moving the due date makes it due again
+  reminderSentOn: date({ mode: "string" }),
   // set when ticked off, cleared when unticked
   doneAt: timestamp({ withTimezone: true }),
   creationTimestamp: timestamp({ withTimezone: true }).notNull().defaultNow(),

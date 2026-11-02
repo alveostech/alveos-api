@@ -33,6 +33,13 @@ export default {
       notYou: "Falls du das nicht warst, setze dein Passwort sofort zurück.",
       cta: "Passwort zurücksetzen",
     },
+    checklistReminder: {
+      subject: "Heute fällig in Alveos",
+      heading: "Heute fällig",
+      intro: "Diese Checklisten-Punkte von dir sind heute fällig:",
+      inIssue: "in {{issue}}",
+      cta: "Meine Arbeit öffnen",
+    },
     sample: {
       subject: "Alveos-E-Mail-Test",
       heading: "E-Mails funktionieren",

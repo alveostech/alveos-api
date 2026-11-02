@@ -32,6 +32,13 @@ const en = {
       notYou: "If this wasn’t you, reset your password right away.",
       cta: "Reset password",
     },
+    checklistReminder: {
+      subject: "Due today in Alveos",
+      heading: "Due today",
+      intro: "These checklist items of yours are due today:",
+      inIssue: "in {{issue}}",
+      cta: "Open My work",
+    },
     sample: {
       subject: "Alveos email check",
       heading: "Emails are working",

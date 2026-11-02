@@ -39,6 +39,7 @@ import { securityHook } from "$utils/auth/securityHook"
 import { AUTH_MARKER_COOKIE, clearAuthMarkerCookie, setAuthMarkerCookie } from "$utils/auth/authMarkerCookie"
 import { startExpiredSessionsCleanup } from "$utils/auth/sessionCleanup"
 import { registerOidcProvider } from "$utils/oidc/provider"
+import { startScheduledJobs } from "./jobs"
 import { DEFAULT_LOCALE, parseAcceptLanguage, toUserLocale } from "$utils/i18n"
 import S3, { bucketConfigs } from "$utils/S3"
 
@@ -173,6 +174,7 @@ void (async() => {
   console.log(`Server listening on http://localhost:${env.PORT}`)
 
   startExpiredSessionsCleanup()
+  await startScheduledJobs()
 })()
   .catch((error: unknown) => {
     console.error("Error starting server", error)

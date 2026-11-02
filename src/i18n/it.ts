@@ -33,6 +33,13 @@ export default {
       notYou: "Se non hai cambiato tu la password, reimpostala subito.",
       cta: "Reimposta la password",
     },
+    checklistReminder: {
+      subject: "In scadenza oggi su Alveos",
+      heading: "In scadenza oggi",
+      intro: "Questi elementi della tua checklist scadono oggi:",
+      inIssue: "in {{issue}}",
+      cta: "Apri Il mio lavoro",
+    },
     sample: {
       subject: "Verifica delle email di Alveos",
       heading: "Le email funzionano",

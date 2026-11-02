@@ -1,4 +1,5 @@
 import AddedToOrganizationEmail from "./AddedToOrganizationEmail"
+import ChecklistReminderEmail from "./ChecklistReminderEmail"
 import InviteUserEmail from "./InviteUserEmail"
 import PasswordChangedEmail from "./PasswordChangedEmail"
 import ResetPasswordEmail from "./ResetPasswordEmail"
@@ -11,6 +12,7 @@ const templates = {
   AddedToOrganizationEmail,
   ResetPasswordEmail,
   PasswordChangedEmail,
+  ChecklistReminderEmail,
 } as const
 
 export default templates
