@@ -244,6 +244,57 @@ void describe("knowledge", () => {
   })
 
   // The fixture's member administers a "Knowledge desk" department; a third person is only an org member.
+  void it("moveKnowledgeItem:200 into a folder and back to the root, 404 on a folder of another space", async() => {
+    const { data: folder } = await client.knowledge.createKnowledgeFolder({ handler, name: "Move target" })
+    const { data: article } = await client.knowledge.createKnowledgeArticle({ handler, title: "Movable", content: "Text." })
+
+    const moved = await client.knowledge.moveKnowledgeItem({ handler, itemId: article.id, folderId: folder.id })
+    assert.strictEqual(moved.status, 200)
+    assert.strictEqual(moved.data.folderId, folder.id)
+
+    const back = await client.knowledge.moveKnowledgeItem({ handler, itemId: article.id, folderId: null })
+    assert.strictEqual(back.data.folderId, null)
+
+    const { data: department } = await client.departments.createDepartment({ handler, name: "Move desk" })
+    const { data: otherFolder } = await client.knowledge.createKnowledgeFolder({ handler: { targetDepartmentId: department.id }, name: "Elsewhere" })
+    const across = await client.knowledge.moveKnowledgeItem({ handler, itemId: article.id, folderId: otherFolder.id })
+    assert.strictEqual(across.status, 404)
+  })
+
+  void it("moveKnowledgeFolder:200 under another folder; 400 inside itself; 409 on a sibling's name there", async() => {
+    const { data: parent } = await client.knowledge.createKnowledgeFolder({ handler, name: "Move parent" })
+    const { data: child } = await client.knowledge.createKnowledgeFolder({ handler, name: "Move child" })
+
+    const moved = await client.knowledge.moveKnowledgeFolder({ handler, folderId: child.id, parentId: parent.id })
+    assert.strictEqual(moved.status, 200)
+    assert.strictEqual(moved.data.parentId, parent.id)
+
+    const cycle = await client.knowledge.moveKnowledgeFolder({ handler, folderId: parent.id, parentId: child.id })
+    assert.strictEqual(cycle.status, 400)
+
+    await client.knowledge.createKnowledgeFolder({ handler, name: "MOVE CHILD" })
+    const clash = await client.knowledge.moveKnowledgeFolder({ handler, folderId: child.id, parentId: null })
+    assert.strictEqual(clash.status, 409)
+  })
+
+  void it("renameKnowledgeItem:200 renames a document; updateKnowledgeWebsite:200 changes a website, 400 on a non-http URL", async() => {
+    const document = await uploadDocument(handler, null, "draft-name.txt", "Body.")
+    const renamed = await client.knowledge.renameKnowledgeItem({ handler, itemId: document.id, title: "  Final name.txt  " })
+    assert.strictEqual(renamed.status, 200)
+    assert.strictEqual(renamed.data.title, "Final name.txt")
+
+    const { data: website } = await client.knowledge.createKnowledgeWebsite({ handler, title: "Docs", url: "https://old.example.com" })
+    const updated = await client.knowledge.updateKnowledgeWebsite({ handler, itemId: website.id, title: "New docs", url: "https://new.example.com" })
+    assert.strictEqual(updated.status, 200)
+    assert.deepStrictEqual({ title: updated.data.title, url: updated.data.url }, { title: "New docs", url: "https://new.example.com" })
+
+    const unsafe = await client.knowledge.updateKnowledgeWebsite({ handler, itemId: website.id, title: "Bad", url: "javascript:alert(1)" })
+    assert.strictEqual(unsafe.status, 400)
+
+    const notAWebsite = await client.knowledge.updateKnowledgeWebsite({ handler, itemId: document.id, title: "No", url: "https://example.com" })
+    assert.strictEqual(notAWebsite.status, 404)
+  })
+
   void describe("in a department space", () => {
     let departmentHandler: { targetDepartmentId: number }
     let outsider: Awaited<ReturnType<typeof addOrganizationMember>>

@@ -17,6 +17,10 @@ import registerUpdateKnowledgeArticleRoute from "./updateKnowledgeArticle"
 import registerCreateKnowledgeWebsiteRoute from "./createKnowledgeWebsite"
 import registerReindexKnowledgeItemRoute from "./reindexKnowledgeItem"
 import registerSemanticSearchKnowledgeRoute from "./semanticSearchKnowledge"
+import registerMoveKnowledgeItemRoute from "./moveKnowledgeItem"
+import registerMoveKnowledgeFolderRoute from "./moveKnowledgeFolder"
+import registerRenameKnowledgeItemRoute from "./renameKnowledgeItem"
+import registerUpdateKnowledgeWebsiteRoute from "./updateKnowledgeWebsite"
 
 const prefix = "/knowledge"
 
@@ -41,5 +45,9 @@ export default (server: JsonSchemaFastifyInstance) => {
     registerCreateKnowledgeWebsiteRoute(instance)
     registerReindexKnowledgeItemRoute(instance)
     registerSemanticSearchKnowledgeRoute(instance)
+    registerMoveKnowledgeItemRoute(instance)
+    registerMoveKnowledgeFolderRoute(instance)
+    registerRenameKnowledgeItemRoute(instance)
+    registerUpdateKnowledgeWebsiteRoute(instance)
   }, { prefix })
 }

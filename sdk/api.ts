@@ -10935,6 +10935,276 @@ export class Api<
         format: "json",
         ...params,
       }),
+
+    /**
+     * No description
+     *
+     * @tags knowledge
+     * @name MoveKnowledgeItem
+     * @summary Move an item to another folder (or the root) of its knowledge space; never to another space, which would change who sees it
+     * @request POST:/knowledge/items/move
+     */
+    moveKnowledgeItem: (
+      data: {
+        handler: {
+          targetOrganizationId?: number;
+          targetDepartmentId?: number;
+        };
+        itemId: number;
+        folderId: number | null;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          id: number;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          organizationId: number;
+          departmentId: number | null;
+          folderId: number | null;
+          type: "ARTICLE" | "DOCUMENT" | "WEBSITE";
+          /** @maxLength 255 */
+          title: string;
+          mimeType: string | null;
+          size: number | null;
+          documentStatus: "PENDING" | "READY" | null;
+          url: string | null;
+          isDraft: boolean;
+          sourceIssueId: number | null;
+          indexStatus: "PENDING" | "INDEXED" | "FAILED";
+          indexError: null | string;
+          indexedTimestamp: null;
+          creationTimestamp: any;
+          updateTimestamp: any;
+          author: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+          } | null;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/knowledge/items/move`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags knowledge
+     * @name MoveKnowledgeFolder
+     * @summary Move a folder, with everything inside it, under another folder (or the root) of its knowledge space
+     * @request POST:/knowledge/folders/move
+     */
+    moveKnowledgeFolder: (
+      data: {
+        handler: {
+          targetOrganizationId?: number;
+          targetDepartmentId?: number;
+        };
+        folderId: number;
+        parentId: number | null;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          id: number;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          organizationId: number;
+          departmentId: number | null;
+          parentId: number | null;
+          /** @maxLength 255 */
+          name: string;
+          creationTimestamp: any;
+          updateTimestamp: any;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/knowledge/folders/move`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags knowledge
+     * @name RenameKnowledgeItem
+     * @summary Rename an item of a knowledge space, e.g. a document (articles also change their title with updateKnowledgeArticle)
+     * @request POST:/knowledge/items/rename
+     */
+    renameKnowledgeItem: (
+      data: {
+        handler: {
+          targetOrganizationId?: number;
+          targetDepartmentId?: number;
+        };
+        itemId: number;
+        /**
+         * @maxLength 255
+         * @pattern \S
+         */
+        title: string;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          id: number;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          organizationId: number;
+          departmentId: number | null;
+          folderId: number | null;
+          type: "ARTICLE" | "DOCUMENT" | "WEBSITE";
+          /** @maxLength 255 */
+          title: string;
+          mimeType: string | null;
+          size: number | null;
+          documentStatus: "PENDING" | "READY" | null;
+          url: string | null;
+          isDraft: boolean;
+          sourceIssueId: number | null;
+          indexStatus: "PENDING" | "INDEXED" | "FAILED";
+          indexError: null | string;
+          indexedTimestamp: null;
+          creationTimestamp: any;
+          updateTimestamp: any;
+          author: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+          } | null;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/knowledge/items/rename`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags knowledge
+     * @name UpdateKnowledgeWebsite
+     * @summary Change the title and URL of a website of a knowledge space
+     * @request POST:/knowledge/websites/update
+     */
+    updateKnowledgeWebsite: (
+      data: {
+        handler: {
+          targetOrganizationId?: number;
+          targetDepartmentId?: number;
+        };
+        itemId: number;
+        /**
+         * @maxLength 255
+         * @pattern \S
+         */
+        title: string;
+        /**
+         * @maxLength 2048
+         * @pattern ^https?://\S+$
+         */
+        url: string;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          id: number;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          organizationId: number;
+          departmentId: number | null;
+          folderId: number | null;
+          type: "ARTICLE" | "DOCUMENT" | "WEBSITE";
+          /** @maxLength 255 */
+          title: string;
+          mimeType: string | null;
+          size: number | null;
+          documentStatus: "PENDING" | "READY" | null;
+          url: string | null;
+          isDraft: boolean;
+          sourceIssueId: number | null;
+          indexStatus: "PENDING" | "INDEXED" | "FAILED";
+          indexError: null | string;
+          indexedTimestamp: null;
+          creationTimestamp: any;
+          updateTimestamp: any;
+          author: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+          } | null;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/knowledge/websites/update`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
   };
   oauth = {
     /**
