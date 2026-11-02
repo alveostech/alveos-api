@@ -40,6 +40,14 @@ export default {
       inIssue: "in {{issue}}",
       cta: "Meine Arbeit öffnen",
     },
+    slaBreach: {
+      subject: "SLA überschritten: {{issue}}",
+      heading: "SLA überschritten",
+      firstResponse: "{{issue}} hat das Ziel für die erste Antwort überschritten.",
+      resolution: "{{issue}} hat das Ziel für die Lösung überschritten.",
+      unassigned: "Niemand ist zugewiesen, deshalb bekommen die Admins von {{department}} diese E-Mail.",
+      cta: "Issue öffnen",
+    },
     sample: {
       subject: "Alveos-E-Mail-Test",
       heading: "E-Mails funktionieren",

@@ -40,6 +40,14 @@ export default {
       inIssue: "în {{issue}}",
       cta: "Deschide Munca mea",
     },
+    slaBreach: {
+      subject: "SLA depășit: {{issue}}",
+      heading: "SLA depășit",
+      firstResponse: "{{issue}} a depășit ținta pentru primul răspuns.",
+      resolution: "{{issue}} a depășit ținta pentru rezolvare.",
+      unassigned: "Nu este atribuit nimănui, așa că adminii {{department}} primesc acest email.",
+      cta: "Deschide issue-ul",
+    },
     sample: {
       subject: "Verificarea emailurilor Alveos",
       heading: "Emailurile funcționează",

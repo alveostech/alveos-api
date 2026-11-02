@@ -39,6 +39,14 @@ const en = {
       inIssue: "in {{issue}}",
       cta: "Open My work",
     },
+    slaBreach: {
+      subject: "SLA breached: {{issue}}",
+      heading: "SLA breached",
+      firstResponse: "{{issue}} is past its first-response target.",
+      resolution: "{{issue}} is past its resolution target.",
+      unassigned: "Nobody is assigned to it, so the admins of {{department}} get this email.",
+      cta: "Open the issue",
+    },
     sample: {
       subject: "Alveos email check",
       heading: "Emails are working",
