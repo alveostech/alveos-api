@@ -7766,6 +7766,70 @@ export class Api<
         format: "json",
         ...params,
       }),
+
+    /**
+     * No description
+     *
+     * @tags issues
+     * @name GetDepartmentOverview
+     * @summary Get what a department's Overview tab counts
+     * @request POST:/issues/department-overview
+     */
+    getDepartmentOverview: (
+      data: {
+        handler: {
+          targetDepartmentId: number;
+        };
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          openSinceYesterday: number;
+          types: {
+            type: {
+              id: number;
+              name: string;
+              color:
+                | "ZINC"
+                | "RED"
+                | "ORANGE"
+                | "AMBER"
+                | "GREEN"
+                | "CYAN"
+                | "BLUE"
+                | "VIOLET";
+            };
+            count: number;
+          }[];
+          teamLoad: {
+            person: {
+              id: number;
+              name: string;
+            };
+            open: number;
+            overdue: number;
+          }[];
+          overdue: {
+            id: number;
+            title: string;
+            due: string;
+            assignee: {
+              id: number;
+              name: string;
+            } | null;
+          }[];
+          moreOverdue: number;
+        },
+        any
+      >({
+        path: `/issues/department-overview`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
   };
   projects = {
     /**

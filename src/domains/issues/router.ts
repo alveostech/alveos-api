@@ -27,6 +27,7 @@ import registerListIssueShareCandidatesRoute from "./listIssueShareCandidates"
 import registerListMySharedIssuesRoute from "./listMySharedIssues"
 import registerListIssueTransferTargetsRoute from "./listIssueTransferTargets"
 import registerTransferIssueRoute from "./transferIssue"
+import registerGetDepartmentOverviewRoute from "./getDepartmentOverview"
 
 const prefix = "/issues"
 
@@ -61,5 +62,6 @@ export default (server: JsonSchemaFastifyInstance) => {
     registerListMySharedIssuesRoute(instance)
     registerListIssueTransferTargetsRoute(instance)
     registerTransferIssueRoute(instance)
+    registerGetDepartmentOverviewRoute(instance)
   }, { prefix })
 }
