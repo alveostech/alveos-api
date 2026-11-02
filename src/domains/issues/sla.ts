@@ -77,7 +77,8 @@ export const slaDetailOf = (issue: SlaIssue, now = new Date()) => {
   if (!targets) {
     return null
   }
-  const since = stoppedSince(issue)
+  // the current stop counts as a pause in Waiting, not once it's Done
+  const since = issue.status.kind === ISSUE_STATUS_KIND.WAITING ? stoppedSince(issue) : null
   return {
     firstResponse: { targetMinutes: targets.firstResponse, metInMinutes: issue.firstResponseMinutes },
     resolution: {
