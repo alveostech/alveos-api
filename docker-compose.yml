@@ -2,7 +2,8 @@ name: "alveos-api"
 
 services:
   alveos_postgres:
-    image: postgres:18.3-alpine3.23
+    # Postgres 18 with the pgvector extension (knowledge embeddings)
+    image: pgvector/pgvector:0.8.1-pg18
     container_name: alveos_postgres
     hostname: db
     environment:

@@ -1826,6 +1826,9 @@ export interface KnowledgeItemSchema {
   size: number | null;
   documentStatus: "PENDING" | "READY" | null;
   url: string | null;
+  indexStatus: "PENDING" | "INDEXED" | "FAILED";
+  indexError: string | null;
+  indexedTimestamp: null;
   creationTimestamp: any;
   updateTimestamp: any;
   author: {
@@ -1859,6 +1862,9 @@ export interface KnowledgeArticleSchema {
   size: number | null;
   documentStatus: "PENDING" | "READY" | null;
   url: string | null;
+  indexStatus: "PENDING" | "INDEXED" | "FAILED";
+  indexError: string | null;
+  indexedTimestamp: null;
   creationTimestamp: any;
   updateTimestamp: any;
   author: {
@@ -1871,6 +1877,47 @@ export interface KnowledgeArticleSchema {
     name: string;
   } | null;
   content: string;
+}
+
+export interface KnowledgeItemSearchResultSchema {
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  id: number;
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  organizationId: number;
+  departmentId: number | null;
+  folderId: number | null;
+  type: "ARTICLE" | "DOCUMENT" | "WEBSITE";
+  /** @maxLength 255 */
+  title: string;
+  mimeType: string | null;
+  size: number | null;
+  documentStatus: "PENDING" | "READY" | null;
+  url: string | null;
+  indexStatus: "PENDING" | "INDEXED" | "FAILED";
+  indexError: string | null;
+  indexedTimestamp: null;
+  creationTimestamp: any;
+  updateTimestamp: any;
+  author: {
+    /**
+     * @min -2147483648
+     * @max 2147483647
+     */
+    id: number;
+    /** @maxLength 255 */
+    name: string;
+  } | null;
+  score: number;
+  snippets: {
+    headingPath: string | null;
+    text: string;
+  }[];
 }
 
 export interface OauthInteractionSchema {
@@ -9748,6 +9795,9 @@ export class Api<
             size: number | null;
             documentStatus: "PENDING" | "READY" | null;
             url: string | null;
+            indexStatus: "PENDING" | "INDEXED" | "FAILED";
+            indexError: null | string;
+            indexedTimestamp: null;
             creationTimestamp: any;
             updateTimestamp: any;
             author: {
@@ -9849,6 +9899,9 @@ export class Api<
             size: number | null;
             documentStatus: "PENDING" | "READY" | null;
             url: string | null;
+            indexStatus: "PENDING" | "INDEXED" | "FAILED";
+            indexError: null | string;
+            indexedTimestamp: null;
             creationTimestamp: any;
             updateTimestamp: any;
             author: {
@@ -9969,6 +10022,9 @@ export class Api<
             size: number | null;
             documentStatus: "PENDING" | "READY" | null;
             url: string | null;
+            indexStatus: "PENDING" | "INDEXED" | "FAILED";
+            indexError: null | string;
+            indexedTimestamp: null;
             creationTimestamp: any;
             updateTimestamp: any;
             author: {
@@ -10034,6 +10090,9 @@ export class Api<
           size: number | null;
           documentStatus: "PENDING" | "READY" | null;
           url: string | null;
+          indexStatus: "PENDING" | "INDEXED" | "FAILED";
+          indexError: null | string;
+          indexedTimestamp: null;
           creationTimestamp: any;
           updateTimestamp: any;
           author: {
@@ -10141,6 +10200,9 @@ export class Api<
           size: number | null;
           documentStatus: "PENDING" | "READY" | null;
           url: string | null;
+          indexStatus: "PENDING" | "INDEXED" | "FAILED";
+          indexError: null | string;
+          indexedTimestamp: null;
           creationTimestamp: any;
           updateTimestamp: any;
           author: {
@@ -10205,6 +10267,9 @@ export class Api<
           size: number | null;
           documentStatus: "PENDING" | "READY" | null;
           url: string | null;
+          indexStatus: "PENDING" | "INDEXED" | "FAILED";
+          indexError: null | string;
+          indexedTimestamp: null;
           creationTimestamp: any;
           updateTimestamp: any;
           author: {
@@ -10279,6 +10344,9 @@ export class Api<
           size: number | null;
           documentStatus: "PENDING" | "READY" | null;
           url: string | null;
+          indexStatus: "PENDING" | "INDEXED" | "FAILED";
+          indexError: null | string;
+          indexedTimestamp: null;
           creationTimestamp: any;
           updateTimestamp: any;
           author: {
@@ -10353,6 +10421,9 @@ export class Api<
           size: number | null;
           documentStatus: "PENDING" | "READY" | null;
           url: string | null;
+          indexStatus: "PENDING" | "INDEXED" | "FAILED";
+          indexError: null | string;
+          indexedTimestamp: null;
           creationTimestamp: any;
           updateTimestamp: any;
           author: {
@@ -10370,6 +10441,181 @@ export class Api<
         }
       >({
         path: `/knowledge/websites/create`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags knowledge
+     * @name ReindexKnowledgeItem
+     * @summary Queue an item of a knowledge space for semantic search indexing again, e.g. after it failed
+     * @request POST:/knowledge/items/reindex
+     */
+    reindexKnowledgeItem: (
+      data: {
+        handler: {
+          targetOrganizationId?: number;
+          targetDepartmentId?: number;
+        };
+        itemId: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          id: number;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          organizationId: number;
+          departmentId: number | null;
+          folderId: number | null;
+          type: "ARTICLE" | "DOCUMENT" | "WEBSITE";
+          /** @maxLength 255 */
+          title: string;
+          mimeType: string | null;
+          size: number | null;
+          documentStatus: "PENDING" | "READY" | null;
+          url: string | null;
+          indexStatus: "PENDING" | "INDEXED" | "FAILED";
+          indexError: null | string;
+          indexedTimestamp: null;
+          creationTimestamp: any;
+          updateTimestamp: any;
+          author: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+          } | null;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/knowledge/items/reindex`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags knowledge
+     * @name SemanticSearchKnowledge
+     * @summary Search across every knowledge space the user reads in an organization by meaning and by words, best matches first, with the matching passages
+     * @request POST:/knowledge/semantic-search
+     */
+    semanticSearchKnowledge: (
+      data: {
+        handler: {
+          targetOrganizationId: number;
+        };
+        /**
+         * @maxLength 1000
+         * @pattern \S
+         */
+        q: string;
+        page?: number;
+        nItems?: number;
+        sorter?:
+          | "title"
+          | "-title"
+          | "type"
+          | "-type"
+          | "updateTimestamp"
+          | "-updateTimestamp";
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          folders: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            organizationId: number;
+            departmentId: number | null;
+            parentId: number | null;
+            /** @maxLength 255 */
+            name: string;
+            creationTimestamp: any;
+            updateTimestamp: any;
+          }[];
+          items: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            organizationId: number;
+            departmentId: number | null;
+            folderId: number | null;
+            type: "ARTICLE" | "DOCUMENT" | "WEBSITE";
+            /** @maxLength 255 */
+            title: string;
+            mimeType: string | null;
+            size: number | null;
+            documentStatus: "PENDING" | "READY" | null;
+            url: string | null;
+            indexStatus: "PENDING" | "INDEXED" | "FAILED";
+            indexError: null | string;
+            indexedTimestamp: null;
+            creationTimestamp: any;
+            updateTimestamp: any;
+            author: {
+              /**
+               * @min -2147483648
+               * @max 2147483647
+               */
+              id: number;
+              /** @maxLength 255 */
+              name: string;
+            } | null;
+            score: number;
+            snippets: {
+              headingPath: null | string;
+              text: string;
+            }[];
+          }[];
+          pagination: {
+            page: number;
+            totalPages: number;
+            totalItems: number;
+            nItems: number;
+          };
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/knowledge/semantic-search`,
         method: "POST",
         body: data,
         type: ContentType.Json,

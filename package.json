@@ -20,6 +20,7 @@
     "db:seed": "npm run db:command -- seed",
     "db:reset": "npm run db:command -- reset",
     "db:reseed": "npm run db:command -- reseed",
+    "db:reindex-knowledge": "npm run db:command -- reindex-knowledge",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix"
   },
@@ -28,6 +29,7 @@
   "license": "ISC",
   "description": "",
   "dependencies": {
+    "@aws-sdk/client-bedrock-runtime": "^3.1161.0",
     "@aws-sdk/client-s3": "^3.1064.0",
     "@aws-sdk/client-sesv2": "^3.1149.0",
     "@aws-sdk/lib-storage": "^3.1071.0",
@@ -53,6 +55,8 @@
     "fastify": "^5.0.0",
     "i18next": "^26.4.4",
     "jose": "^6.2.12",
+    "mammoth": "^1.13.0",
+    "node-html-parser": "^9.0.6",
     "nodemailer": "^10.1.0",
     "oidc-provider": "^9.12.2",
     "pg-boss": "^12.38.0",
@@ -60,6 +64,7 @@
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "react-email": "^6.11.1",
+    "unpdf": "^2.1.0",
     "zod": "^4.4.3"
   },
   "devDependencies": {

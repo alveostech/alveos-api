@@ -41,6 +41,9 @@ export const envSchema = z.object({
   MAILHOG_UI_PORT: z.coerce.number().default(8025),
   // Scheduled jobs (pg-boss, in its own Postgres schema): their cron times and "today" follow this zone
   JOBS_TIMEZONE: z.string().default("Europe/Rome"),
+  // Knowledge embeddings: "bedrock" calls Amazon Bedrock in AWS_REGION (IAM role); "fake" makes deterministic
+  // vectors with no AWS, for local development and tests. No default, so production can't silently get fake ones
+  EMBEDDING_PROVIDER: z.enum(["bedrock", "fake"]),
 })
 
 export type Env = z.infer<typeof envSchema>

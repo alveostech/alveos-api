@@ -359,6 +359,17 @@ const relations = defineRelations(schemas, r => ({
       from: r.knowledgeItemsTable.authorId,
       to: r.usersTable.id,
     }),
+    chunks: r.many.knowledgeChunksTable({
+      from: r.knowledgeItemsTable.id,
+      to: r.knowledgeChunksTable.itemId,
+    }),
+  },
+  knowledgeChunksTable: {
+    item: r.one.knowledgeItemsTable({
+      from: r.knowledgeChunksTable.itemId,
+      to: r.knowledgeItemsTable.id,
+      optional: false,
+    }),
   },
   oidcModelsTable: {},
   issueViewsTable: {

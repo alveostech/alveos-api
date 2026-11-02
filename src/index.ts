@@ -38,6 +38,7 @@ import DrizzleSessionStore from "$utils/auth/sessionStore"
 import { securityHook } from "$utils/auth/securityHook"
 import { AUTH_MARKER_COOKIE, clearAuthMarkerCookie, setAuthMarkerCookie } from "$utils/auth/authMarkerCookie"
 import { startExpiredSessionsCleanup } from "$utils/auth/sessionCleanup"
+import { startKnowledgeIndexing } from "$utils/knowledgeIndex/worker"
 import { registerOidcProvider } from "$utils/oidc/provider"
 import { startScheduledJobs } from "./jobs"
 import { DEFAULT_LOCALE, parseAcceptLanguage, toUserLocale } from "$utils/i18n"
@@ -174,6 +175,7 @@ void (async() => {
   console.log(`Server listening on http://localhost:${env.PORT}`)
 
   startExpiredSessionsCleanup()
+  startKnowledgeIndexing()
   await startScheduledJobs()
 })()
   .catch((error: unknown) => {

@@ -4,7 +4,7 @@ import { organizationsTable } from "./OrganizationsTable"
 import { departmentsTable } from "./DepartmentsTable"
 import { knowledgeFoldersTable } from "./KnowledgeFoldersTable"
 import { usersTable } from "./UsersTable"
-import { KNOWLEDGE_DOCUMENT_STATUS, KNOWLEDGE_ITEM_TYPE } from "$types/knowledge"
+import { KNOWLEDGE_DOCUMENT_STATUS, KNOWLEDGE_INDEX_PRIORITY, KNOWLEDGE_INDEX_STATUS, KNOWLEDGE_ITEM_TYPE } from "$types/knowledge"
 
 export const knowledgeItemTypeEnum = pgEnum("KNOWLEDGE_ITEM_TYPE", [
   KNOWLEDGE_ITEM_TYPE.ARTICLE,
@@ -15,6 +15,18 @@ export const knowledgeItemTypeEnum = pgEnum("KNOWLEDGE_ITEM_TYPE", [
 export const knowledgeDocumentStatusEnum = pgEnum("KNOWLEDGE_DOCUMENT_STATUS", [
   KNOWLEDGE_DOCUMENT_STATUS.PENDING,
   KNOWLEDGE_DOCUMENT_STATUS.READY,
+])
+
+export const knowledgeIndexStatusEnum = pgEnum("KNOWLEDGE_INDEX_STATUS", [
+  KNOWLEDGE_INDEX_STATUS.PENDING,
+  KNOWLEDGE_INDEX_STATUS.INDEXED,
+  KNOWLEDGE_INDEX_STATUS.FAILED,
+])
+
+// Declaration order is the sort order: HIGH comes first
+export const knowledgeIndexPriorityEnum = pgEnum("KNOWLEDGE_INDEX_PRIORITY", [
+  KNOWLEDGE_INDEX_PRIORITY.HIGH,
+  KNOWLEDGE_INDEX_PRIORITY.LOW,
 ])
 
 // One table for every item type: type-specific columns are nullable and required by the checks below
@@ -36,11 +48,27 @@ export const knowledgeItemsTable = pgTable("KnowledgeItems", {
   content: text(),
   // WEBSITE only — an http(s) URL
   url: varchar({ length: 2048 }),
+  // Semantic search index (see src/knowledgeIndex/): a change sets PENDING in the same write, the worker does the rest
+  indexStatus: knowledgeIndexStatusEnum().notNull().default(KNOWLEDGE_INDEX_STATUS.PENDING),
+  indexPriority: knowledgeIndexPriorityEnum().notNull().default(KNOWLEDGE_INDEX_PRIORITY.HIGH),
+  // SHA-256 of the text last embedded: the same text again skips the embedding calls
+  indexedHash: varchar({ length: 64 }),
+  // attempts since the last success; the worker counts one when it claims the item
+  indexAttempts: integer().notNull().default(0),
+  // the last failure's reason, shown in the explorer when FAILED
+  indexError: text(),
+  indexedTimestamp: timestamp({ withTimezone: true }),
+  // not before this time: retry backoff, and the lease of a claimed item; null is "as soon as possible"
+  nextIndexAttemptTimestamp: timestamp({ withTimezone: true }),
   creationTimestamp: timestamp({ withTimezone: true }).notNull().defaultNow(),
   updateTimestamp: timestamp({ withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 }, table => [
   index().on(table.organizationId, table.departmentId),
   index().on(table.folderId),
+  // the worker's queue: only the PENDING rows, in claim order
+  index("KnowledgeItems_index_queue")
+    .on(table.indexPriority, table.nextIndexAttemptTimestamp, table.updateTimestamp)
+    .where(sql`${table.indexStatus} = 'PENDING'`),
   check(
     "KnowledgeItems_document_fields",
     sql`${table.type} <> 'DOCUMENT' OR (${table.s3Key} IS NOT NULL AND ${table.mimeType} IS NOT NULL AND ${table.size} IS NOT NULL AND ${table.documentStatus} IS NOT NULL)`,

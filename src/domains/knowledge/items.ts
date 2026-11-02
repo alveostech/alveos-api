@@ -30,9 +30,16 @@ export const withAuthor = { author: { columns: { id: true, name: true } } } as c
 type ItemWithAuthor = KnowledgeItemSchema & { author: { id: number, name: string } | null }
 
 /** An item row (loaded `withAuthor`) in the `knowledgeItemSchema` shape. */
-export const toKnowledgeItem = <T extends ItemWithAuthor>(
-  { s3Key: _s3Key, authorId: _authorId, content: _content, ...item }: T,
-) => item
+export const toKnowledgeItem = <T extends ItemWithAuthor>({
+  s3Key: _s3Key,
+  authorId: _authorId,
+  content: _content,
+  indexPriority: _indexPriority,
+  indexedHash: _indexedHash,
+  indexAttempts: _indexAttempts,
+  nextIndexAttemptTimestamp: _nextIndexAttemptTimestamp,
+  ...item
+}: T) => item
 
 /** An article row (loaded `withAuthor`) in the `knowledgeArticleSchema` shape. */
 export const toKnowledgeArticle = <T extends ItemWithAuthor & { content: string }>(article: T) =>

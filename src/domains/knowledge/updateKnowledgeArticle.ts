@@ -4,6 +4,7 @@ import { isInSpace, resolveSpace, spaceHandlerSchema, writeSpaceSecurity } from 
 import { JsonSchemaFastifyInstance } from "$types"
 import { KNOWLEDGE_ITEM_TYPE } from "$types/knowledge"
 import service from "$utils/service"
+import { markForIndexing } from "$utils/knowledgeIndex/status"
 
 const knowledgeItemsService = service("knowledgeItems")
 
@@ -54,7 +55,7 @@ export default (server: JsonSchemaFastifyInstance) => {
         return reply.status(404).send({ message: `Article ${itemId} not found` })
       }
 
-      await knowledgeItemsService.update(itemId, { title, content })
+      await knowledgeItemsService.update(itemId, { title, content, ...markForIndexing() })
       const updated = await knowledgeItemsService.getOrFail(itemId, { with: withAuthor })
 
       return reply.send(toKnowledgeArticle({ ...updated, content }))

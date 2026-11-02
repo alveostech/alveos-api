@@ -9,3 +9,22 @@ export enum KNOWLEDGE_DOCUMENT_STATUS {
   PENDING = "PENDING",
   READY = "READY",
 }
+
+// Semantic search index: PENDING needs (re)indexing, INDEXED has up-to-date chunks, FAILED gave up (see indexError)
+export enum KNOWLEDGE_INDEX_STATUS {
+  PENDING = "PENDING",
+  INDEXED = "INDEXED",
+  FAILED = "FAILED",
+}
+
+// The indexing worker takes HIGH items (user changes) before LOW ones (backfills, re-indexing everything)
+export enum KNOWLEDGE_INDEX_PRIORITY {
+  HIGH = "HIGH",
+  LOW = "LOW",
+}
+
+// The item types the indexing worker handles today; websites come later
+export const INDEXABLE_ITEM_TYPES = [KNOWLEDGE_ITEM_TYPE.ARTICLE, KNOWLEDGE_ITEM_TYPE.DOCUMENT]
+
+// Size of the stored vectors: changing it needs a migration of KnowledgeChunks.embedding and a full re-index
+export const KNOWLEDGE_EMBEDDING_DIMENSIONS = 1024
