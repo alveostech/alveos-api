@@ -39,6 +39,7 @@ import { securityHook } from "$utils/auth/securityHook"
 import { AUTH_MARKER_COOKIE, clearAuthMarkerCookie, setAuthMarkerCookie } from "$utils/auth/authMarkerCookie"
 import { startExpiredSessionsCleanup } from "$utils/auth/sessionCleanup"
 import { startKnowledgeIndexing } from "$utils/knowledgeIndex/worker"
+import { startIssueIndexing } from "$utils/issueIndex/worker"
 import { registerOidcProvider } from "$utils/oidc/provider"
 import { startScheduledJobs } from "./jobs"
 import { DEFAULT_LOCALE, parseAcceptLanguage, toUserLocale } from "$utils/i18n"
@@ -176,6 +177,7 @@ void (async() => {
 
   startExpiredSessionsCleanup()
   startKnowledgeIndexing()
+  startIssueIndexing()
   await startScheduledJobs()
 })()
   .catch((error: unknown) => {

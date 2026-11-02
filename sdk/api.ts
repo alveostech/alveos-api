@@ -8144,6 +8144,144 @@ export class Api<
         format: "json",
         ...params,
       }),
+
+    /**
+     * No description
+     *
+     * @tags issues
+     * @name ListSimilarIssues
+     * @summary The department's issues closest in meaning to an issue, e.g. the same problem solved before
+     * @request POST:/issues/similar
+     */
+    listSimilarIssues: (
+      data: {
+        handler: {
+          targetDepartmentId?: number;
+          targetIssueId?: number;
+        };
+        issueId: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          items: {
+            id: number;
+            key: string;
+            title: string;
+            status: {
+              name: string;
+              kind: "OPEN" | "WAITING" | "DONE";
+            };
+            /** @format date-time */
+            closedAt: null | string;
+            score: number;
+          }[];
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/issues/similar`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags issues
+     * @name FindSimilarIssues
+     * @summary The department's issues closest in meaning to a title and description, e.g. possible duplicates of an issue being written
+     * @request POST:/issues/find-similar
+     */
+    findSimilarIssues: (
+      data: {
+        handler: {
+          targetDepartmentId: number;
+        };
+        /**
+         * @maxLength 255
+         * @pattern \S
+         */
+        title: string;
+        /** @maxLength 10000 */
+        description?: string;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          items: {
+            id: number;
+            key: string;
+            title: string;
+            status: {
+              name: string;
+              kind: "OPEN" | "WAITING" | "DONE";
+            };
+            /** @format date-time */
+            closedAt: null | string;
+            score: number;
+          }[];
+        },
+        any
+      >({
+        path: `/issues/find-similar`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags issues
+     * @name ListDepartmentRecurringProblems
+     * @summary The problems that came back in a department in the last week (its issues grouped by meaning), and whether an article covers each
+     * @request POST:/issues/recurring-problems
+     */
+    listDepartmentRecurringProblems: (
+      data: {
+        handler: {
+          targetDepartmentId: number;
+        };
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          items: {
+            id: number;
+            title: string;
+            occurrences: number;
+            issueIds: number[];
+            article: {
+              id: number;
+              type: "ARTICLE" | "DOCUMENT" | "WEBSITE";
+              title: string;
+              departmentId: number | null;
+              folderId: number | null;
+              url: string | null;
+            } | null;
+          }[];
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/issues/recurring-problems`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
   };
   projects = {
     /**

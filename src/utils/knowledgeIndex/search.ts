@@ -19,16 +19,16 @@ export type ChunkMatch = {
 }
 
 /**
- * The chunks closest in meaning to `query`, best first, in the organization's space and the given
- * departments' only (computed by the caller from the session, never taken from the client), and only
- * vectors from the current model. Throws if the query can't be embedded (e.g. Bedrock unavailable).
+ * The chunks closest in meaning to `query` (or to an already embedded `vector`), best first, in the
+ * organization's space and the given departments' only (computed by the caller from the session, never
+ * taken from the client), and only vectors from the current model. Throws if the query can't be embedded
+ * (e.g. Bedrock unavailable).
  */
-export const findNearestChunks = async({ query, organizationId, departmentIds }: {
-  query: string
+export const findNearestChunks = async({ organizationId, departmentIds, ...target }: {
   organizationId: number
   departmentIds: number[]
-}): Promise<ChunkMatch[]> => {
-  const { vectors: [vector] } = await embeddingProvider.embed([query])
+} & ({ query: string } | { vector: number[] })): Promise<ChunkMatch[]> => {
+  const vector = "vector" in target ? target.vector : (await embeddingProvider.embed([target.query])).vectors[0]
   if (!vector) {
     return []
   }
