@@ -2,6 +2,8 @@ import { PROJECT_WITH, toProjectSummaries } from "./projects"
 import { projectSummarySchema } from "./schema"
 import { messageSchema } from "$domains/issueStatuses/statuses"
 import { JsonSchemaFastifyInstance } from "$types"
+import { DEPARTMENT_USER_ROLE } from "$types/departments"
+import { ORGANIZATION_USER_ROLE } from "$types/organizations"
 import { PROJECT_STATUS } from "$types/projects"
 import { USER_ROLE } from "$types/roles"
 import { fail, ok } from "$utils/actionResult"
@@ -91,6 +93,27 @@ export const listMyProjects = (input: ListProjectsInput) =>
     input,
   )
 
+/**
+ * A page of the projects `userId` sees, without archived ones: those they're in, plus those they
+ * supervise (all of them for org admins, those led by a department they administer); shared by the
+ * route and the MCP tool.
+ */
+export const listVisibleProjects = (input: ListProjectsInput) => {
+  const me = { userId: input.userId, blocked: false }
+  return listProjects(
+    {
+      organizationId: input.organizationId,
+      status: { ne: PROJECT_STATUS.ARCHIVED },
+      OR: [
+        { members: { organizationUser: me } },
+        { leadDepartment: { departmentUsers: { role: DEPARTMENT_USER_ROLE.ADMIN, organizationUser: me } } },
+        { leadDepartment: { organization: { organizationUsers: { ...me, role: ORGANIZATION_USER_ROLE.ADMIN } } } },
+      ],
+    },
+    input,
+  )
+}
+
 export default (server: JsonSchemaFastifyInstance) => {
   server.route({
     method: "POST",
@@ -128,6 +151,28 @@ export default (server: JsonSchemaFastifyInstance) => {
     handler: async(req, reply) => {
       const { handler, ...input } = req.body
       const result = await listMyProjects({ organizationId: handler.targetOrganizationId, userId: req.user?.id ?? 0, ...input })
+      if (result.error) {
+        return reply.status(result.error.status).send({ message: result.error.message })
+      }
+
+      return reply.send(result.data)
+    },
+  })
+
+  server.route({
+    method: "POST",
+    url: "/list-visible",
+    config: { security: requireRole(USER_ROLE.ORGANIZATION_MEMBER) },
+    schema: {
+      tags: ["projects"],
+      operationId: "listVisibleProjects",
+      summary: "List the projects I'm in or supervise, in an organization",
+      body: LIST_BODY_SCHEMA,
+      response: LIST_RESPONSE_SCHEMA,
+    },
+    handler: async(req, reply) => {
+      const { handler, ...input } = req.body
+      const result = await listVisibleProjects({ organizationId: handler.targetOrganizationId, userId: req.user?.id ?? 0, ...input })
       if (result.error) {
         return reply.status(result.error.status).send({ message: result.error.message })
       }
