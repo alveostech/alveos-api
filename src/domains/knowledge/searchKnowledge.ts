@@ -1,5 +1,5 @@
 import { knowledgeFolderSchema, knowledgeItemSchema } from "./schema"
-import { ITEMS_SORTER_ENUM, listedItemsWhere, toKnowledgeItem, withAuthor } from "./items"
+import { ITEMS_SORTER_ENUM, publishedItemsWhere, toKnowledgeItem, withAuthor } from "./items"
 import { readableDepartmentIds } from "./space"
 import { JsonSchemaFastifyInstance } from "$types"
 import { requireRole } from "$utils/auth/securityHook"
@@ -97,9 +97,9 @@ export default (server: JsonSchemaFastifyInstance) => {
         {
           where: {
             ...readableSpaces,
-            ...listedItemsWhere,
+            ...publishedItemsWhere,
             // an item matches on its title, an article on its content too, a website on its URL
-            // (under AND: listedItemsWhere already takes the OR key)
+            // (under AND: publishedItemsWhere already takes the OR key)
             AND: [{ OR: [{ title: { ilike: pattern } }, { content: { ilike: pattern } }, { url: { ilike: pattern } }] }],
           },
           page,

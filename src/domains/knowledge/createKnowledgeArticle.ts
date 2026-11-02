@@ -27,6 +27,8 @@ export default (server: JsonSchemaFastifyInstance) => {
           title: { type: "string", maxLength: 255, pattern: "\\S" },
           // Markdown source; at least one non-whitespace character
           content: { type: "string", maxLength: MAX_ARTICLE_CONTENT_LENGTH, pattern: "\\S" },
+          // true: only those who write the space see it, until it's published (default false)
+          isDraft: { type: "boolean" },
         },
         required: ["handler", "title", "content"],
       },
@@ -67,6 +69,7 @@ export default (server: JsonSchemaFastifyInstance) => {
         title,
         authorId: author?.id ?? null,
         content,
+        isDraft: req.body.isDraft ?? false,
       })
 
       return reply.send(toKnowledgeArticle({ ...item, content, author }))

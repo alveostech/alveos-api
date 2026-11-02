@@ -26,6 +26,8 @@ export default (server: JsonSchemaFastifyInstance) => {
           title: { type: "string", maxLength: 255, pattern: "\\S" },
           // Markdown source; at least one non-whitespace character
           content: { type: "string", maxLength: MAX_ARTICLE_CONTENT_LENGTH, pattern: "\\S" },
+          // false publishes a draft, true takes the article back to draft; omitted: unchanged
+          isDraft: { type: "boolean" },
         },
         required: ["handler", "itemId", "title", "content"],
       },
@@ -55,7 +57,8 @@ export default (server: JsonSchemaFastifyInstance) => {
         return reply.status(404).send({ message: `Article ${itemId} not found` })
       }
 
-      await knowledgeItemsService.update(itemId, { title, content, ...markForIndexing() })
+      const { isDraft } = req.body
+      await knowledgeItemsService.update(itemId, { title, content, ...isDraft === undefined ? {} : { isDraft }, ...markForIndexing() })
       const updated = await knowledgeItemsService.getOrFail(itemId, { with: withAuthor })
 
       return reply.send(toKnowledgeArticle({ ...updated, content }))

@@ -1,0 +1,139 @@
+import { issueHandlerSchema } from "./issues"
+import { messageSchema } from "$domains/issueStatuses/statuses"
+import { knowledgeArticleSchema } from "$domains/knowledge/schema"
+import { listedItemsWhere, toKnowledgeArticle, withAuthor } from "$domains/knowledge/items"
+import { JsonSchemaFastifyInstance } from "$types"
+import { KNOWLEDGE_ITEM_TYPE } from "$types/knowledge"
+import { USER_ROLE } from "$types/roles"
+import { requireRole, resolveTargetDepartmentId } from "$utils/auth/securityHook"
+import { fail, ok } from "$utils/actionResult"
+import { appLinks } from "$utils/appLinks"
+import service from "$utils/service"
+
+const issuesService = service("issues")
+const knowledgeItemsService = service("knowledgeItems")
+
+const day = (date: Date) => date.toISOString().slice(0, 10)
+
+// a message as a Markdown quote, every line of it
+const quote = (body: string) => body.split("\n").map(line => `> ${line}`).join("\n")
+
+/**
+ * The article's Markdown, from what the issue says: the problem (its description), what was done (its
+ * done checklist items), the conversation (internal notes marked), and a link back. A starting point
+ * for whoever publishes it: it stays a draft until then.
+ */
+const articleContent = (issue: {
+  id: number
+  number: number
+  description: string
+  department: { issuePrefix: string }
+  checklistItems: { text: string, doneAt: Date | null }[]
+  messages: { body: string, internal: boolean, creationTimestamp: Date, author: { name: string } | null }[]
+}) => {
+  const sections = [`## Problem\n\n${issue.description.trim() || "_No description._"}`]
+
+  const done = issue.checklistItems.filter(({ doneAt }) => doneAt !== null)
+  if (done.length > 0) {
+    sections.push(`## What was done\n\n${done.map(({ text }) => `- ${text}`).join("\n")}`)
+  }
+
+  if (issue.messages.length > 0) {
+    const messages = issue.messages.map(({ body, internal, creationTimestamp, author }) =>
+      `**${author?.name ?? "Former member"}** · ${day(creationTimestamp)}${internal ? " · internal note" : ""}\n\n${quote(body)}`)
+    sections.push(`## Conversation\n\n${messages.join("\n\n")}`)
+  }
+
+  sections.push(`---\n\nWritten from issue [${issue.department.issuePrefix}-${issue.number}](${appLinks.issue(issue.id)}).`)
+  return sections.join("\n\n")
+}
+
+/**
+ * A draft article in the issue's department space, written from the issue, so solving it once helps
+ * the next time. One per issue: if there's already one, that one comes back (`created: false`).
+ */
+export const createIssueArticleDraft = async({ departmentId, issueId, authorId }: { departmentId: number, issueId: number, authorId: number }) => {
+  const [issue] = await issuesService.list({
+    where: { id: issueId, departmentId },
+    columns: { id: true, number: true, title: true, description: true },
+    with: {
+      department: { columns: { organizationId: true, issuePrefix: true } },
+      checklistItems: { columns: { text: true, doneAt: true }, orderBy: { creationTimestamp: "asc", id: "asc" } },
+      messages: {
+        columns: { body: true, internal: true, creationTimestamp: true },
+        with: { author: { columns: { name: true } } },
+        orderBy: { creationTimestamp: "asc", id: "asc" },
+      },
+    },
+    limit: 1,
+  })
+  if (!issue?.department) {
+    return fail(404, `Issue ${issueId} not found`)
+  }
+
+  const [existing] = await knowledgeItemsService.list({ where: { sourceIssueId: issueId, ...listedItemsWhere }, with: withAuthor, limit: 1 })
+  if (existing?.content !== null && existing?.content !== undefined) {
+    return ok({ article: toKnowledgeArticle({ ...existing, content: existing.content }), created: false })
+  }
+
+  const content = articleContent({ ...issue, department: issue.department })
+  const { id } = await knowledgeItemsService.insert({
+    organizationId: issue.department.organizationId,
+    departmentId,
+    folderId: null,
+    type: KNOWLEDGE_ITEM_TYPE.ARTICLE,
+    title: issue.title,
+    authorId,
+    content,
+    isDraft: true,
+    sourceIssueId: issueId,
+  })
+  const article = await knowledgeItemsService.getOrFail(id, { with: withAuthor })
+  return ok({ article: toKnowledgeArticle({ ...article, content }), created: true })
+}
+
+export default (server: JsonSchemaFastifyInstance) => {
+  server.route({
+    method: "POST",
+    url: "/article-draft",
+    // the article goes to the department's knowledge space: those who write it
+    config: { security: requireRole(USER_ROLE.DEPARTMENT_ADMIN) },
+    schema: {
+      tags: ["issues"],
+      operationId: "createIssueArticleDraft",
+      summary: "Write a draft knowledge article from an issue (its problem, what was done, the conversation), in its department's space",
+      body: {
+        type: "object",
+        properties: {
+          handler: issueHandlerSchema,
+          issueId: { type: "number" },
+        },
+        required: ["handler", "issueId"],
+      },
+      response: {
+        200: {
+          type: "object",
+          properties: {
+            article: knowledgeArticleSchema,
+            // false: the issue already had an article, which comes back instead
+            created: { type: "boolean" },
+          },
+          required: ["article", "created"],
+        },
+        404: messageSchema,
+      },
+    },
+    handler: async(req, reply) => {
+      const departmentId = await resolveTargetDepartmentId(req.body.handler)
+      if (!departmentId || !req.user) {
+        return reply.status(404).send({ message: `Issue ${req.body.issueId} not found` })
+      }
+      const result = await createIssueArticleDraft({ departmentId, issueId: req.body.issueId, authorId: req.user.id })
+      if (result.error) {
+        return reply.status(result.error.status).send({ message: result.error.message })
+      }
+
+      return reply.send(result.data)
+    },
+  })
+}

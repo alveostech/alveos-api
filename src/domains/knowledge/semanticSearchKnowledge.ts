@@ -1,5 +1,5 @@
 import { knowledgeFolderSchema, knowledgeItemSearchResultSchema } from "./schema"
-import { ITEMS_SORTER_ENUM, listedItemsWhere } from "./items"
+import { ITEMS_SORTER_ENUM, publishedItemsWhere } from "./items"
 import { readableDepartmentIds } from "./space"
 import { groupChunkMatches, loadMatchedItems, readableSpacesWhere } from "./ranking"
 import { JsonSchemaFastifyInstance } from "$types"
@@ -56,7 +56,7 @@ export const semanticSearchKnowledge = async({ userId, organizationId, q, page =
   const keywordMatches = await knowledgeItemsService.list({
     where: {
       ...readableSpaces,
-      ...listedItemsWhere,
+      ...publishedItemsWhere,
       AND: [{ OR: [{ title: { ilike: pattern } }, { content: { ilike: pattern } }, { url: { ilike: pattern } }] }],
     },
     columns: { id: true },

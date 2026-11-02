@@ -1,6 +1,6 @@
 import { knowledgeItemSchema } from "./schema"
-import { ITEMS_SORTER_ENUM, listedItemsWhere, toKnowledgeItem, withAuthor } from "./items"
-import { isInSpace, readSpaceSecurity, resolveSpace, spaceHandlerSchema, spaceWhere } from "./space"
+import { ITEMS_SORTER_ENUM, listedItemsWhere, publishedItemsWhere, toKnowledgeItem, withAuthor } from "./items"
+import { isInSpace, readSpaceSecurity, resolveSpace, spaceHandlerSchema, spaceWhere, writesSpace } from "./space"
 import { JsonSchemaFastifyInstance } from "$types"
 import service from "$utils/service"
 
@@ -77,7 +77,8 @@ export default (server: JsonSchemaFastifyInstance) => {
           where: {
             ...spaceWhere(space),
             folderId: folderId ?? { isNull: true },
-            ...listedItemsWhere,
+            // drafts only for those who write the space
+            ...await writesSpace(req.user, req.body.handler) ? listedItemsWhere : publishedItemsWhere,
           },
           page,
           nItems,

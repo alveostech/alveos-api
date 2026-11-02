@@ -1,4 +1,4 @@
-import { listedItemsWhere, toKnowledgeItem, withAuthor } from "./items"
+import { publishedItemsWhere, toKnowledgeItem, withAuthor } from "./items"
 import service from "$utils/service"
 import type { ChunkMatch } from "$utils/knowledgeIndex/search"
 
@@ -38,7 +38,7 @@ export const loadMatchedItems = async(matches: Map<number, ItemMatch>, readableS
     return []
   }
   const items = await knowledgeItemsService.list({
-    where: { ...readableSpaces, ...listedItemsWhere, id: { in: [...matches.keys()] } },
+    where: { ...readableSpaces, ...publishedItemsWhere, id: { in: [...matches.keys()] } },
     with: withAuthor,
   })
   return items

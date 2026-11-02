@@ -20,6 +20,12 @@ export const listedItemsWhere = {
   OR: [{ documentStatus: { isNull: true as const } }, { documentStatus: KNOWLEDGE_DOCUMENT_STATUS.READY }],
 }
 
+/**
+ * Relational `where` of what readers, search and the AI see: listed items that aren't drafts. Drafts
+ * only show in the listings of those who write their space.
+ */
+export const publishedItemsWhere = { ...listedItemsWhere, isDraft: false }
+
 const SORTABLE_FIELDS = ["title", "type", "updateTimestamp"] as const
 type KnowledgeItemsSorter = SortableField<"knowledgeItemsTable">
 export const ITEMS_SORTER_ENUM = SORTABLE_FIELDS.flatMap(field => [field, `-${field}`]) as KnowledgeItemsSorter[]

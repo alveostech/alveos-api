@@ -1,4 +1,4 @@
-import { listedItemsWhere } from "./items"
+import { publishedItemsWhere } from "./items"
 import { readableDepartmentIds } from "./space"
 import { KNOWLEDGE_ITEM_TYPE } from "$types/knowledge"
 import { fail, ok } from "$utils/actionResult"
@@ -27,7 +27,7 @@ export const readKnowledgeItem = async({ userId, organizationId, itemId, offset 
       id: itemId,
       organizationId,
       departmentId: { OR: [{ isNull: true as const }, { in: departmentIds }] },
-      ...listedItemsWhere,
+      ...publishedItemsWhere,
     },
     limit: 1,
   })

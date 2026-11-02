@@ -1,9 +1,10 @@
 import { sql } from "drizzle-orm"
-import { check, index, integer, pgEnum, pgTable, serial, text, timestamp, varchar } from "drizzle-orm/pg-core"
+import { boolean, check, index, integer, pgEnum, pgTable, serial, text, timestamp, varchar } from "drizzle-orm/pg-core"
 import { organizationsTable } from "./OrganizationsTable"
 import { departmentsTable } from "./DepartmentsTable"
 import { knowledgeFoldersTable } from "./KnowledgeFoldersTable"
 import { usersTable } from "./UsersTable"
+import { issuesTable } from "./IssuesTable"
 import { KNOWLEDGE_DOCUMENT_STATUS, KNOWLEDGE_INDEX_PRIORITY, KNOWLEDGE_INDEX_STATUS, KNOWLEDGE_ITEM_TYPE } from "$types/knowledge"
 
 export const knowledgeItemTypeEnum = pgEnum("KNOWLEDGE_ITEM_TYPE", [
@@ -48,6 +49,10 @@ export const knowledgeItemsTable = pgTable("KnowledgeItems", {
   content: text(),
   // WEBSITE only — an http(s) URL
   url: varchar({ length: 2048 }),
+  // ARTICLE only in practice: a draft is seen only by those who write its space, and never by search or the AI
+  isDraft: boolean().notNull().default(false),
+  // the resolved issue the article was written from, if any (one article per issue)
+  sourceIssueId: integer().references(() => issuesTable.id, { onDelete: "set null" }),
   // Semantic search index (see src/knowledgeIndex/): a change sets PENDING in the same write, the worker does the rest
   indexStatus: knowledgeIndexStatusEnum().notNull().default(KNOWLEDGE_INDEX_STATUS.PENDING),
   indexPriority: knowledgeIndexPriorityEnum().notNull().default(KNOWLEDGE_INDEX_PRIORITY.HIGH),
@@ -65,6 +70,7 @@ export const knowledgeItemsTable = pgTable("KnowledgeItems", {
 }, table => [
   index().on(table.organizationId, table.departmentId),
   index().on(table.folderId),
+  index().on(table.sourceIssueId),
   // the worker's queue: only the PENDING rows, in claim order
   index("KnowledgeItems_index_queue")
     .on(table.indexPriority, table.nextIndexAttemptTimestamp, table.updateTimestamp)

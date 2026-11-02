@@ -189,4 +189,70 @@ void describe("knowledge indexing", () => {
     assert.ok(!sharedIds.includes(departmentArticle.id))
     await loginAs(fixture.admin.email)
   })
+  void it("drafts: only those who write the space see them, search never does, until published", async() => {
+    const word = uniqueWord("draft")
+    const { data: draft } = await client.knowledge.createKnowledgeArticle({ handler, title: "Upcoming", content: `The ${word} plan.`, isDraft: true })
+    assert.strictEqual(draft.isDraft, true)
+    await waitForIndexing(handler, draft.id)
+
+    const adminSearch = await client.knowledge.semanticSearchKnowledge({ handler, q: word })
+    assert.ok(!adminSearch.data.items.some(({ id }) => id === draft.id), "search leaves drafts out, even for their writers")
+
+    await loginAs(fixture.member.email)
+    const listed = await client.knowledge.listKnowledgeItems({ handler, nItems: 100 })
+    assert.ok(!listed.data.items.some(({ id }) => id === draft.id))
+    assert.strictEqual((await client.knowledge.getKnowledgeArticle({ handler, itemId: draft.id })).status, 404)
+
+    await loginAs(fixture.admin.email)
+    assert.strictEqual((await client.knowledge.getKnowledgeArticle({ handler, itemId: draft.id })).status, 200)
+    const published = await client.knowledge.updateKnowledgeArticle({ handler, itemId: draft.id, title: "Upcoming", content: `The ${word} plan.`, isDraft: false })
+    assert.strictEqual(published.data.isDraft, false)
+    await waitForIndexing(handler, draft.id)
+
+    await loginAs(fixture.member.email)
+    assert.strictEqual((await client.knowledge.getKnowledgeArticle({ handler, itemId: draft.id })).status, 200)
+    const found = await client.knowledge.semanticSearchKnowledge({ handler, q: word })
+    assert.ok(found.data.items.some(({ id }) => id === draft.id))
+    await loginAs(fixture.admin.email)
+  })
+
+  void it("createIssueArticleDraft: a draft in the department from the issue, once; only for department admins", async() => {
+    const { data: department } = await client.departments.createDepartment({ handler, name: "Article desk", template: "SUPPORT" })
+    const departmentHandler = { targetDepartmentId: department.id }
+    const typeId = (await client.issueTypes.listIssueTypes({ handler: departmentHandler })).data.find(type => !type.hasRequester)?.id ?? 0
+    const { data: issue } = await client.issues.createIssue({
+      handler: departmentHandler,
+      title: "Printer jams on duplex",
+      description: "Every duplex job jams after page 2.",
+      typeId,
+      priority: "MEDIUM",
+    })
+    const issueHandler = { targetIssueId: issue.id }
+    const { data: item } = await client.issues.createIssueChecklistItem({ handler: issueHandler, issueId: issue.id, text: "Replace the roller" })
+    await client.issues.setIssueChecklistItemDone({ handler: issueHandler, issueId: issue.id, itemId: item.id, done: true })
+    await client.issues.postIssueMessage({ handler: issueHandler, issueId: issue.id, body: "Roller replaced, works now.", internal: true })
+
+    const { status, data } = await client.issues.createIssueArticleDraft({ handler: issueHandler, issueId: issue.id })
+    assert.strictEqual(status, 200)
+    assert.strictEqual(data.created, true)
+    const { article } = data
+    assert.strictEqual(article.title, "Printer jams on duplex")
+    assert.strictEqual(article.isDraft, true)
+    assert.strictEqual(article.departmentId, department.id)
+    assert.strictEqual(article.sourceIssueId, issue.id)
+    assert.match(article.content, /## Problem\n\nEvery duplex job jams after page 2\./)
+    assert.match(article.content, /## What was done\n\n- Replace the roller/)
+    assert.match(article.content, /internal note\n\n> Roller replaced, works now\./)
+    assert.match(article.content, new RegExp(`/dashboard/issues/${issue.id}\\)`))
+
+    const again = await client.issues.createIssueArticleDraft({ handler: issueHandler, issueId: issue.id })
+    assert.strictEqual(again.data.created, false)
+    assert.strictEqual(again.data.article.id, article.id)
+
+    // an organization member outside the department doesn't write its knowledge
+    const outsider = await addOrganizationMember(fixture.organizationId, "article-outsider")
+    await loginAs(outsider.email)
+    assert.strictEqual((await client.issues.createIssueArticleDraft({ handler: issueHandler, issueId: issue.id })).status, 403)
+    await loginAs(fixture.admin.email)
+  })
 })

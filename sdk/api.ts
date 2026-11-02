@@ -1826,6 +1826,8 @@ export interface KnowledgeItemSchema {
   size: number | null;
   documentStatus: "PENDING" | "READY" | null;
   url: string | null;
+  isDraft: boolean;
+  sourceIssueId: number | null;
   indexStatus: "PENDING" | "INDEXED" | "FAILED";
   indexError: string | null;
   indexedTimestamp: null;
@@ -1862,6 +1864,8 @@ export interface KnowledgeArticleSchema {
   size: number | null;
   documentStatus: "PENDING" | "READY" | null;
   url: string | null;
+  isDraft: boolean;
+  sourceIssueId: number | null;
   indexStatus: "PENDING" | "INDEXED" | "FAILED";
   indexError: string | null;
   indexedTimestamp: null;
@@ -1899,6 +1903,8 @@ export interface KnowledgeItemSearchResultSchema {
   size: number | null;
   documentStatus: "PENDING" | "READY" | null;
   url: string | null;
+  isDraft: boolean;
+  sourceIssueId: number | null;
   indexStatus: "PENDING" | "INDEXED" | "FAILED";
   indexError: string | null;
   indexedTimestamp: null;
@@ -8032,6 +8038,8 @@ export class Api<
             size: number | null;
             documentStatus: "PENDING" | "READY" | null;
             url: string | null;
+            isDraft: boolean;
+            sourceIssueId: number | null;
             indexStatus: "PENDING" | "INDEXED" | "FAILED";
             indexError: null | string;
             indexedTimestamp: null;
@@ -8058,6 +8066,78 @@ export class Api<
         }
       >({
         path: `/issues/related-knowledge`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags issues
+     * @name CreateIssueArticleDraft
+     * @summary Write a draft knowledge article from an issue (its problem, what was done, the conversation), in its department's space
+     * @request POST:/issues/article-draft
+     */
+    createIssueArticleDraft: (
+      data: {
+        handler: {
+          targetDepartmentId?: number;
+          targetIssueId?: number;
+        };
+        issueId: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          article: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            organizationId: number;
+            departmentId: number | null;
+            folderId: number | null;
+            type: "ARTICLE" | "DOCUMENT" | "WEBSITE";
+            /** @maxLength 255 */
+            title: string;
+            mimeType: string | null;
+            size: number | null;
+            documentStatus: "PENDING" | "READY" | null;
+            url: string | null;
+            isDraft: boolean;
+            sourceIssueId: number | null;
+            indexStatus: "PENDING" | "INDEXED" | "FAILED";
+            indexError: null | string;
+            indexedTimestamp: null;
+            creationTimestamp: any;
+            updateTimestamp: any;
+            author: {
+              /**
+               * @min -2147483648
+               * @max 2147483647
+               */
+              id: number;
+              /** @maxLength 255 */
+              name: string;
+            } | null;
+            content: string;
+          };
+          created: boolean;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/issues/article-draft`,
         method: "POST",
         body: data,
         type: ContentType.Json,
@@ -9868,6 +9948,8 @@ export class Api<
             size: number | null;
             documentStatus: "PENDING" | "READY" | null;
             url: string | null;
+            isDraft: boolean;
+            sourceIssueId: number | null;
             indexStatus: "PENDING" | "INDEXED" | "FAILED";
             indexError: null | string;
             indexedTimestamp: null;
@@ -9972,6 +10054,8 @@ export class Api<
             size: number | null;
             documentStatus: "PENDING" | "READY" | null;
             url: string | null;
+            isDraft: boolean;
+            sourceIssueId: number | null;
             indexStatus: "PENDING" | "INDEXED" | "FAILED";
             indexError: null | string;
             indexedTimestamp: null;
@@ -10095,6 +10179,8 @@ export class Api<
             size: number | null;
             documentStatus: "PENDING" | "READY" | null;
             url: string | null;
+            isDraft: boolean;
+            sourceIssueId: number | null;
             indexStatus: "PENDING" | "INDEXED" | "FAILED";
             indexError: null | string;
             indexedTimestamp: null;
@@ -10163,6 +10249,8 @@ export class Api<
           size: number | null;
           documentStatus: "PENDING" | "READY" | null;
           url: string | null;
+          isDraft: boolean;
+          sourceIssueId: number | null;
           indexStatus: "PENDING" | "INDEXED" | "FAILED";
           indexError: null | string;
           indexedTimestamp: null;
@@ -10249,6 +10337,7 @@ export class Api<
          * @pattern \S
          */
         content: string;
+        isDraft?: boolean;
       },
       params: RequestParams = {},
     ) =>
@@ -10273,6 +10362,8 @@ export class Api<
           size: number | null;
           documentStatus: "PENDING" | "READY" | null;
           url: string | null;
+          isDraft: boolean;
+          sourceIssueId: number | null;
           indexStatus: "PENDING" | "INDEXED" | "FAILED";
           indexError: null | string;
           indexedTimestamp: null;
@@ -10340,6 +10431,8 @@ export class Api<
           size: number | null;
           documentStatus: "PENDING" | "READY" | null;
           url: string | null;
+          isDraft: boolean;
+          sourceIssueId: number | null;
           indexStatus: "PENDING" | "INDEXED" | "FAILED";
           indexError: null | string;
           indexedTimestamp: null;
@@ -10393,6 +10486,7 @@ export class Api<
          * @pattern \S
          */
         content: string;
+        isDraft?: boolean;
       },
       params: RequestParams = {},
     ) =>
@@ -10417,6 +10511,8 @@ export class Api<
           size: number | null;
           documentStatus: "PENDING" | "READY" | null;
           url: string | null;
+          isDraft: boolean;
+          sourceIssueId: number | null;
           indexStatus: "PENDING" | "INDEXED" | "FAILED";
           indexError: null | string;
           indexedTimestamp: null;
@@ -10494,6 +10590,8 @@ export class Api<
           size: number | null;
           documentStatus: "PENDING" | "READY" | null;
           url: string | null;
+          isDraft: boolean;
+          sourceIssueId: number | null;
           indexStatus: "PENDING" | "INDEXED" | "FAILED";
           indexError: null | string;
           indexedTimestamp: null;
@@ -10560,6 +10658,8 @@ export class Api<
           size: number | null;
           documentStatus: "PENDING" | "READY" | null;
           url: string | null;
+          isDraft: boolean;
+          sourceIssueId: number | null;
           indexStatus: "PENDING" | "INDEXED" | "FAILED";
           indexError: null | string;
           indexedTimestamp: null;
@@ -10657,6 +10757,8 @@ export class Api<
             size: number | null;
             documentStatus: "PENDING" | "READY" | null;
             url: string | null;
+            isDraft: boolean;
+            sourceIssueId: number | null;
             indexStatus: "PENDING" | "INDEXED" | "FAILED";
             indexError: null | string;
             indexedTimestamp: null;

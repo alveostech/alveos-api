@@ -1,4 +1,5 @@
-import { requireRole } from "$utils/auth/securityHook"
+import { isAuthorized, requireRole } from "$utils/auth/securityHook"
+import type { UserSchema } from "$schemas/UsersTable"
 import { USER_ROLE } from "$types/roles"
 import { ORGANIZATION_USER_ROLE } from "$types/organizations"
 import service from "$utils/service"
@@ -28,6 +29,10 @@ export const readSpaceSecurity = requireRole(USER_ROLE.ORGANIZATION_MEMBER, USER
 
 // Organization space: org admins. Department space: its admins and org admins
 export const writeSpaceSecurity = requireRole(USER_ROLE.ORGANIZATION_ADMIN, USER_ROLE.DEPARTMENT_ADMIN)
+
+/** Whether the user writes the space a `handler` targets: the same check as the write routes'. Drafts are theirs to see. */
+export const writesSpace = async(user: UserSchema | null, handler: { targetOrganizationId?: number, targetDepartmentId?: number }) =>
+  user !== null && isAuthorized(user, writeSpaceSecurity, handler)
 
 export type KnowledgeSpace = {
   organizationId: number
