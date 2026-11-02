@@ -26,6 +26,7 @@ import registerDepartmentsDomain from "$domains/departments/router"
 import registerIssueStatusesDomain from "$domains/issueStatuses/router"
 import registerIssueTypesDomain from "$domains/issueTypes/router"
 import registerCustomFieldsDomain from "$domains/customFields/router"
+import registerIssueViewsDomain from "$domains/issueViews/router"
 import registerIssuesDomain from "$domains/issues/router"
 import registerProjectsDomain from "$domains/projects/router"
 import registerKnowledgeDomain from "$domains/knowledge/router"
@@ -140,6 +141,7 @@ void (async() => {
   registerIssueStatusesDomain(server)
   registerIssueTypesDomain(server)
   registerCustomFieldsDomain(server)
+  registerIssueViewsDomain(server)
   registerIssuesDomain(server)
   registerProjectsDomain(server)
   registerKnowledgeDomain(server)

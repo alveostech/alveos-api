@@ -120,6 +120,11 @@ const serviceConfigs = {
     pk: (id: number) => ({ id }),
     defaultOrder: ["id"],
   }),
+  issueViews: CrudMixin({
+    target: "issueViewsTable",
+    pk: (id: number) => ({ id }),
+    defaultOrder: ["name", "id"],
+  }),
 }
 
 export default serviceConfigs

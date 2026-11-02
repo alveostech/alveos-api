@@ -50,7 +50,7 @@ async function isDepartmentMember(userId: number, departmentId: number): Promise
   return !!membership
 }
 
-async function isDepartmentAdmin(userId: number, departmentId: number): Promise<boolean> {
+export async function isDepartmentAdmin(userId: number, departmentId: number): Promise<boolean> {
   const [directMembership] = await service("departmentUsers").list({
     where: { departmentId, role: DEPARTMENT_USER_ROLE.ADMIN, organizationUser: { userId, blocked: false } },
     limit: 1,

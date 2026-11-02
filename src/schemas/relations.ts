@@ -361,6 +361,19 @@ const relations = defineRelations(schemas, r => ({
     }),
   },
   oidcModelsTable: {},
+  issueViewsTable: {
+    department: r.one.departmentsTable({
+      from: r.issueViewsTable.departmentId,
+      to: r.departmentsTable.id,
+      optional: false,
+    }),
+    owner: r.one.usersTable({
+      from: r.issueViewsTable.ownerId,
+      to: r.usersTable.id,
+      optional: false,
+      alias: "issueViewOwner",
+    }),
+  },
 }))
 
 export default relations

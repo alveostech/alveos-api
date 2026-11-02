@@ -47,7 +47,7 @@ const customFilterField = (fieldId: number, kind: CUSTOM_FIELD_KIND): FilterFiel
 }
 
 /** The filterable fields for the department's custom fields named in `filters`. */
-const customFilterFields = async(departmentId: number, filters: StructuredFilter[]) => {
+export const customFilterFields = async(departmentId: number, filters: StructuredFilter[]) => {
   const ids = filters.flatMap(({ field }) => {
     const id = CUSTOM_FILTER.exec(field)?.[1]
     return id ? [Number(id)] : []
@@ -81,7 +81,7 @@ export const ISSUE_FILTER_FIELDS: Record<string, FilterField> = {
 export const ISSUE_FILTERS_BODY_SCHEMA = filtersBodySchema(["department", "project", "status", "statusKind", "type", "assignee", "priority", "label", "due", "title"])
 
 // the same, plus custom fields: one department's listing is the only one that takes them
-const DEPARTMENT_ISSUE_FILTERS_BODY_SCHEMA = {
+export const DEPARTMENT_ISSUE_FILTERS_BODY_SCHEMA = {
   ...ISSUE_FILTERS_BODY_SCHEMA,
   items: {
     ...ISSUE_FILTERS_BODY_SCHEMA.items,

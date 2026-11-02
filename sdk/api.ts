@@ -494,6 +494,41 @@ export interface CustomFieldSchema {
   }[];
 }
 
+export interface IssueViewSchema {
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  id: number;
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  departmentId: number;
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  ownerId: number;
+  /** @maxLength 255 */
+  name: string;
+  layout: "BOARD" | "LIST";
+  hiddenStatusIds: number[];
+  shared: boolean;
+  filters: {
+    field: string;
+    operator:
+      | "IS_ANY_OF"
+      | "IS_NONE_OF"
+      | "CONTAINS"
+      | "BEFORE"
+      | "AFTER"
+      | "BETWEEN";
+    values: string[];
+  }[];
+  canManage: boolean;
+}
+
 export interface IssueListItemSchema {
   /**
    * @min -2147483648
@@ -4612,6 +4647,280 @@ export class Api<
         }
       >({
         path: `/custom-fields/options/delete`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+  };
+  issueViews = {
+    /**
+     * No description
+     *
+     * @tags issueViews
+     * @name ListIssueViews
+     * @summary List a department's saved views I can see
+     * @request POST:/issue-views/list
+     */
+    listIssueViews: (
+      data: {
+        handler: {
+          targetDepartmentId: number;
+        };
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          id: number;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          departmentId: number;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          ownerId: number;
+          /** @maxLength 255 */
+          name: string;
+          layout: "BOARD" | "LIST";
+          hiddenStatusIds: number[];
+          shared: boolean;
+          filters: {
+            field: string;
+            operator:
+              | "IS_ANY_OF"
+              | "IS_NONE_OF"
+              | "CONTAINS"
+              | "BEFORE"
+              | "AFTER"
+              | "BETWEEN";
+            values: string[];
+          }[];
+          canManage: boolean;
+        }[],
+        any
+      >({
+        path: `/issue-views/list`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags issueViews
+     * @name CreateIssueView
+     * @summary Save a view of a department's issues
+     * @request POST:/issue-views/create
+     */
+    createIssueView: (
+      data: {
+        handler: {
+          targetDepartmentId: number;
+        };
+        /**
+         * @maxLength 255
+         * @pattern \S
+         */
+        name: string;
+        layout: "BOARD" | "LIST";
+        /** @maxItems 20 */
+        filters: {
+          /** @pattern ^(department|project|status|statusKind|type|assignee|priority|label|due|title|custom:\d+)$ */
+          field: string;
+          operator:
+            | "IS_ANY_OF"
+            | "IS_NONE_OF"
+            | "CONTAINS"
+            | "BEFORE"
+            | "AFTER"
+            | "BETWEEN";
+          /**
+           * @maxItems 100
+           * @minItems 1
+           */
+          values: string[];
+        }[];
+        /** @uniqueItems true */
+        hiddenStatusIds: number[];
+        shared: boolean;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          id: number;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          departmentId: number;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          ownerId: number;
+          /** @maxLength 255 */
+          name: string;
+          layout: "BOARD" | "LIST";
+          hiddenStatusIds: number[];
+          shared: boolean;
+          filters: {
+            field: string;
+            operator:
+              | "IS_ANY_OF"
+              | "IS_NONE_OF"
+              | "CONTAINS"
+              | "BEFORE"
+              | "AFTER"
+              | "BETWEEN";
+            values: string[];
+          }[];
+          canManage: boolean;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/issue-views/create`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags issueViews
+     * @name UpdateIssueView
+     * @summary Change a saved view
+     * @request POST:/issue-views/update
+     */
+    updateIssueView: (
+      data: {
+        handler: {
+          targetDepartmentId: number;
+        };
+        viewId: number;
+        /**
+         * @maxLength 255
+         * @pattern \S
+         */
+        name?: string;
+        layout?: "BOARD" | "LIST";
+        /** @maxItems 20 */
+        filters?: {
+          /** @pattern ^(department|project|status|statusKind|type|assignee|priority|label|due|title|custom:\d+)$ */
+          field: string;
+          operator:
+            | "IS_ANY_OF"
+            | "IS_NONE_OF"
+            | "CONTAINS"
+            | "BEFORE"
+            | "AFTER"
+            | "BETWEEN";
+          /**
+           * @maxItems 100
+           * @minItems 1
+           */
+          values: string[];
+        }[];
+        /** @uniqueItems true */
+        hiddenStatusIds?: number[];
+        shared?: boolean;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          id: number;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          departmentId: number;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          ownerId: number;
+          /** @maxLength 255 */
+          name: string;
+          layout: "BOARD" | "LIST";
+          hiddenStatusIds: number[];
+          shared: boolean;
+          filters: {
+            field: string;
+            operator:
+              | "IS_ANY_OF"
+              | "IS_NONE_OF"
+              | "CONTAINS"
+              | "BEFORE"
+              | "AFTER"
+              | "BETWEEN";
+            values: string[];
+          }[];
+          canManage: boolean;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/issue-views/update`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags issueViews
+     * @name DeleteIssueView
+     * @summary Delete a saved view
+     * @request POST:/issue-views/delete
+     */
+    deleteIssueView: (
+      data: {
+        handler: {
+          targetDepartmentId: number;
+        };
+        viewId: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          message: string;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/issue-views/delete`,
         method: "POST",
         body: data,
         type: ContentType.Json,

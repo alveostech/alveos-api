@@ -104,3 +104,9 @@ export type IssueEventPayloads = {
 }
 
 export type IssueEventPayload = IssueEventPayloads[ISSUE_EVENT_KIND]
+
+/** How a saved view shows its issues. */
+export enum ISSUE_VIEW_LAYOUT {
+  BOARD = "BOARD",
+  LIST = "LIST",
+}
