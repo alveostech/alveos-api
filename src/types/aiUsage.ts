@@ -8,4 +8,12 @@ export enum AI_USAGE_OPERATION {
   ISSUE_INDEXING = "ISSUE_INDEXING",
   // embedding an issue being written, to look for duplicates
   ISSUE_SEARCH = "ISSUE_SEARCH",
+  // a source attached to an issue, read by the language model to propose changes
+  SOURCE_REVIEW = "SOURCE_REVIEW",
+  // a question to the in-app assistant
+  ASSISTANT = "ASSISTANT",
+  // a reply drafted for an issue's requester
+  REPLY_DRAFT = "REPLY_DRAFT",
+  // a knowledge article drafted from a solved issue
+  ARTICLE_DRAFT = "ARTICLE_DRAFT",
 }

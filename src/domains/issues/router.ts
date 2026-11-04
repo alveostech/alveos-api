@@ -33,6 +33,8 @@ import registerListMySharedIssuesRoute from "./listMySharedIssues"
 import registerListIssueTransferTargetsRoute from "./listIssueTransferTargets"
 import registerTransferIssueRoute from "./transferIssue"
 import registerGetDepartmentOverviewRoute from "./getDepartmentOverview"
+import registerReviewIssueSourceRoute from "./reviewIssueSource"
+import registerDraftIssueReplyRoute from "./draftIssueReply"
 
 const prefix = "/issues"
 
@@ -52,6 +54,8 @@ export default (server: JsonSchemaFastifyInstance) => {
     registerPostIssueMessageRoute(instance)
     registerCreateIssueAttachmentRoute(instance)
     registerConfirmIssueAttachmentUploadRoute(instance)
+    registerReviewIssueSourceRoute(instance)
+    registerDraftIssueReplyRoute(instance)
     registerGetIssueAttachmentDownloadUrlRoute(instance)
     registerListMyMentionsRoute(instance)
     registerMarkMentionsReadRoute(instance)

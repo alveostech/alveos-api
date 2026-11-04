@@ -111,6 +111,16 @@ MinIO exposes the S3 API on `MINIO_API_PORT` (default `9000`) and the web consol
 
 `bucketConfigs` is empty by default — add an entry there once you have a real bucket to declare.
 
+## Language model (local, no AWS)
+
+Source review, the assistant, reply drafts and article drafts call the Claude Messages API at `ANTHROPIC_BASE_URL` (`LLM_PROVIDER=anthropic`). Locally that's a small proxy that answers through the Claude Code CLI with your own login, so no API key and no AWS:
+
+```bash
+pnpm claude-proxy   # http://localhost:8787, needs `claude` on the PATH and logged in
+```
+
+`.env`: `LLM_PROVIDER=anthropic`, `ANTHROPIC_BASE_URL=http://localhost:8787`, `LLM_MODEL=claude-opus-5-5` (any model the CLI accepts). `LLM_PROVIDER=none` turns those features off: their routes answer 503, and article drafts fall back to the template. Embeddings stay `EMBEDDING_PROVIDER=fake` locally.
+
 ## Tests
 
 To run the tests, use the following command:
@@ -118,6 +128,8 @@ To run the tests, use the following command:
 ```bash
 pnpm test
 ```
+
+Run them with the API started with `LLM_PROVIDER=none`: the article-draft test checks the template, not a text written by the model.
 
 ## Linting
 

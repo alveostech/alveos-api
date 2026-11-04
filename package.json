@@ -22,13 +22,15 @@
     "db:reseed": "npm run db:command -- reseed",
     "db:reindex-knowledge": "npm run db:command -- reindex-knowledge",
     "lint": "eslint .",
-    "lint:fix": "eslint . --fix"
+    "lint:fix": "eslint . --fix",
+    "claude-proxy": "node --import tsx scripts/claude-proxy/index.ts"
   },
   "keywords": [],
   "author": "Alessandro Montanari <alessandro.montanari@polarity.dev>",
   "license": "ISC",
   "description": "",
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.4.0",
     "@aws-sdk/client-bedrock-runtime": "^3.1161.0",
     "@aws-sdk/client-s3": "^3.1064.0",
     "@aws-sdk/client-sesv2": "^3.1149.0",

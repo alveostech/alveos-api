@@ -44,6 +44,15 @@ export const envSchema = z.object({
   // Knowledge embeddings: "bedrock" calls Amazon Bedrock in AWS_REGION (IAM role); "fake" makes deterministic
   // vectors with no AWS, for local development and tests. No default, so production can't silently get fake ones
   EMBEDDING_PROVIDER: z.enum(["bedrock", "fake"]),
+  // Language model (source review, assistant, reply and article drafts): "anthropic" calls the Claude Messages API at
+  // ANTHROPIC_BASE_URL — locally the `pnpm claude-proxy` script, which answers through the Claude Code CLI; "none" turns
+  // those features off (they answer 503). No default, like EMBEDDING_PROVIDER
+  LLM_PROVIDER: z.enum(["anthropic", "none"]),
+  LLM_MODEL: z.string().default("claude-opus-5-5"),
+  // unset: the SDK's default (the Claude API)
+  ANTHROPIC_BASE_URL: z.url().optional(),
+  // not needed by the local proxy
+  ANTHROPIC_API_KEY: z.string().optional(),
 })
 
 export type Env = z.infer<typeof envSchema>

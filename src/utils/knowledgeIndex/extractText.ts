@@ -79,9 +79,12 @@ const extractDocumentText = async(item: KnowledgeItemSchema) => {
   if (!object.Body) {
     throw new PermanentIndexError("The document's file is empty")
   }
-  const bytes = await object.Body.transformToByteArray()
+  return fileText(await object.Body.transformToByteArray(), item.mimeType)
+}
 
-  switch (item.mimeType) {
+/** A file's text: PDF (text layer), Word, plain text or Markdown. Throws `PermanentIndexError` for anything else. */
+export const fileText = async(bytes: Uint8Array, mimeType: string) => {
+  switch (mimeType) {
     case "application/pdf": {
       let pages: string[]
       try {
@@ -107,7 +110,7 @@ const extractDocumentText = async(item: KnowledgeItemSchema) => {
     case "text/markdown":
       return new TextDecoder().decode(bytes)
     default:
-      throw new PermanentIndexError(`Documents of type ${item.mimeType} can't be indexed`)
+      throw new PermanentIndexError(`Files of type ${mimeType} can't be read`)
   }
 }
 

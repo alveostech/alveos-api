@@ -8,6 +8,10 @@ export const aiUsageOperationEnum = pgEnum("AI_USAGE_OPERATION", [
   AI_USAGE_OPERATION.KNOWLEDGE_SEARCH,
   AI_USAGE_OPERATION.ISSUE_INDEXING,
   AI_USAGE_OPERATION.ISSUE_SEARCH,
+  AI_USAGE_OPERATION.SOURCE_REVIEW,
+  AI_USAGE_OPERATION.ASSISTANT,
+  AI_USAGE_OPERATION.REPLY_DRAFT,
+  AI_USAGE_OPERATION.ARTICLE_DRAFT,
 ])
 
 // One row per call to an AI model: what an organization (and who in it) used, for cost and future AI credits
@@ -19,6 +23,8 @@ export const aiUsageTable = pgTable("AiUsage", {
   operation: aiUsageOperationEnum().notNull(),
   modelId: varchar({ length: 255 }).notNull(),
   inputTokens: integer().notNull(),
+  // 0 for embeddings, which have no output
+  outputTokens: integer().notNull().default(0),
   creationTimestamp: timestamp({ withTimezone: true }).notNull().defaultNow(),
 }, table => [
   index().on(table.organizationId, table.creationTimestamp),

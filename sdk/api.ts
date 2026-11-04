@@ -3223,7 +3223,11 @@ export class Api<
               | "KNOWLEDGE_INDEXING"
               | "KNOWLEDGE_SEARCH"
               | "ISSUE_INDEXING"
-              | "ISSUE_SEARCH";
+              | "ISSUE_SEARCH"
+              | "SOURCE_REVIEW"
+              | "ASSISTANT"
+              | "REPLY_DRAFT"
+              | "ARTICLE_DRAFT";
             calls: number;
             inputTokens: number;
           }[];
@@ -6854,6 +6858,101 @@ export class Api<
         }
       >({
         path: `/issues/attachments/confirm-upload`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Nothing is changed: the caller applies the changes it accepts with the usual routes. PDF, Word, text and Markdown files.
+     *
+     * @tags issues
+     * @name ReviewIssueSource
+     * @summary Read an attachment of the issue with the language model and propose the changes it justifies
+     * @request POST:/issues/sources/review
+     */
+    reviewIssueSource: (
+      data: {
+        handler: {
+          targetDepartmentId?: number;
+          targetIssueId?: number;
+        };
+        issueId: number;
+        attachmentId: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          summary: string;
+          highlights: string[];
+          changes: {
+            id: number;
+            kind:
+              | "note"
+              | "field"
+              | "checklistItem"
+              | "status"
+              | "assignee"
+              | "priority"
+              | "newIssue";
+            body?: string;
+            fieldId?: number;
+            name?: string;
+            from?: null | string;
+            value?: string;
+            optionIds?: number[];
+            text?: string;
+            assigneeId?: null | number;
+            due?: null | string;
+            statusId?: number;
+            priority?: "URGENT" | "HIGH" | "MEDIUM" | "LOW";
+            title?: string;
+          }[];
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/issues/sources/review`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Nothing is sent: the body goes in the composer, to edit and post with `postIssueMessage`.
+     *
+     * @tags issues
+     * @name DraftIssueReply
+     * @summary Draft a reply to the issue's requester with the language model
+     * @request POST:/issues/reply-draft
+     */
+    draftIssueReply: (
+      data: {
+        handler: {
+          targetDepartmentId?: number;
+          targetIssueId?: number;
+        };
+        issueId: number;
+        /** @maxLength 1000 */
+        instructions?: string;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          body: string;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/issues/reply-draft`,
         method: "POST",
         body: data,
         type: ContentType.Json,
@@ -11704,6 +11803,104 @@ export class Api<
         body: data,
         type: ContentType.Json,
         format: "json",
+        ...params,
+      }),
+  };
+  assistant = {
+    /**
+     * No description
+     *
+     * @tags assistant
+     * @name AskAssistant
+     * @summary Ask the assistant about my issues, my departments' week and the knowledge base
+     * @request POST:/assistant/ask
+     */
+    askAssistant: (
+      data: {
+        handler: {
+          targetOrganizationId: number;
+        };
+        /**
+         * @minLength 1
+         * @maxLength 2000
+         */
+        question: string;
+        /** @maxItems 50 */
+        history?: {
+          /** @maxLength 2000 */
+          question: string;
+          /** @maxLength 20000 */
+          answer: string;
+        }[];
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          answer: string;
+          links: {
+            key: string;
+            issueId: number;
+          }[];
+          sources: {
+            number: number;
+            id: number;
+            type: "ARTICLE" | "DOCUMENT" | "WEBSITE";
+            title: string;
+            departmentId: null | number;
+            folderId: null | number;
+            url: null | string;
+            snippets: {
+              headingPath: null | string;
+              text: string;
+            }[];
+          }[];
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/assistant/ask`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Events: `delta` `{ text }` for each piece of the answer, then `done` `{ answer, links, sources }` (as `askAssistant` answers) or `error` `{ reason }`.
+     *
+     * @tags assistant
+     * @name AskAssistantStream
+     * @summary Ask the assistant, with the answer streamed as Server-Sent Events
+     * @request POST:/assistant/ask/stream
+     */
+    askAssistantStream: (
+      data: {
+        handler: {
+          targetOrganizationId: number;
+        };
+        /**
+         * @minLength 1
+         * @maxLength 2000
+         */
+        question: string;
+        /** @maxItems 50 */
+        history?: {
+          /** @maxLength 2000 */
+          question: string;
+          /** @maxLength 20000 */
+          answer: string;
+        }[];
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<void, any>({
+        path: `/assistant/ask/stream`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
         ...params,
       }),
   };

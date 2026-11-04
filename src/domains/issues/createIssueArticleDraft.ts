@@ -1,13 +1,16 @@
+import { issueBrief } from "./issueBrief"
 import { issueHandlerSchema } from "./issues"
 import { messageSchema } from "$domains/issueStatuses/statuses"
 import { knowledgeArticleSchema } from "$domains/knowledge/schema"
 import { listedItemsWhere, toKnowledgeArticle, withAuthor } from "$domains/knowledge/items"
 import { JsonSchemaFastifyInstance } from "$types"
+import { AI_USAGE_OPERATION } from "$types/aiUsage"
 import { KNOWLEDGE_ITEM_TYPE } from "$types/knowledge"
 import { USER_ROLE } from "$types/roles"
 import { requireRole, resolveTargetDepartmentId } from "$utils/auth/securityHook"
 import { fail, ok } from "$utils/actionResult"
 import { appLinks } from "$utils/appLinks"
+import { LlmUnavailableError, generateJson, llmEnabled } from "$utils/llm"
 import service from "$utils/service"
 
 const issuesService = service("issues")
@@ -48,8 +51,44 @@ const articleContent = (issue: {
   return sections.join("\n\n")
 }
 
+const ARTICLE_SYSTEM_PROMPT = `You turn a solved support issue into a knowledge base article, so the next person with the same problem solves it alone.
+Write a how-to in Markdown: a short intro on the problem and its symptoms, then "## Cause" (if known), "## Solution" with numbered steps, and "## Notes" for caveats.
+Generalize: no customer names, no dates, no personal details, nothing from internal notes that shouldn't be shared with the whole team.
+Write in the language of the issue. The title names the problem or the task, as someone would search for it. Don't add a link to the issue: it is added after.`
+
+const ARTICLE_SCHEMA = {
+  type: "object",
+  properties: { title: { type: "string" }, content: { type: "string" } },
+  required: ["title", "content"],
+  additionalProperties: false,
+}
+
+/** Title and Markdown written by the language model; `null` when it's off or doesn't answer (the template is used). */
+const writtenArticle = async(departmentId: number, issueId: number, organizationId: number, authorId: number) => {
+  const brief = llmEnabled ? await issueBrief({ departmentId, issueId }) : null
+  if (!brief) {
+    return null
+  }
+  try {
+    const article = await generateJson<{ title: string, content: string }>({
+      system: ARTICLE_SYSTEM_PROMPT,
+      prompt: `${brief.text}
+
+Write the article.`,
+      usage: { organizationId, userId: authorId, operation: AI_USAGE_OPERATION.ARTICLE_DRAFT },
+    }, ARTICLE_SCHEMA)
+    return article.title.trim() && article.content.trim() ? { title: article.title.trim().slice(0, 255), content: article.content.trim() } : null
+  } catch (error) {
+    if (error instanceof LlmUnavailableError) {
+      return null
+    }
+    throw error
+  }
+}
+
 /**
- * A draft article in the issue's department space, written from the issue, so solving it once helps
+ * A draft article in the issue's department space, written from the issue by the language model (or from a
+ * template when it's off), so solving it once helps
  * the next time. One per issue: if there's already one, that one comes back (`created: false`).
  */
 export const createIssueArticleDraft = async({ departmentId, issueId, authorId }: { departmentId: number, issueId: number, authorId: number }) => {
@@ -76,13 +115,15 @@ export const createIssueArticleDraft = async({ departmentId, issueId, authorId }
     return ok({ article: toKnowledgeArticle({ ...existing, content: existing.content }), created: false })
   }
 
-  const content = articleContent({ ...issue, department: issue.department })
+  const link = `Written from issue [${issue.department.issuePrefix}-${issue.number}](${appLinks.issue(issue.id)}).`
+  const written = await writtenArticle(departmentId, issueId, issue.department.organizationId, authorId)
+  const content = written ? `${written.content}\n\n---\n\n${link}` : articleContent({ ...issue, department: issue.department })
   const { id } = await knowledgeItemsService.insert({
     organizationId: issue.department.organizationId,
     departmentId,
     folderId: null,
     type: KNOWLEDGE_ITEM_TYPE.ARTICLE,
-    title: issue.title,
+    title: written?.title ?? issue.title,
     authorId,
     content,
     isDraft: true,
