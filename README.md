@@ -119,7 +119,7 @@ Source review, the assistant, reply drafts and article drafts call the Claude Me
 pnpm claude-proxy   # http://localhost:8787, needs `claude` on the PATH and logged in
 ```
 
-`.env`: `LLM_PROVIDER=anthropic`, `ANTHROPIC_BASE_URL=http://localhost:8787`, `LLM_MODEL=claude-opus-5-5` (any model the CLI accepts). `LLM_PROVIDER=none` turns those features off: their routes answer 503, and article drafts fall back to the template. Embeddings stay `EMBEDDING_PROVIDER=fake` locally.
+`.env`: `LLM_PROVIDER=anthropic`, `ANTHROPIC_BASE_URL=http://localhost:8787`, `LLM_MODEL=claude-sonnet-5` (any model the CLI accepts). `LLM_PROVIDER=none` turns those features off: their routes answer 503, and article drafts fall back to the template. Embeddings stay `EMBEDDING_PROVIDER=fake` locally.
 
 ## Tests
 

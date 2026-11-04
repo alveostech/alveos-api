@@ -48,7 +48,7 @@ export const envSchema = z.object({
   // ANTHROPIC_BASE_URL — locally the `pnpm claude-proxy` script, which answers through the Claude Code CLI; "none" turns
   // those features off (they answer 503). No default, like EMBEDDING_PROVIDER
   LLM_PROVIDER: z.enum(["anthropic", "none"]),
-  LLM_MODEL: z.string().default("claude-opus-5-5"),
+  LLM_MODEL: z.string().default("claude-sonnet-5"),
   // unset: the SDK's default (the Claude API)
   ANTHROPIC_BASE_URL: z.url().optional(),
   // not needed by the local proxy

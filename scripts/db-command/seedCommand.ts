@@ -6,6 +6,7 @@ import { ORGANIZATION_USER_ROLE } from "$types/organizations"
 import { AVATAR_COLOR } from "$types/users"
 import { createDepartment } from "$domains/departments/createDepartment"
 import { CommandHandler } from "./config"
+import seedContentCommandHandler from "./seedContentCommand"
 
 // Small, consistent organizations to log into (every password is "password"). Not random: random
 // rows can't follow the rules that live in code, e.g. a department member belongs to the department's
@@ -139,6 +140,10 @@ const seedCommandHandler: CommandHandler = async() => {
   for (const organization of ORGANIZATIONS) {
     await seedOrganization(organization, userIds)
   }
+
+  // the base seed stops at the skeleton (users, organizations, departments and their memberships);
+  // seedContentCommand fills it with projects, issues, knowledge and AI usage
+  await seedContentCommandHandler()
 }
 
 export default seedCommandHandler
