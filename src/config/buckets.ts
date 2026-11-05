@@ -14,6 +14,12 @@ const bucketConfigs = {
     key: (issueId: number, fileId: string) => `${issueId}/${fileId}`,
     prefix: "attachments",
   },
+  assistantFiles: {
+    bucketName: env.ASSISTANT_FILES_BUCKET_NAME,
+    // fileId is a fresh UUID per upload; the resolved key is stored in AssistantFiles.s3Key
+    key: (organizationId: number, uploaderId: number, fileId: string) => `${organizationId}/${uploaderId}/${fileId}`,
+    prefix: "files",
+  },
 } satisfies Record<string, BucketConfigEntry>
 
 export default bucketConfigs

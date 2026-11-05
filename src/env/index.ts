@@ -24,6 +24,7 @@ export const envSchema = z.object({
   MINIO_ROOT_PASSWORD: z.string().optional(),
   KNOWLEDGE_BUCKET_NAME: z.string().default("knowledge-documents"),
   ISSUE_ATTACHMENTS_BUCKET_NAME: z.string().default("issue-attachments"),
+  ASSISTANT_FILES_BUCKET_NAME: z.string().default("assistant-files"),
   // Emails: links in them point to the frontend at APP_BASE_URL
   APP_BASE_URL: z.url(),
   // Public URL of this API: the OIDC issuer and the MCP resource are built on it

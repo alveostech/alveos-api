@@ -1,12 +1,42 @@
 import { knowledgeArticleSchema } from "./schema"
 import { MAX_ARTICLE_CONTENT_LENGTH, toKnowledgeArticle } from "./items"
-import { isInSpace, resolveSpace, spaceHandlerSchema, writeSpaceSecurity } from "./space"
+import { type KnowledgeSpace, isInSpace, resolveSpace, spaceHandlerSchema, writeSpaceSecurity } from "./space"
 import { JsonSchemaFastifyInstance } from "$types"
 import { KNOWLEDGE_ITEM_TYPE } from "$types/knowledge"
+import { fail, ok } from "$utils/actionResult"
 import service from "$utils/service"
 
 const knowledgeFoldersService = service("knowledgeFolders")
 const knowledgeItemsService = service("knowledgeItems")
+
+/** Writes an article in a space, in one of its folders or at its root; shared by the route and the assistant. */
+export const createKnowledgeArticle = async({ space, folderId, title, content, isDraft, author }: {
+  space: KnowledgeSpace
+  folderId: number | null
+  title: string
+  content: string
+  isDraft: boolean
+  author: { id: number, name: string } | null
+}) => {
+  if (folderId !== null) {
+    const folder = await knowledgeFoldersService.get(folderId)
+    if (!folder || !isInSpace(folder, space)) {
+      return fail(404, `Folder ${folderId} not found`)
+    }
+  }
+
+  const item = await knowledgeItemsService.insert({
+    ...space,
+    folderId,
+    type: KNOWLEDGE_ITEM_TYPE.ARTICLE,
+    title: title.trim(),
+    authorId: author?.id ?? null,
+    content,
+    isDraft,
+  })
+
+  return ok(toKnowledgeArticle({ ...item, content, author }))
+}
 
 export default (server: JsonSchemaFastifyInstance) => {
   server.route({
@@ -50,29 +80,19 @@ export default (server: JsonSchemaFastifyInstance) => {
         return reply.status(404).send({ message: "Knowledge space not found" })
       }
 
-      const folderId = req.body.folderId ?? null
-      const { content } = req.body
-      const title = req.body.title.trim()
-
-      if (folderId !== null) {
-        const folder = await knowledgeFoldersService.get(folderId)
-        if (!folder || !isInSpace(folder, space)) {
-          return reply.status(404).send({ message: `Folder ${folderId} not found` })
-        }
+      const result = await createKnowledgeArticle({
+        space,
+        folderId: req.body.folderId ?? null,
+        title: req.body.title,
+        content: req.body.content,
+        isDraft: req.body.isDraft ?? false,
+        author: req.user ? { id: req.user.id, name: req.user.name } : null,
+      })
+      if (result.error) {
+        return reply.status(result.error.status).send({ message: result.error.message })
       }
 
-      const author = req.user ? { id: req.user.id, name: req.user.name } : null
-      const item = await knowledgeItemsService.insert({
-        ...space,
-        folderId,
-        type: KNOWLEDGE_ITEM_TYPE.ARTICLE,
-        title,
-        authorId: author?.id ?? null,
-        content,
-        isDraft: req.body.isDraft ?? false,
-      })
-
-      return reply.send(toKnowledgeArticle({ ...item, content, author }))
+      return reply.send(result.data)
     },
   })
 }

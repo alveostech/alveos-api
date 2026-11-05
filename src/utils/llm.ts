@@ -18,25 +18,38 @@ const client = llmEnabled
   })
   : null
 
+/** An image the model sees with the prompt, as base64. */
+export type LlmImage = { mediaType: "image/png" | "image/jpeg" | "image/gif" | "image/webp", data: string }
+
 type LlmRequest = {
   system: string
   /** The user turn: the data to work on, then what to do with it. */
   prompt: string
+  /** Seen before the prompt, which can refer to them. */
+  images?: LlmImage[]
   usage: AiUsageContext
   maxTokens?: number
 }
 
-const complete = async({ system, prompt, usage, maxTokens = 16000 }: LlmRequest, schema?: Record<string, unknown>) => {
+const userContent = ({ prompt, images = [] }: LlmRequest): Anthropic.MessageParam["content"] => images.length === 0
+  ? prompt
+  : [
+    ...images.map(image => ({ type: "image" as const, source: { type: "base64" as const, media_type: image.mediaType, data: image.data } })),
+    { type: "text" as const, text: prompt },
+  ]
+
+const complete = async(request: LlmRequest, schema?: Record<string, unknown>) => {
   if (!client) {
     throw new LlmUnavailableError("The language model is turned off")
   }
+  const { system, usage, maxTokens = 16000 } = request
   let response: Anthropic.Message
   try {
     response = await client.messages.create({
       model: env.LLM_MODEL,
       max_tokens: maxTokens,
       system,
-      messages: [{ role: "user", content: prompt }],
+      messages: [{ role: "user", content: userContent(request) }],
       ...schema && { output_config: { format: { type: "json_schema", schema } } },
     })
   } catch (error) {
@@ -55,36 +68,6 @@ const complete = async({ system, prompt, usage, maxTokens = 16000 }: LlmRequest,
 export const generateText = (request: LlmRequest) => complete(request)
 
 /**
- * Like `generateText`, with each piece of text passed to `onText` as the model writes it. Resolves to the
- * whole text. `signal` stops the generation, e.g. when the person closes the page.
- */
-export const streamText = async({ system, prompt, usage, maxTokens = 16000 }: LlmRequest, onText: (delta: string) => void, signal?: AbortSignal) => {
-  if (!client) {
-    throw new LlmUnavailableError("The language model is turned off")
-  }
-  let response: Anthropic.Message
-  try {
-    const stream = client.messages.stream({
-      model: env.LLM_MODEL,
-      max_tokens: maxTokens,
-      system,
-      messages: [{ role: "user", content: prompt }],
-    }, { signal })
-    stream.on("text", onText)
-    response = await stream.finalMessage()
-  } catch (error) {
-    console.error("Language model stream failed", error)
-    throw new LlmUnavailableError("The language model didn't answer")
-  }
-  recordAiUsage(usage, { modelId: response.model, inputTokens: response.usage.input_tokens, outputTokens: response.usage.output_tokens })
-
-  if (response.stop_reason === "refusal") {
-    throw new LlmUnavailableError("The language model stopped early (refusal)")
-  }
-  return response.content.flatMap(block => block.type === "text" ? [block.text] : []).join("")
-}
-
-/**
  * An object matching `schema` (JSON Schema: every object with `required` and `additionalProperties: false`).
  * The shape is checked by the model's structured output, not here: callers still validate ids and values.
  */
@@ -94,5 +77,98 @@ export const generateJson = async<T>(request: LlmRequest, schema: Record<string,
     return JSON.parse(text) as T
   } catch {
     throw new LlmUnavailableError("The language model answered with invalid JSON")
+  }
+}
+
+/** A tool the model can call; `run` gets the input the model wrote, still to be validated. */
+export type LlmTool = {
+  definition: Anthropic.Tool
+  /** The text goes back to the model; `isError` tells it the call didn't work, so it can recover. */
+  run: (input: unknown) => Promise<{ content: string, isError?: boolean }>
+}
+
+// a question rarely needs more: past it, the model answers with what it found
+const DEFAULT_MAX_TOOL_ROUNDS = 8
+
+const runTool = async(tools: LlmTool[], block: Anthropic.ToolUseBlock): Promise<Anthropic.ToolResultBlockParam> => {
+  const tool = tools.find(({ definition }) => definition.name === block.name)
+  if (!tool) {
+    return { type: "tool_result", tool_use_id: block.id, content: `Unknown tool ${block.name}`, is_error: true }
+  }
+  try {
+    const { content, isError } = await tool.run(block.input)
+    return { type: "tool_result", tool_use_id: block.id, content, ...isError && { is_error: true } }
+  } catch (error) {
+    console.error(`Assistant tool ${block.name} failed`, error)
+    return { type: "tool_result", tool_use_id: block.id, content: "The tool failed: try another way or tell the person", is_error: true }
+  }
+}
+
+/**
+ * An answer with tools the model can call before it answers: each round's text goes to `onText` as
+ * it's written, `onToolCall` hears each call before it runs. Resolves to the whole text of every
+ * round. `signal` stops it, e.g. when the person closes the page. Usage is recorded for each round.
+ */
+export const streamTextWithTools = async(
+  request: LlmRequest & { tools: LlmTool[], maxRounds?: number },
+  { onText, onToolCall }: { onText: (delta: string) => void, onToolCall?: (name: string, input: unknown) => void },
+  signal?: AbortSignal,
+) => {
+  if (!client) {
+    throw new LlmUnavailableError("The language model is turned off")
+  }
+  const { system, usage, tools, maxTokens = 16000, maxRounds = DEFAULT_MAX_TOOL_ROUNDS } = request
+  const messages: Anthropic.MessageParam[] = [{ role: "user", content: userContent(request) }]
+  const texts: string[] = []
+
+  for (let round = 1; ; round++) {
+    // a new round's text starts a new paragraph of the answer
+    let started = false
+    let response: Anthropic.Message
+    try {
+      const stream = client.messages.stream({
+        model: env.LLM_MODEL,
+        max_tokens: maxTokens,
+        system,
+        messages,
+        tools: tools.map(({ definition }) => definition),
+        // the last round must answer
+        ...round >= maxRounds && { tool_choice: { type: "none" as const } },
+      }, { signal })
+      stream.on("text", delta => {
+        if (!started && texts.length > 0) {
+          onText("\n\n")
+        }
+        started = true
+        onText(delta)
+      })
+      response = await stream.finalMessage()
+    } catch (error) {
+      console.error("Language model stream failed", error)
+      throw new LlmUnavailableError("The language model didn't answer")
+    }
+    recordAiUsage(usage, { modelId: response.model, inputTokens: response.usage.input_tokens, outputTokens: response.usage.output_tokens })
+
+    if (response.stop_reason === "refusal") {
+      throw new LlmUnavailableError("The language model stopped early (refusal)")
+    }
+    // a tool input cut off here would run truncated
+    if (response.stop_reason === "max_tokens") {
+      throw new LlmUnavailableError("The language model stopped early (max_tokens)")
+    }
+    const text = response.content.flatMap(block => block.type === "text" ? [block.text] : []).join("")
+    if (text) {
+      texts.push(text)
+    }
+
+    const calls = response.content.filter((block): block is Anthropic.ToolUseBlock => block.type === "tool_use")
+    if (response.stop_reason !== "tool_use" || calls.length === 0) {
+      return texts.join("\n\n")
+    }
+
+    messages.push({ role: "assistant", content: response.content })
+    calls.forEach(call => onToolCall?.(call.name, call.input))
+    // all results in one message: splitting them discourages parallel calls
+    messages.push({ role: "user", content: await Promise.all(calls.map(call => runTool(tools, call))) })
   }
 }

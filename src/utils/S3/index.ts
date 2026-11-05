@@ -30,6 +30,9 @@ function S3<N extends BucketSlug>(
   return {
     bucket,
 
+    /** The object key the arguments resolve to, prefix included: what's stored to find the object again. */
+    key: resolveKey,
+
     getObject: async(...args: [...KeyArgs<N>, Parameters<typeof bucket.getObject>[1]?]) => {
       const options = args.length > config.key.length ? args.pop() as Parameters<typeof bucket.getObject>[1] : undefined
       return bucket.getObject(resolveKey(...args as unknown as KeyArgs<N>), options)

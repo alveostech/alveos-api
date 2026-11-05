@@ -1,29 +1,44 @@
+import { MAX_CONVERSATION_ACTIONS, conversationActionsSection } from "./actions"
+import { assistantActionSchema, type AssistantActionView } from "./actions/view"
+import { MAX_CONVERSATION_FILES, conversationFiles } from "./files"
+import { assistantTools } from "./tools"
 import { listDepartmentRecurringProblems } from "$domains/issues/listDepartmentRecurringProblems"
 import { ISSUE_WITH, toListItem } from "$domains/issues/issues"
 import { semanticSearchKnowledge } from "$domains/knowledge/semanticSearchKnowledge"
+import type { FromSchema } from "json-schema-to-ts"
+import type { UserSchema } from "$schemas/UsersTable"
 import { JsonSchemaFastifyInstance } from "$types"
 import { AI_USAGE_OPERATION } from "$types/aiUsage"
 import { ISSUE_STATUS_KIND } from "$types/issues"
 import { USER_ROLE } from "$types/roles"
 import { issueInReachOf, issueVisibleTo } from "$utils/auth/issueVisibility"
 import { requireRole } from "$utils/auth/securityHook"
-import { LlmUnavailableError, generateText } from "$utils/llm"
+import { ok } from "$utils/actionResult"
+import { LlmUnavailableError, streamTextWithTools } from "$utils/llm"
 import service from "$utils/service"
+import { messageSchema } from "$domains/issueStatuses/statuses"
 
 const issuesService = service("issues")
 const departmentsService = service("departments")
-const usersService = service("users")
+const organizationsService = service("organizations")
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000
 const MAX_ISSUES_PER_LIST = 40
 const MAX_KNOWLEDGE_ITEMS = 5
 
 const SYSTEM_PROMPT = `You are Alvy, the assistant inside Alveos, a platform where support and operations teams handle issues and keep a knowledge base.
-Answer the person's question using only the data in the prompt: their issues, their departments' week, recurring problems and knowledge base passages.
+Answer the person's question using only the data in the prompt: their issues, their departments' week, recurring problems, knowledge base passages and the files they shared.
 - Be concise and practical: lead with what needs attention, then the details. Markdown, short lists, no tables.
 - When you use a knowledge base passage, cite its item number in square brackets, e.g. [2]: the app shows those passages under the answer.
 - Refer to issues by their key (e.g. SUP-12) and title, exactly as listed: the app turns keys into links.
 - An issue is overdue when its due date is past; its SLA is breached when "SLA due" is past and it isn't paused.
+- The files they shared come with their text, or as images: when the question is about a file, answer from it, and name the file you draw on.
+- You have tools: look things up (the knowledge base, an issue, a department's options) when the prompt doesn't have what you need.
+- You can also propose actions: creating or updating issues, writing an article draft, updating an article, adding a shared document to the knowledge base.
+  Propose only what the person asks for or clearly wants (e.g. "open tickets for these problems"); when unsure, ask first.
+  Nothing happens until the person confirms it in the app, which shows each proposal with all its details under your answer:
+  say in a line what you proposed and why, without repeating its details, and never that it's done.
+  A proposal refused for permissions can't be done by this person: say so, don't retry it.
 - If the data doesn't answer the question, say so plainly and suggest where to look. Never invent issues, people or numbers.
 - The question may follow up on earlier exchanges of the same conversation: read it in their light.
 - Answer in the language of the question.`
@@ -50,10 +65,14 @@ const MAX_HISTORY = 6
 type IssueLink = { key: string, issueId: number }
 
 export type AskAssistantInput = {
-  userId: number
+  user: UserSchema
   organizationId: number
   question: string
   history?: AssistantExchange[]
+  /** Every file shared in the conversation so far, the question's own included. */
+  fileIds?: number[]
+  /** Every action Alvy proposed in the conversation so far, so a follow-up knows how they stand. */
+  actionIds?: number[]
 }
 
 /**
@@ -61,7 +80,13 @@ export type AskAssistantInput = {
  * their departments' issues of the last week, recurring problems and the knowledge base. The request for
  * the model, plus the issue links and knowledge sources that go with the answer.
  */
-export const assistantContext = async({ userId, organizationId, question, history = [] }: AskAssistantInput) => {
+export const assistantContext = async({ user, organizationId, question, history = [], fileIds = [], actionIds = [] }: AskAssistantInput) => {
+  const userId = user.id
+  const files = await conversationFiles({ userId, organizationId, fileIds })
+  if (files.error) {
+    return files
+  }
+
   const now = new Date()
   const departments = await departmentsService.list({
     where: { organizationId, departmentUsers: { organizationUser: { userId, blocked: false } } },
@@ -70,8 +95,9 @@ export const assistantContext = async({ userId, organizationId, question, histor
   const departmentIds = departments.map(({ id }) => id)
   const inOrganization = { department: { organizationId } }
 
-  const [user, mine, week, recurring, knowledge] = await Promise.all([
-    usersService.getOrFail(userId),
+  const [organization, earlierActions, mine, week, recurring, knowledge] = await Promise.all([
+    organizationsService.getOrFail(organizationId),
+    conversationActionsSection({ user, organizationId }, actionIds),
     issuesService.list({
       where: { assigneeId: userId, ...inOrganization, status: { kind: { ne: ISSUE_STATUS_KIND.DONE } }, AND: [issueInReachOf(userId)] },
       with: ISSUE_WITH,
@@ -120,11 +146,13 @@ export const assistantContext = async({ userId, organizationId, question, histor
 
   const prompt = [
     `Person: ${user.name}. Now: ${now.toISOString().slice(0, 16).replace("T", " ")} UTC.`,
-    `Their departments: ${departments.map(({ name }) => name).join(", ") || "none"}.`,
+    `Organization: ${organization.name}. Their departments: ${departments.map(({ id, name }) => `${name} (id ${id})`).join(", ") || "none"}.`,
     `# Open issues assigned to them (${mineItems.length})\n${mineItems.map(issueLine).join("\n") || "(none)"}`,
     `# Their departments' issues opened in the last 7 days (${weekItems.length}, ${closedThisWeek} already closed)\n${weekItems.map(issueLine).join("\n") || "(none)"}`,
     `# Recurring problems this week\n${recurringLines.join("\n") || "(none)"}`,
     `# Knowledge base passages for the question\n${passages.join("\n\n") || "(none found)"}`,
+    files.data.section,
+    earlierActions,
     history.length > 0
       ? `# Earlier in this conversation\n${history.slice(-MAX_HISTORY).map(exchange => `**Question:** ${exchange.question}\n\n**Your answer:** ${exchange.answer}`).join("\n\n---\n\n")}`
       : null,
@@ -135,23 +163,56 @@ export const assistantContext = async({ userId, organizationId, question, histor
   for (const issue of [...mineItems, ...weekItems]) {
     links.set(issue.key, { key: issue.key, issueId: issue.id })
   }
-  return {
+  return ok({
     request: {
       system: SYSTEM_PROMPT,
       prompt,
+      images: files.data.images,
       usage: { organizationId, userId, operation: AI_USAGE_OPERATION.ASSISTANT },
-      maxTokens: 4000,
+      // room for tool calls (an article's content) besides the answer
+      maxTokens: 16000,
     },
     links: [...links.values()],
     sources,
-  }
+  })
 }
 
-/** Alvy's whole answer to a question, with the issue links and knowledge sources that go with it. */
+type AssistantContext = NonNullable<Awaited<ReturnType<typeof assistantContext>>["data"]>
+
+/** What hears Alvy's answer as it's made: its text, each tool it calls, each action it proposes. */
+export type AnswerHandlers = {
+  onText?: (delta: string) => void
+  onToolCall?: (name: string) => void
+  onAction?: (action: AssistantActionView) => void
+}
+
+/**
+ * Alvy's whole answer from its context, looking things up and proposing actions as it goes, with the
+ * issue links, knowledge sources and proposed actions that go with it.
+ */
+export const answerFrom = async(
+  { request, links, sources }: AssistantContext,
+  { user, organizationId }: Pick<AskAssistantInput, "user" | "organizationId">,
+  { onText = () => {}, onToolCall, onAction }: AnswerHandlers = {},
+  signal?: AbortSignal,
+) => {
+  const actions: AssistantActionView[] = []
+  const tools = await assistantTools({
+    user,
+    organizationId,
+    onAction: action => {
+      actions.push(action)
+      onAction?.(action)
+    },
+  })
+  const answer = await streamTextWithTools({ ...request, tools }, { onText, onToolCall: name => onToolCall?.(name) }, signal)
+  return { answer: answer.trim(), links, sources, actions }
+}
+
+/** Alvy's whole answer to a question, at once. */
 export const askAssistant = async(input: AskAssistantInput) => {
-  const { request, links, sources } = await assistantContext(input)
-  const answer = await generateText(request)
-  return { answer: answer.trim(), links, sources }
+  const context = await assistantContext(input)
+  return context.error ? context : ok(await answerFrom(context.data, input))
 }
 
 /** The body of both `askAssistant` and `askAssistantStream`. */
@@ -178,9 +239,30 @@ export const ASK_ASSISTANT_BODY = {
         additionalProperties: false,
       },
     },
+    // ids from `createAssistantFile`, uploaded and confirmed: every file of the conversation, not only the question's
+    fileIds: { type: "array", maxItems: MAX_CONVERSATION_FILES, items: { type: "number" } },
+    // the ids of the actions proposed in the conversation so far
+    actionIds: { type: "array", maxItems: MAX_CONVERSATION_ACTIONS, items: { type: "number" } },
   },
   required: ["handler", "question"],
 } as const
+
+type AskAssistantBody = FromSchema<typeof ASK_ASSISTANT_BODY>
+
+/** A route's request as `askAssistant`'s input; both routes require a member, so there's always a user. */
+export const askAssistantInput = (user: UserSchema | null, body: AskAssistantBody): AskAssistantInput => {
+  if (!user) {
+    throw new Error("The assistant routes require a signed-in user")
+  }
+  return {
+    user,
+    organizationId: body.handler.targetOrganizationId,
+    question: body.question,
+    history: body.history,
+    fileIds: body.fileIds,
+    actionIds: body.actionIds,
+  }
+}
 
 export default (server: JsonSchemaFastifyInstance) => {
   server.route({
@@ -231,27 +313,29 @@ export default (server: JsonSchemaFastifyInstance) => {
                 required: ["number", "id", "type", "title", "departmentId", "folderId", "url", "snippets"],
               },
             },
+            // proposed while answering: each waits for the person to confirm it (`confirmAssistantAction`)
+            actions: { type: "array", items: assistantActionSchema },
           },
-          required: ["answer", "links", "sources"],
+          required: ["answer", "links", "sources", "actions"],
         },
-        503: {
-          type: "object",
-          properties: { message: { type: "string" } },
-          required: ["message"],
-        },
+        404: messageSchema,
+        503: messageSchema,
       },
     },
     handler: async(req, reply) => {
       let result: Awaited<ReturnType<typeof askAssistant>>
       try {
-        result = await askAssistant({ userId: req.user?.id ?? 0, organizationId: req.body.handler.targetOrganizationId, question: req.body.question, history: req.body.history })
+        result = await askAssistant(askAssistantInput(req.user, req.body))
       } catch (error) {
         if (error instanceof LlmUnavailableError) {
           return reply.status(503).send({ message: error.message })
         }
         throw error
       }
-      return reply.send(result)
+      if (result.error) {
+        return reply.status(result.error.status).send({ message: result.error.message })
+      }
+      return reply.send(result.data)
     },
   })
 }

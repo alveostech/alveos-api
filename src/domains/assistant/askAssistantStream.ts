@@ -1,12 +1,14 @@
-import { ASK_ASSISTANT_BODY, assistantContext } from "./askAssistant"
+import { ASK_ASSISTANT_BODY, answerFrom, askAssistantInput, assistantContext } from "./askAssistant"
 import { JsonSchemaFastifyInstance } from "$types"
 import { USER_ROLE } from "$types/roles"
 import { requireRole } from "$utils/auth/securityHook"
-import { LlmUnavailableError, streamText } from "$utils/llm"
+import { messageSchema } from "$domains/issueStatuses/statuses"
+import { LlmUnavailableError } from "$utils/llm"
 
 /**
  * `askAssistant`, answered as it's written: Server-Sent Events, `delta` ({ text }) for each piece of the
- * answer, then `done` ({ answer, links, sources }) or `error` ({ reason: "unavailable" | "failed" }).
+ * answer, `tool` ({ name }) as Alvy looks something up, `action` (an assistantActionSchema) as it proposes
+ * one, then `done` ({ answer, links, sources, actions }) or `error` ({ reason: "unavailable" | "failed" }).
  */
 export default (server: JsonSchemaFastifyInstance) => {
   server.route({
@@ -17,17 +19,19 @@ export default (server: JsonSchemaFastifyInstance) => {
       tags: ["assistant"],
       operationId: "askAssistantStream",
       summary: "Ask the assistant, with the answer streamed as Server-Sent Events",
-      description: "Events: `delta` `{ text }` for each piece of the answer, then `done` `{ answer, links, sources }` (as `askAssistant` answers) or `error` `{ reason }`.",
+      description: "Events: `delta` `{ text }` for each piece of the answer, `tool` `{ name }` for each look-up, `action` (an `assistantActionSchema`) for each proposed action, "
+        + "then `done` `{ answer, links, sources, actions }` (as `askAssistant` answers) or `error` `{ reason }`.",
       body: ASK_ASSISTANT_BODY,
+      // only before the stream starts: a file that isn't the person's
+      response: { 404: messageSchema },
     },
     handler: async(req, reply) => {
-      const input = {
-        userId: req.user?.id ?? 0,
-        organizationId: req.body.handler.targetOrganizationId,
-        question: req.body.question,
-        history: req.body.history,
+      const input = askAssistantInput(req.user, req.body)
+      const result = await assistantContext(input)
+      if (result.error) {
+        return reply.status(result.error.status).send({ message: result.error.message })
       }
-      const context = await assistantContext(input)
+      const context = result.data
 
       // written by hand from here: keep the headers the hooks set (CORS, session cookie)
       reply.hijack()
@@ -48,8 +52,12 @@ export default (server: JsonSchemaFastifyInstance) => {
       reply.raw.on("close", () => aborted.abort())
 
       try {
-        const answer = await streamText(context.request, text => send("delta", { text }), aborted.signal)
-        send("done", { answer: answer.trim(), links: context.links, sources: context.sources })
+        const answer = await answerFrom(context, input, {
+          onText: text => send("delta", { text }),
+          onToolCall: name => send("tool", { name }),
+          onAction: action => send("action", action),
+        }, aborted.signal)
+        send("done", answer)
       } catch (error) {
         if (!aborted.signal.aborted) {
           console.error("Assistant stream failed", error)

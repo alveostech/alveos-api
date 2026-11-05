@@ -1949,6 +1949,74 @@ export interface OauthRedirectSchema {
   redirectTo: string;
 }
 
+export interface AssistantFileSchema {
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  id: number;
+  /** @maxLength 255 */
+  fileName: string;
+  /** @maxLength 255 */
+  mimeType: string;
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  size: number;
+  status: "PENDING" | "READY";
+  creationTimestamp: any;
+}
+
+export interface AssistantActionSchema {
+  id: number;
+  type:
+    | "CREATE_ISSUE"
+    | "UPDATE_ISSUE"
+    | "CREATE_ARTICLE_DRAFT"
+    | "UPDATE_ARTICLE"
+    | "SAVE_FILE_TO_KNOWLEDGE";
+  status: "PROPOSED" | "DONE" | "FAILED" | "DISMISSED";
+  preview: {
+    department?: string;
+    space?: string;
+    issueType?: string;
+    key?: string;
+    title?: string;
+    description?: string;
+    content?: string;
+    priority?: string;
+    assignee?: string | null;
+    due?: string | null;
+    labels?: string[];
+    changes?: {
+      field: "status" | "priority" | "assignee" | "due" | "labels";
+      from: string | null;
+      to: string | null;
+    }[];
+    before?: {
+      title: string;
+      content: string;
+    };
+    fileName?: string;
+  };
+  outcome:
+    | {
+        kind: "issue";
+        issueId: number;
+        key: string;
+      }
+    | {
+        kind: "knowledgeItem";
+        itemId: number;
+        departmentId: number | null;
+        folderId: number | null;
+        title: string;
+      }
+    | null;
+  error: string | null;
+}
+
 import type {
   AxiosInstance,
   AxiosRequestConfig,
@@ -11832,6 +11900,10 @@ export class Api<
           /** @maxLength 20000 */
           answer: string;
         }[];
+        /** @maxItems 10 */
+        fileIds?: number[];
+        /** @maxItems 50 */
+        actionIds?: number[];
       },
       params: RequestParams = {},
     ) =>
@@ -11855,6 +11927,54 @@ export class Api<
               text: string;
             }[];
           }[];
+          actions: {
+            id: number;
+            type:
+              | "CREATE_ISSUE"
+              | "UPDATE_ISSUE"
+              | "CREATE_ARTICLE_DRAFT"
+              | "UPDATE_ARTICLE"
+              | "SAVE_FILE_TO_KNOWLEDGE";
+            status: "PROPOSED" | "DONE" | "FAILED" | "DISMISSED";
+            preview: {
+              department?: string;
+              space?: string;
+              issueType?: string;
+              key?: string;
+              title?: string;
+              description?: string;
+              content?: string;
+              priority?: string;
+              assignee?: null | string;
+              due?: null | string;
+              labels?: string[];
+              changes?: {
+                field: "status" | "priority" | "assignee" | "due" | "labels";
+                from: null | string;
+                to: null | string;
+              }[];
+              before?: {
+                title: string;
+                content: string;
+              };
+              fileName?: string;
+            };
+            outcome:
+              | {
+                  kind: "issue";
+                  issueId: number;
+                  key: string;
+                }
+              | {
+                  kind: "knowledgeItem";
+                  itemId: number;
+                  departmentId: number | null;
+                  folderId: number | null;
+                  title: string;
+                }
+              | null;
+            error: null | string;
+          }[];
         },
         {
           message: string;
@@ -11869,7 +11989,7 @@ export class Api<
       }),
 
     /**
-     * @description Events: `delta` `{ text }` for each piece of the answer, then `done` `{ answer, links, sources }` (as `askAssistant` answers) or `error` `{ reason }`.
+     * @description Events: `delta` `{ text }` for each piece of the answer, `tool` `{ name }` for each look-up, `action` (an `assistantActionSchema`) for each proposed action, then `done` `{ answer, links, sources, actions }` (as `askAssistant` answers) or `error` `{ reason }`.
      *
      * @tags assistant
      * @name AskAssistantStream
@@ -11893,14 +12013,296 @@ export class Api<
           /** @maxLength 20000 */
           answer: string;
         }[];
+        /** @maxItems 10 */
+        fileIds?: number[];
+        /** @maxItems 50 */
+        actionIds?: number[];
       },
       params: RequestParams = {},
     ) =>
-      this.request<void, any>({
+      this.request<
+        any,
+        {
+          message: string;
+        }
+      >({
         path: `/assistant/ask/stream`,
         method: "POST",
         body: data,
         type: ContentType.Json,
+        ...params,
+      }),
+
+    /**
+     * @description PUT the file to `uploadUrl` with the same `Content-Type`, call `confirmAssistantFileUpload`, then send its id in `fileIds` with a question.
+     *
+     * @tags assistant
+     * @name CreateAssistantFile
+     * @summary Create a pending file for the assistant to read and get the URL to upload it to
+     * @request POST:/assistant/files/create
+     */
+    createAssistantFile: (
+      data: {
+        handler: {
+          targetOrganizationId: number;
+        };
+        /**
+         * @maxLength 255
+         * @pattern \S
+         */
+        fileName: string;
+        mimeType:
+          | "application/pdf"
+          | "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+          | "text/plain"
+          | "text/markdown"
+          | "image/png"
+          | "image/jpeg"
+          | "image/gif"
+          | "image/webp";
+        /**
+         * @min 1
+         * @max 26214400
+         */
+        size: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          file: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            fileName: string;
+            /** @maxLength 255 */
+            mimeType: string;
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            size: number;
+            status: "PENDING" | "READY";
+            creationTimestamp: any;
+          };
+          uploadUrl: string;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/assistant/files/create`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags assistant
+     * @name ConfirmAssistantFileUpload
+     * @summary Mark a file for the assistant as ready once it has been uploaded
+     * @request POST:/assistant/files/confirm-upload
+     */
+    confirmAssistantFileUpload: (
+      data: {
+        handler: {
+          targetOrganizationId: number;
+        };
+        fileId: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          id: number;
+          /** @maxLength 255 */
+          fileName: string;
+          /** @maxLength 255 */
+          mimeType: string;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          size: number;
+          status: "PENDING" | "READY";
+          creationTimestamp: any;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/assistant/files/confirm-upload`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags assistant
+     * @name ConfirmAssistantAction
+     * @summary Do an action the assistant proposed, as the person is now: their permissions are checked again
+     * @request POST:/assistant/actions/confirm
+     */
+    confirmAssistantAction: (
+      data: {
+        handler: {
+          targetOrganizationId: number;
+        };
+        actionId: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          id: number;
+          type:
+            | "CREATE_ISSUE"
+            | "UPDATE_ISSUE"
+            | "CREATE_ARTICLE_DRAFT"
+            | "UPDATE_ARTICLE"
+            | "SAVE_FILE_TO_KNOWLEDGE";
+          status: "PROPOSED" | "DONE" | "FAILED" | "DISMISSED";
+          preview: {
+            department?: string;
+            space?: string;
+            issueType?: string;
+            key?: string;
+            title?: string;
+            description?: string;
+            content?: string;
+            priority?: string;
+            assignee?: null | string;
+            due?: null | string;
+            labels?: string[];
+            changes?: {
+              field: "status" | "priority" | "assignee" | "due" | "labels";
+              from: null | string;
+              to: null | string;
+            }[];
+            before?: {
+              title: string;
+              content: string;
+            };
+            fileName?: string;
+          };
+          outcome:
+            | {
+                kind: "issue";
+                issueId: number;
+                key: string;
+              }
+            | {
+                kind: "knowledgeItem";
+                itemId: number;
+                departmentId: number | null;
+                folderId: number | null;
+                title: string;
+              }
+            | null;
+          error: null | string;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/assistant/actions/confirm`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags assistant
+     * @name DismissAssistantAction
+     * @summary Dismiss an action the assistant proposed: it will never happen
+     * @request POST:/assistant/actions/dismiss
+     */
+    dismissAssistantAction: (
+      data: {
+        handler: {
+          targetOrganizationId: number;
+        };
+        actionId: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          id: number;
+          type:
+            | "CREATE_ISSUE"
+            | "UPDATE_ISSUE"
+            | "CREATE_ARTICLE_DRAFT"
+            | "UPDATE_ARTICLE"
+            | "SAVE_FILE_TO_KNOWLEDGE";
+          status: "PROPOSED" | "DONE" | "FAILED" | "DISMISSED";
+          preview: {
+            department?: string;
+            space?: string;
+            issueType?: string;
+            key?: string;
+            title?: string;
+            description?: string;
+            content?: string;
+            priority?: string;
+            assignee?: null | string;
+            due?: null | string;
+            labels?: string[];
+            changes?: {
+              field: "status" | "priority" | "assignee" | "due" | "labels";
+              from: null | string;
+              to: null | string;
+            }[];
+            before?: {
+              title: string;
+              content: string;
+            };
+            fileName?: string;
+          };
+          outcome:
+            | {
+                kind: "issue";
+                issueId: number;
+                key: string;
+              }
+            | {
+                kind: "knowledgeItem";
+                itemId: number;
+                departmentId: number | null;
+                folderId: number | null;
+                title: string;
+              }
+            | null;
+          error: null | string;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/assistant/actions/dismiss`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
         ...params,
       }),
   };

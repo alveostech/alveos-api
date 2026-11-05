@@ -400,6 +400,30 @@ const relations = defineRelations(schemas, r => ({
       alias: "issueViewOwner",
     }),
   },
+  assistantFilesTable: {
+    organization: r.one.organizationsTable({
+      from: r.assistantFilesTable.organizationId,
+      to: r.organizationsTable.id,
+      optional: false,
+    }),
+    uploader: r.one.usersTable({
+      from: r.assistantFilesTable.uploaderId,
+      to: r.usersTable.id,
+      optional: false,
+    }),
+  },
+  assistantActionsTable: {
+    organization: r.one.organizationsTable({
+      from: r.assistantActionsTable.organizationId,
+      to: r.organizationsTable.id,
+      optional: false,
+    }),
+    user: r.one.usersTable({
+      from: r.assistantActionsTable.userId,
+      to: r.usersTable.id,
+      optional: false,
+    }),
+  },
 }))
 
 export default relations

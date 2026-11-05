@@ -1,0 +1,1 @@
+ALTER TABLE "AssistantActions" ADD COLUMN "preview" jsonb NOT NULL;
