@@ -20,14 +20,34 @@ const boss = new PgBoss({
   max: 4,
 })
 
+/**
+ * A queue of one-off jobs, each sent with `enqueue` and its data: what a job does, and how many times
+ * a failed one is retried (with growing delays). `run` hears whether this attempt is the last.
+ */
+export type QueueJob<Data extends object> = {
+  name: string
+  retryLimit: number
+  run: (data: Data, attempt: { last: boolean }) => Promise<void>
+}
+
 boss.on("error", (error: unknown) => console.error("Scheduled jobs error", error))
 
 /**
- * Starts pg-boss and schedules `jobs`. Every API instance works them, but a cron occurrence makes a
- * single job, so each run happens once; a failed run is retried by pg-boss.
+ * Starts pg-boss, works `queues` and schedules `jobs`. Every API instance works them, but a cron
+ * occurrence (or a sent job) makes a single job, so each run happens once; a failed run is retried by pg-boss.
  */
-export const startJobs = async(jobs: ScheduledJob[]) => {
+export const startJobs = async(jobs: ScheduledJob[], queues: QueueJob<never>[]) => {
   await boss.start()
+  for (const queue of queues) {
+    if (!await boss.getQueue(queue.name)) {
+      await boss.createQueue(queue.name)
+    }
+    await boss.work<never>(queue.name, async jobs => {
+      for (const job of jobs) {
+        await queue.run(job.data, { last: job.retryCount >= queue.retryLimit })
+      }
+    })
+  }
   for (const job of jobs) {
     if (!await boss.getQueue(job.name)) {
       await boss.createQueue(job.name)
@@ -36,6 +56,11 @@ export const startJobs = async(jobs: ScheduledJob[]) => {
     await boss.schedule(job.name, job.cron, null, { tz: env.JOBS_TIMEZONE, missed: "once" })
     await boss.work(job.name, () => job.run())
   }
+}
+
+/** Sends a job to `queue`, for whichever API instance works it first. Throws when pg-boss didn't start. */
+export const enqueue = async<Data extends object>(queue: QueueJob<Data>, data: Data) => {
+  await boss.send(queue.name, data, { retryLimit: queue.retryLimit, retryDelay: 30, retryBackoff: true })
 }
 
 /** Today in `JOBS_TIMEZONE`, YYYY-MM-DD, like the due dates. */

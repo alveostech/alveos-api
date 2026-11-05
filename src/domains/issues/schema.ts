@@ -13,6 +13,7 @@ import { departmentsTable } from "$schemas/DepartmentsTable"
 import { projectsTable } from "$schemas/ProjectsTable"
 import { usersTable } from "$schemas/UsersTable"
 import { ISSUE_SLA_TARGET } from "$types/issues"
+import { issueSourceSchema } from "./sourceViews"
 import { selectSchema, zodToJsonSchema } from "$utils/drizzle/jsonSchema"
 import { z } from "zod"
 
@@ -179,6 +180,8 @@ export const issueDetailSchema = zodToJsonSchema(
     projectMembersOutside: z.number(),
     // people outside the department who can see it
     sharedWithPeople: z.array(personSchema),
+    // the file of each source, for the events and notes their reviews wrote (`sourceId`); listIssueSources has the rest
+    sourceFiles: z.array(z.object({ id: z.number(), fileName: z.string() })),
     // where it stands against both SLA targets, in minutes of the 24/7 clock; null when its type has no SLA
     slaDetail: z.object({
       firstResponse: z.object({ targetMinutes: z.number(), metInMinutes: z.number().nullable() }),
@@ -210,4 +213,5 @@ export const schemas = [
   mySharedIssueSchema,
   issueTransferTargetSchema,
   issueDetailSchema,
+  issueSourceSchema,
 ]

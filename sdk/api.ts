@@ -689,6 +689,7 @@ export interface IssueEventSchema {
     | "DEPARTMENT_CHANGED"
     | "PROJECT_CHANGED";
   payload: Partial<Record<string, any>>;
+  sourceId: number | null;
   creationTimestamp: any;
   actor: {
     /**
@@ -736,6 +737,7 @@ export interface IssueMessageSchema {
   id: number;
   body: string;
   internal: boolean;
+  sourceId: number | null;
   creationTimestamp: any;
   author: {
     /**
@@ -1293,6 +1295,7 @@ export interface IssueDetailSchema {
       | "DEPARTMENT_CHANGED"
       | "PROJECT_CHANGED";
     payload: Partial<Record<string, any>>;
+    sourceId: number | null;
     creationTimestamp: any;
     actor: {
       /**
@@ -1321,6 +1324,7 @@ export interface IssueDetailSchema {
     id: number;
     body: string;
     internal: boolean;
+    sourceId: number | null;
     creationTimestamp: any;
     author: {
       /**
@@ -1432,6 +1436,10 @@ export interface IssueDetailSchema {
       | "SKY"
       | "PURPLE";
   }[];
+  sourceFiles: {
+    id: number;
+    fileName: string;
+  }[];
   slaDetail: {
     firstResponse: {
       targetMinutes: number;
@@ -1511,6 +1519,153 @@ export interface IssueDetailSchema {
       name: string;
     }[];
   };
+}
+
+export interface IssueSourceSchema {
+  id: number;
+  issueId: number;
+  attachmentId: number;
+  fileName: string;
+  mimeType: string;
+  uploader: {
+    id: number;
+    name: string;
+  } | null;
+  status: "PROCESSING" | "TO_REVIEW" | "PROCESSED" | "FAILED";
+  failure: "UNSUPPORTED" | "UNAVAILABLE" | "FAILED" | null;
+  review: {
+    summary: string;
+    highlights: string[];
+    changes: {
+      id: number;
+      kind:
+        | "note"
+        | "field"
+        | "checklistItem"
+        | "status"
+        | "assignee"
+        | "priority"
+        | "newIssue";
+      /**
+       * @minLength 1
+       * @maxLength 20000
+       */
+      body?: string;
+      fieldId?: number;
+      name?: string;
+      from?: string | null;
+      value?: string;
+      /** @maxItems 100 */
+      optionIds?: number[];
+      /**
+       * @minLength 1
+       * @maxLength 500
+       */
+      text?: string;
+      assigneeId?: number | null;
+      /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+      due?: string | null;
+      reminder?: boolean;
+      statusId?: number;
+      priority?: "URGENT" | "HIGH" | "MEDIUM" | "LOW";
+      /**
+       * @minLength 1
+       * @maxLength 255
+       */
+      title?: string;
+    }[];
+  } | null;
+  draft:
+    | {
+        change: {
+          id: number;
+          kind:
+            | "note"
+            | "field"
+            | "checklistItem"
+            | "status"
+            | "assignee"
+            | "priority"
+            | "newIssue";
+          /**
+           * @minLength 1
+           * @maxLength 20000
+           */
+          body?: string;
+          fieldId?: number;
+          name?: string;
+          from?: string | null;
+          value?: string;
+          /** @maxItems 100 */
+          optionIds?: number[];
+          /**
+           * @minLength 1
+           * @maxLength 500
+           */
+          text?: string;
+          assigneeId?: number | null;
+          /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+          due?: string | null;
+          reminder?: boolean;
+          statusId?: number;
+          priority?: "URGENT" | "HIGH" | "MEDIUM" | "LOW";
+          /**
+           * @minLength 1
+           * @maxLength 255
+           */
+          title?: string;
+        };
+        accepted: boolean;
+      }[]
+    | null;
+  appliedChanges:
+    | {
+        id: number;
+        kind:
+          | "note"
+          | "field"
+          | "checklistItem"
+          | "status"
+          | "assignee"
+          | "priority"
+          | "newIssue";
+        /**
+         * @minLength 1
+         * @maxLength 20000
+         */
+        body?: string;
+        fieldId?: number;
+        name?: string;
+        from?: string | null;
+        value?: string;
+        /** @maxItems 100 */
+        optionIds?: number[];
+        /**
+         * @minLength 1
+         * @maxLength 500
+         */
+        text?: string;
+        assigneeId?: number | null;
+        /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+        due?: string | null;
+        reminder?: boolean;
+        statusId?: number;
+        priority?: "URGENT" | "HIGH" | "MEDIUM" | "LOW";
+        /**
+         * @minLength 1
+         * @maxLength 255
+         */
+        title?: string;
+      }[]
+    | null;
+  processedBy: {
+    id: number;
+    name: string;
+  } | null;
+  /** @format date-time */
+  processedTimestamp: string | null;
+  /** @format date-time */
+  creationTimestamp: string;
 }
 
 export interface ProjectSummarySchema {
@@ -6174,6 +6329,7 @@ export class Api<
               | "DEPARTMENT_CHANGED"
               | "PROJECT_CHANGED";
             payload: Partial<Record<string, any>>;
+            sourceId: number | null;
             creationTimestamp: any;
             actor: {
               /**
@@ -6202,6 +6358,7 @@ export class Api<
             id: number;
             body: string;
             internal: boolean;
+            sourceId: number | null;
             creationTimestamp: any;
             author: {
               /**
@@ -6312,6 +6469,10 @@ export class Api<
               | "ORANGE"
               | "SKY"
               | "PURPLE";
+          }[];
+          sourceFiles: {
+            id: number;
+            fileName: string;
           }[];
           slaDetail: {
             firstResponse: {
@@ -6766,6 +6927,7 @@ export class Api<
           id: number;
           body: string;
           internal: boolean;
+          sourceId: number | null;
           creationTimestamp: any;
           author: {
             /**
@@ -6934,65 +7096,6 @@ export class Api<
       }),
 
     /**
-     * @description Nothing is changed: the caller applies the changes it accepts with the usual routes. PDF, Word, text and Markdown files.
-     *
-     * @tags issues
-     * @name ReviewIssueSource
-     * @summary Read an attachment of the issue with the language model and propose the changes it justifies
-     * @request POST:/issues/sources/review
-     */
-    reviewIssueSource: (
-      data: {
-        handler: {
-          targetDepartmentId?: number;
-          targetIssueId?: number;
-        };
-        issueId: number;
-        attachmentId: number;
-      },
-      params: RequestParams = {},
-    ) =>
-      this.request<
-        {
-          summary: string;
-          highlights: string[];
-          changes: {
-            id: number;
-            kind:
-              | "note"
-              | "field"
-              | "checklistItem"
-              | "status"
-              | "assignee"
-              | "priority"
-              | "newIssue";
-            body?: string;
-            fieldId?: number;
-            name?: string;
-            from?: null | string;
-            value?: string;
-            optionIds?: number[];
-            text?: string;
-            assigneeId?: null | number;
-            due?: null | string;
-            statusId?: number;
-            priority?: "URGENT" | "HIGH" | "MEDIUM" | "LOW";
-            title?: string;
-          }[];
-        },
-        {
-          message: string;
-        }
-      >({
-        path: `/issues/sources/review`,
-        method: "POST",
-        body: data,
-        type: ContentType.Json,
-        format: "json",
-        ...params,
-      }),
-
-    /**
      * @description Nothing is sent: the body goes in the composer, to edit and post with `postIssueMessage`.
      *
      * @tags issues
@@ -7021,6 +7124,957 @@ export class Api<
         }
       >({
         path: `/issues/reply-draft`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Upload the file with `createIssueAttachment` and `confirmIssueAttachmentUpload` first. The source starts PROCESSING; `listIssueSources` shows it TO_REVIEW (with its proposed changes) or FAILED once the review is done.
+     *
+     * @tags issues
+     * @name CreateIssueSource
+     * @summary Make an uploaded attachment a source of the issue: the language model reviews it in the background
+     * @request POST:/issues/sources/create
+     */
+    createIssueSource: (
+      data: {
+        handler: {
+          targetDepartmentId?: number;
+          targetIssueId?: number;
+        };
+        issueId: number;
+        attachmentId: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          id: number;
+          issueId: number;
+          attachmentId: number;
+          fileName: string;
+          mimeType: string;
+          uploader: {
+            id: number;
+            name: string;
+          } | null;
+          status: "PROCESSING" | "TO_REVIEW" | "PROCESSED" | "FAILED";
+          failure: "UNSUPPORTED" | "UNAVAILABLE" | "FAILED" | null;
+          review: {
+            summary: string;
+            highlights: string[];
+            changes: {
+              id: number;
+              kind:
+                | "note"
+                | "field"
+                | "checklistItem"
+                | "status"
+                | "assignee"
+                | "priority"
+                | "newIssue";
+              /**
+               * @minLength 1
+               * @maxLength 20000
+               */
+              body?: string;
+              fieldId?: number;
+              name?: string;
+              from?: string | null;
+              value?: string;
+              /** @maxItems 100 */
+              optionIds?: number[];
+              /**
+               * @minLength 1
+               * @maxLength 500
+               */
+              text?: string;
+              assigneeId?: number | null;
+              /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+              due?: string | null;
+              reminder?: boolean;
+              statusId?: number;
+              priority?: "URGENT" | "HIGH" | "MEDIUM" | "LOW";
+              /**
+               * @minLength 1
+               * @maxLength 255
+               */
+              title?: string;
+            }[];
+          } | null;
+          draft:
+            | {
+                change: {
+                  id: number;
+                  kind:
+                    | "note"
+                    | "field"
+                    | "checklistItem"
+                    | "status"
+                    | "assignee"
+                    | "priority"
+                    | "newIssue";
+                  /**
+                   * @minLength 1
+                   * @maxLength 20000
+                   */
+                  body?: string;
+                  fieldId?: number;
+                  name?: string;
+                  from?: string | null;
+                  value?: string;
+                  /** @maxItems 100 */
+                  optionIds?: number[];
+                  /**
+                   * @minLength 1
+                   * @maxLength 500
+                   */
+                  text?: string;
+                  assigneeId?: number | null;
+                  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+                  due?: string | null;
+                  reminder?: boolean;
+                  statusId?: number;
+                  priority?: "URGENT" | "HIGH" | "MEDIUM" | "LOW";
+                  /**
+                   * @minLength 1
+                   * @maxLength 255
+                   */
+                  title?: string;
+                };
+                accepted: boolean;
+              }[]
+            | null;
+          appliedChanges:
+            | {
+                id: number;
+                kind:
+                  | "note"
+                  | "field"
+                  | "checklistItem"
+                  | "status"
+                  | "assignee"
+                  | "priority"
+                  | "newIssue";
+                /**
+                 * @minLength 1
+                 * @maxLength 20000
+                 */
+                body?: string;
+                fieldId?: number;
+                name?: string;
+                from?: string | null;
+                value?: string;
+                /** @maxItems 100 */
+                optionIds?: number[];
+                /**
+                 * @minLength 1
+                 * @maxLength 500
+                 */
+                text?: string;
+                assigneeId?: number | null;
+                /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+                due?: string | null;
+                reminder?: boolean;
+                statusId?: number;
+                priority?: "URGENT" | "HIGH" | "MEDIUM" | "LOW";
+                /**
+                 * @minLength 1
+                 * @maxLength 255
+                 */
+                title?: string;
+              }[]
+            | null;
+          processedBy: {
+            id: number;
+            name: string;
+          } | null;
+          /** @format date-time */
+          processedTimestamp: null | string;
+          /** @format date-time */
+          creationTimestamp: string;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/issues/sources/create`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Poll it while a source is PROCESSING: its review runs in the background.
+     *
+     * @tags issues
+     * @name ListIssueSources
+     * @summary List an issue's sources, oldest first, with their reviews and what they applied
+     * @request POST:/issues/sources/list
+     */
+    listIssueSources: (
+      data: {
+        handler: {
+          targetDepartmentId?: number;
+          targetIssueId?: number;
+        };
+        issueId: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          id: number;
+          issueId: number;
+          attachmentId: number;
+          fileName: string;
+          mimeType: string;
+          uploader: {
+            id: number;
+            name: string;
+          } | null;
+          status: "PROCESSING" | "TO_REVIEW" | "PROCESSED" | "FAILED";
+          failure: "UNSUPPORTED" | "UNAVAILABLE" | "FAILED" | null;
+          review: {
+            summary: string;
+            highlights: string[];
+            changes: {
+              id: number;
+              kind:
+                | "note"
+                | "field"
+                | "checklistItem"
+                | "status"
+                | "assignee"
+                | "priority"
+                | "newIssue";
+              /**
+               * @minLength 1
+               * @maxLength 20000
+               */
+              body?: string;
+              fieldId?: number;
+              name?: string;
+              from?: string | null;
+              value?: string;
+              /** @maxItems 100 */
+              optionIds?: number[];
+              /**
+               * @minLength 1
+               * @maxLength 500
+               */
+              text?: string;
+              assigneeId?: number | null;
+              /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+              due?: string | null;
+              reminder?: boolean;
+              statusId?: number;
+              priority?: "URGENT" | "HIGH" | "MEDIUM" | "LOW";
+              /**
+               * @minLength 1
+               * @maxLength 255
+               */
+              title?: string;
+            }[];
+          } | null;
+          draft:
+            | {
+                change: {
+                  id: number;
+                  kind:
+                    | "note"
+                    | "field"
+                    | "checklistItem"
+                    | "status"
+                    | "assignee"
+                    | "priority"
+                    | "newIssue";
+                  /**
+                   * @minLength 1
+                   * @maxLength 20000
+                   */
+                  body?: string;
+                  fieldId?: number;
+                  name?: string;
+                  from?: string | null;
+                  value?: string;
+                  /** @maxItems 100 */
+                  optionIds?: number[];
+                  /**
+                   * @minLength 1
+                   * @maxLength 500
+                   */
+                  text?: string;
+                  assigneeId?: number | null;
+                  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+                  due?: string | null;
+                  reminder?: boolean;
+                  statusId?: number;
+                  priority?: "URGENT" | "HIGH" | "MEDIUM" | "LOW";
+                  /**
+                   * @minLength 1
+                   * @maxLength 255
+                   */
+                  title?: string;
+                };
+                accepted: boolean;
+              }[]
+            | null;
+          appliedChanges:
+            | {
+                id: number;
+                kind:
+                  | "note"
+                  | "field"
+                  | "checklistItem"
+                  | "status"
+                  | "assignee"
+                  | "priority"
+                  | "newIssue";
+                /**
+                 * @minLength 1
+                 * @maxLength 20000
+                 */
+                body?: string;
+                fieldId?: number;
+                name?: string;
+                from?: string | null;
+                value?: string;
+                /** @maxItems 100 */
+                optionIds?: number[];
+                /**
+                 * @minLength 1
+                 * @maxLength 500
+                 */
+                text?: string;
+                assigneeId?: number | null;
+                /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+                due?: string | null;
+                reminder?: boolean;
+                statusId?: number;
+                priority?: "URGENT" | "HIGH" | "MEDIUM" | "LOW";
+                /**
+                 * @minLength 1
+                 * @maxLength 255
+                 */
+                title?: string;
+              }[]
+            | null;
+          processedBy: {
+            id: number;
+            name: string;
+          } | null;
+          /** @format date-time */
+          processedTimestamp: null | string;
+          /** @format date-time */
+          creationTimestamp: string;
+        }[],
+        {
+          message: string;
+        }
+      >({
+        path: `/issues/sources/list`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags issues
+     * @name RetryIssueSource
+     * @summary Review a failed source again, in the background
+     * @request POST:/issues/sources/retry
+     */
+    retryIssueSource: (
+      data: {
+        handler: {
+          targetDepartmentId?: number;
+          targetIssueId?: number;
+        };
+        issueId: number;
+        sourceId: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          id: number;
+          issueId: number;
+          attachmentId: number;
+          fileName: string;
+          mimeType: string;
+          uploader: {
+            id: number;
+            name: string;
+          } | null;
+          status: "PROCESSING" | "TO_REVIEW" | "PROCESSED" | "FAILED";
+          failure: "UNSUPPORTED" | "UNAVAILABLE" | "FAILED" | null;
+          review: {
+            summary: string;
+            highlights: string[];
+            changes: {
+              id: number;
+              kind:
+                | "note"
+                | "field"
+                | "checklistItem"
+                | "status"
+                | "assignee"
+                | "priority"
+                | "newIssue";
+              /**
+               * @minLength 1
+               * @maxLength 20000
+               */
+              body?: string;
+              fieldId?: number;
+              name?: string;
+              from?: string | null;
+              value?: string;
+              /** @maxItems 100 */
+              optionIds?: number[];
+              /**
+               * @minLength 1
+               * @maxLength 500
+               */
+              text?: string;
+              assigneeId?: number | null;
+              /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+              due?: string | null;
+              reminder?: boolean;
+              statusId?: number;
+              priority?: "URGENT" | "HIGH" | "MEDIUM" | "LOW";
+              /**
+               * @minLength 1
+               * @maxLength 255
+               */
+              title?: string;
+            }[];
+          } | null;
+          draft:
+            | {
+                change: {
+                  id: number;
+                  kind:
+                    | "note"
+                    | "field"
+                    | "checklistItem"
+                    | "status"
+                    | "assignee"
+                    | "priority"
+                    | "newIssue";
+                  /**
+                   * @minLength 1
+                   * @maxLength 20000
+                   */
+                  body?: string;
+                  fieldId?: number;
+                  name?: string;
+                  from?: string | null;
+                  value?: string;
+                  /** @maxItems 100 */
+                  optionIds?: number[];
+                  /**
+                   * @minLength 1
+                   * @maxLength 500
+                   */
+                  text?: string;
+                  assigneeId?: number | null;
+                  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+                  due?: string | null;
+                  reminder?: boolean;
+                  statusId?: number;
+                  priority?: "URGENT" | "HIGH" | "MEDIUM" | "LOW";
+                  /**
+                   * @minLength 1
+                   * @maxLength 255
+                   */
+                  title?: string;
+                };
+                accepted: boolean;
+              }[]
+            | null;
+          appliedChanges:
+            | {
+                id: number;
+                kind:
+                  | "note"
+                  | "field"
+                  | "checklistItem"
+                  | "status"
+                  | "assignee"
+                  | "priority"
+                  | "newIssue";
+                /**
+                 * @minLength 1
+                 * @maxLength 20000
+                 */
+                body?: string;
+                fieldId?: number;
+                name?: string;
+                from?: string | null;
+                value?: string;
+                /** @maxItems 100 */
+                optionIds?: number[];
+                /**
+                 * @minLength 1
+                 * @maxLength 500
+                 */
+                text?: string;
+                assigneeId?: number | null;
+                /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+                due?: string | null;
+                reminder?: boolean;
+                statusId?: number;
+                priority?: "URGENT" | "HIGH" | "MEDIUM" | "LOW";
+                /**
+                 * @minLength 1
+                 * @maxLength 255
+                 */
+                title?: string;
+              }[]
+            | null;
+          processedBy: {
+            id: number;
+            name: string;
+          } | null;
+          /** @format date-time */
+          processedTimestamp: null | string;
+          /** @format date-time */
+          creationTimestamp: string;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/issues/sources/retry`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags issues
+     * @name SaveIssueSourceDraft
+     * @summary Save the decisions on a source's proposed changes for later, without applying them
+     * @request POST:/issues/sources/save-draft
+     */
+    saveIssueSourceDraft: (
+      data: {
+        handler: {
+          targetDepartmentId?: number;
+          targetIssueId?: number;
+        };
+        issueId: number;
+        sourceId: number;
+        /** @maxItems 100 */
+        decisions: {
+          change: {
+            id: number;
+            kind:
+              | "note"
+              | "field"
+              | "checklistItem"
+              | "status"
+              | "assignee"
+              | "priority"
+              | "newIssue";
+            [key: string]: any;
+          };
+          accepted: boolean;
+        }[];
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          id: number;
+          issueId: number;
+          attachmentId: number;
+          fileName: string;
+          mimeType: string;
+          uploader: {
+            id: number;
+            name: string;
+          } | null;
+          status: "PROCESSING" | "TO_REVIEW" | "PROCESSED" | "FAILED";
+          failure: "UNSUPPORTED" | "UNAVAILABLE" | "FAILED" | null;
+          review: {
+            summary: string;
+            highlights: string[];
+            changes: {
+              id: number;
+              kind:
+                | "note"
+                | "field"
+                | "checklistItem"
+                | "status"
+                | "assignee"
+                | "priority"
+                | "newIssue";
+              /**
+               * @minLength 1
+               * @maxLength 20000
+               */
+              body?: string;
+              fieldId?: number;
+              name?: string;
+              from?: string | null;
+              value?: string;
+              /** @maxItems 100 */
+              optionIds?: number[];
+              /**
+               * @minLength 1
+               * @maxLength 500
+               */
+              text?: string;
+              assigneeId?: number | null;
+              /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+              due?: string | null;
+              reminder?: boolean;
+              statusId?: number;
+              priority?: "URGENT" | "HIGH" | "MEDIUM" | "LOW";
+              /**
+               * @minLength 1
+               * @maxLength 255
+               */
+              title?: string;
+            }[];
+          } | null;
+          draft:
+            | {
+                change: {
+                  id: number;
+                  kind:
+                    | "note"
+                    | "field"
+                    | "checklistItem"
+                    | "status"
+                    | "assignee"
+                    | "priority"
+                    | "newIssue";
+                  /**
+                   * @minLength 1
+                   * @maxLength 20000
+                   */
+                  body?: string;
+                  fieldId?: number;
+                  name?: string;
+                  from?: string | null;
+                  value?: string;
+                  /** @maxItems 100 */
+                  optionIds?: number[];
+                  /**
+                   * @minLength 1
+                   * @maxLength 500
+                   */
+                  text?: string;
+                  assigneeId?: number | null;
+                  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+                  due?: string | null;
+                  reminder?: boolean;
+                  statusId?: number;
+                  priority?: "URGENT" | "HIGH" | "MEDIUM" | "LOW";
+                  /**
+                   * @minLength 1
+                   * @maxLength 255
+                   */
+                  title?: string;
+                };
+                accepted: boolean;
+              }[]
+            | null;
+          appliedChanges:
+            | {
+                id: number;
+                kind:
+                  | "note"
+                  | "field"
+                  | "checklistItem"
+                  | "status"
+                  | "assignee"
+                  | "priority"
+                  | "newIssue";
+                /**
+                 * @minLength 1
+                 * @maxLength 20000
+                 */
+                body?: string;
+                fieldId?: number;
+                name?: string;
+                from?: string | null;
+                value?: string;
+                /** @maxItems 100 */
+                optionIds?: number[];
+                /**
+                 * @minLength 1
+                 * @maxLength 500
+                 */
+                text?: string;
+                assigneeId?: number | null;
+                /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+                due?: string | null;
+                reminder?: boolean;
+                statusId?: number;
+                priority?: "URGENT" | "HIGH" | "MEDIUM" | "LOW";
+                /**
+                 * @minLength 1
+                 * @maxLength 255
+                 */
+                title?: string;
+              }[]
+            | null;
+          processedBy: {
+            id: number;
+            name: string;
+          } | null;
+          /** @format date-time */
+          processedTimestamp: null | string;
+          /** @format date-time */
+          creationTimestamp: string;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/issues/sources/save-draft`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Send only the accepted changes, as edited. Each is logged as coming from the source (`sourceId` on the events and notes). If the issue refuses one (e.g. a person no longer in the department), nothing is applied and the answer says why.
+     *
+     * @tags issues
+     * @name ApplyIssueSource
+     * @summary Apply the changes accepted from a source's review, all or none
+     * @request POST:/issues/sources/apply
+     */
+    applyIssueSource: (
+      data: {
+        handler: {
+          targetDepartmentId?: number;
+          targetIssueId?: number;
+        };
+        issueId: number;
+        sourceId: number;
+        /** @maxItems 100 */
+        changes: {
+          id: number;
+          kind:
+            | "note"
+            | "field"
+            | "checklistItem"
+            | "status"
+            | "assignee"
+            | "priority"
+            | "newIssue";
+          [key: string]: any;
+        }[];
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          id: number;
+          issueId: number;
+          attachmentId: number;
+          fileName: string;
+          mimeType: string;
+          uploader: {
+            id: number;
+            name: string;
+          } | null;
+          status: "PROCESSING" | "TO_REVIEW" | "PROCESSED" | "FAILED";
+          failure: "UNSUPPORTED" | "UNAVAILABLE" | "FAILED" | null;
+          review: {
+            summary: string;
+            highlights: string[];
+            changes: {
+              id: number;
+              kind:
+                | "note"
+                | "field"
+                | "checklistItem"
+                | "status"
+                | "assignee"
+                | "priority"
+                | "newIssue";
+              /**
+               * @minLength 1
+               * @maxLength 20000
+               */
+              body?: string;
+              fieldId?: number;
+              name?: string;
+              from?: string | null;
+              value?: string;
+              /** @maxItems 100 */
+              optionIds?: number[];
+              /**
+               * @minLength 1
+               * @maxLength 500
+               */
+              text?: string;
+              assigneeId?: number | null;
+              /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+              due?: string | null;
+              reminder?: boolean;
+              statusId?: number;
+              priority?: "URGENT" | "HIGH" | "MEDIUM" | "LOW";
+              /**
+               * @minLength 1
+               * @maxLength 255
+               */
+              title?: string;
+            }[];
+          } | null;
+          draft:
+            | {
+                change: {
+                  id: number;
+                  kind:
+                    | "note"
+                    | "field"
+                    | "checklistItem"
+                    | "status"
+                    | "assignee"
+                    | "priority"
+                    | "newIssue";
+                  /**
+                   * @minLength 1
+                   * @maxLength 20000
+                   */
+                  body?: string;
+                  fieldId?: number;
+                  name?: string;
+                  from?: string | null;
+                  value?: string;
+                  /** @maxItems 100 */
+                  optionIds?: number[];
+                  /**
+                   * @minLength 1
+                   * @maxLength 500
+                   */
+                  text?: string;
+                  assigneeId?: number | null;
+                  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+                  due?: string | null;
+                  reminder?: boolean;
+                  statusId?: number;
+                  priority?: "URGENT" | "HIGH" | "MEDIUM" | "LOW";
+                  /**
+                   * @minLength 1
+                   * @maxLength 255
+                   */
+                  title?: string;
+                };
+                accepted: boolean;
+              }[]
+            | null;
+          appliedChanges:
+            | {
+                id: number;
+                kind:
+                  | "note"
+                  | "field"
+                  | "checklistItem"
+                  | "status"
+                  | "assignee"
+                  | "priority"
+                  | "newIssue";
+                /**
+                 * @minLength 1
+                 * @maxLength 20000
+                 */
+                body?: string;
+                fieldId?: number;
+                name?: string;
+                from?: string | null;
+                value?: string;
+                /** @maxItems 100 */
+                optionIds?: number[];
+                /**
+                 * @minLength 1
+                 * @maxLength 500
+                 */
+                text?: string;
+                assigneeId?: number | null;
+                /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+                due?: string | null;
+                reminder?: boolean;
+                statusId?: number;
+                priority?: "URGENT" | "HIGH" | "MEDIUM" | "LOW";
+                /**
+                 * @minLength 1
+                 * @maxLength 255
+                 */
+                title?: string;
+              }[]
+            | null;
+          processedBy: {
+            id: number;
+            name: string;
+          } | null;
+          /** @format date-time */
+          processedTimestamp: null | string;
+          /** @format date-time */
+          creationTimestamp: string;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/issues/sources/apply`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags issues
+     * @name ListMySourcesToReview
+     * @summary List the sources I uploaded whose proposed changes wait for review, across my issues
+     * @request POST:/issues/sources/list-mine
+     */
+    listMySourcesToReview: (data: object, params: RequestParams = {}) =>
+      this.request<
+        {
+          id: number;
+          fileName: string;
+          mimeType: string;
+          proposedChanges: number;
+          /** @format date-time */
+          creationTimestamp: string;
+          issue: {
+            id: number;
+            title: string;
+            key: string;
+          };
+        }[],
+        any
+      >({
+        path: `/issues/sources/list-mine`,
         method: "POST",
         body: data,
         type: ContentType.Json,

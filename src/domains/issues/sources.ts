@@ -1,16 +1,12 @@
 import { attachmentsBucket } from "./conversation"
 import { getIssueEditOptions } from "./getIssueEditOptions"
 import { issueBrief } from "./issueBrief"
-import { issueHandlerSchema } from "./issues"
-import { messageSchema } from "$domains/issueStatuses/statuses"
-import { JsonSchemaFastifyInstance } from "$types"
+import type { IssueSourceSchema } from "$schemas/IssueSourcesTable"
 import { AI_USAGE_OPERATION } from "$types/aiUsage"
-import { CUSTOM_FIELD_KIND, ISSUE_ATTACHMENT_STATUS, ISSUE_PRIORITY, ISSUE_STATUS_KIND } from "$types/issues"
-import { USER_ROLE } from "$types/roles"
-import { fail, ok } from "$utils/actionResult"
-import { requireRole, resolveTargetDepartmentId } from "$utils/auth/securityHook"
+import { CUSTOM_FIELD_KIND, ISSUE_PRIORITY, ISSUE_STATUS_KIND } from "$types/issues"
+import { ISSUE_SOURCE_FAILURE, type SourceChange, type SourceReview } from "$types/issueSources"
 import { PermanentIndexError, fileText, normalizeText } from "$utils/knowledgeIndex/extractText"
-import { LlmUnavailableError, generateJson } from "$utils/llm"
+import { type LlmImage, generateJson } from "$utils/llm"
 import service from "$utils/service"
 
 const issueAttachmentsService = service("issueAttachments")
@@ -18,12 +14,17 @@ const issueAttachmentsService = service("issueAttachments")
 // ~40k tokens: enough for a long call transcript or a few dozen pages
 const MAX_SOURCE_LENGTH = 160_000
 
-const CHANGE_KINDS = ["note", "field", "checklistItem", "status", "assignee", "priority", "newIssue"] as const
-type ChangeKind = typeof CHANGE_KINDS[number]
+/** What a source can be: the documents the knowledge base reads, as text, and screenshots or photos, as images. */
+export const SOURCE_DOCUMENT_MIME_TYPES = ["application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "text/plain", "text/markdown"]
+export const SOURCE_IMAGE_MIME_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp"]
+// the model refuses larger images
+export const MAX_SOURCE_IMAGE_SIZE = 5 * 1024 * 1024
+
+export const CHANGE_KINDS = ["note", "field", "checklistItem", "status", "assignee", "priority", "newIssue"] as const
 
 /** What the model answers: every property present, `null` where the kind doesn't use it. */
 type ModelChange = {
-  kind: ChangeKind
+  kind: SourceChange["kind"]
   body: string | null
   fieldId: number | null
   value: string | null
@@ -35,16 +36,6 @@ type ModelChange = {
   title: string | null
 }
 type ModelReview = { summary: string, highlights: string[], changes: ModelChange[] }
-
-/** A proposed change once checked; the frontend resolves ids to names with the issue's edit options. */
-type ProposedChange =
-  | { kind: "note", body: string }
-  | { kind: "field", fieldId: number, name: string, from: string | null, value: string, optionIds: number[] }
-  | { kind: "checklistItem", text: string, assigneeId: number | null, due: string | null }
-  | { kind: "status", statusId: number }
-  | { kind: "assignee", assigneeId: number }
-  | { kind: "priority", priority: ISSUE_PRIORITY }
-  | { kind: "newIssue", title: string }
 
 const nullable = (type: string) => ({ type: [type, "null"] })
 
@@ -66,7 +57,8 @@ const MODEL_SCHEMA = {
           assigneeId: nullable("integer"),
           due: nullable("string"),
           statusId: nullable("integer"),
-          priority: { type: ["string", "null"], enum: [...Object.values(ISSUE_PRIORITY), null] },
+          // anyOf, not an enum with null: the API refuses an enum value that doesn't match every declared type
+          priority: { anyOf: [{ type: "string", enum: Object.values(ISSUE_PRIORITY) }, { type: "null" }] },
           title: nullable("string"),
         },
         required: ["kind", "body", "fieldId", "value", "text", "assigneeId", "due", "statusId", "priority", "title"],
@@ -78,7 +70,7 @@ const MODEL_SCHEMA = {
   additionalProperties: false,
 }
 
-const SYSTEM_PROMPT = `You help a support team process evidence attached to an issue: call transcripts, emails, documents.
+const SYSTEM_PROMPT = `You help a support team process evidence attached to an issue: call transcripts, emails, documents, screenshots and photos.
 Read the source and propose the changes it justifies on the issue. Propose only what the source supports; fewer good changes beat many weak ones.
 
 Change kinds and the properties each one uses (set every other property to null):
@@ -91,40 +83,55 @@ Change kinds and the properties each one uses (set every other property to null)
 - "newIssue": a separate problem the source reveals that deserves its own issue (title).
 
 Use only the ids listed in the prompt. Write in the language of the issue's conversation (or of the source when the issue has none).
-"summary" is 2-4 sentences on what the source says; "highlights" are up to 5 short verbatim quotes from it that back the changes.`
+"summary" is 2-4 sentences on what the source says; "highlights" are up to 5 short verbatim quotes from it that back the changes (for an image, what it shows).`
 
-type ReviewIssueSourceInput = { userId: number, departmentId: number, issueId: number, attachmentId: number }
+/** A change before it's numbered: `Omit` applied to each kind of the union, so the kinds stay apart. */
+type UnnumberedChange = SourceChange extends infer Change ? Change extends SourceChange ? Omit<Change, "id"> : never : never
 
-/** The changes a language model proposes from an attachment of the issue, checked against what the issue can take. */
-export const reviewIssueSource = async({ userId, departmentId, issueId, attachmentId }: ReviewIssueSourceInput) => {
-  const [brief, options, [attachment]] = await Promise.all([
+/** Why a source's review can't be made, for good: retrying won't help. */
+export class UnreadableSourceError extends Error {}
+
+/** The source's file as the model reads it: its text, or the image itself. */
+const readSource = async(attachment: { s3Key: string, mimeType: string, fileName: string }): Promise<{ text: string } | { image: LlmImage }> => {
+  const object = await attachmentsBucket.bucket.getObject(attachment.s3Key)
+  const bytes = await object.Body?.transformToByteArray()
+  if (!bytes || bytes.length === 0) {
+    throw new UnreadableSourceError("The file is empty")
+  }
+  if (SOURCE_IMAGE_MIME_TYPES.includes(attachment.mimeType)) {
+    if (bytes.length > MAX_SOURCE_IMAGE_SIZE) {
+      throw new UnreadableSourceError("The image is too large")
+    }
+    return { image: { mediaType: attachment.mimeType as LlmImage["mediaType"], data: Buffer.from(bytes).toString("base64") } }
+  }
+  let text: string
+  try {
+    text = normalizeText(await fileText(bytes, attachment.mimeType))
+  } catch (error) {
+    throw error instanceof PermanentIndexError ? new UnreadableSourceError(error.message) : error
+  }
+  if (!text) {
+    throw new UnreadableSourceError("The file has no text")
+  }
+  return { text }
+}
+
+/**
+ * What the language model makes of a source: a summary, quotes and the changes it proposes, checked
+ * against what the issue can take now. Throws `UnreadableSourceError` for a file it can never read and
+ * `LlmUnavailableError` when the model doesn't answer (worth retrying); `null` when the issue is gone.
+ */
+export const reviewSource = async(source: Pick<IssueSourceSchema, "issueId" | "attachmentId" | "uploaderId">, departmentId: number): Promise<SourceReview | null> => {
+  const { issueId } = source
+  const [brief, options, attachment] = await Promise.all([
     issueBrief({ departmentId, issueId }),
     getIssueEditOptions({ departmentId, issueId }),
-    issueAttachmentsService.list({ where: { id: attachmentId, issueId, status: ISSUE_ATTACHMENT_STATUS.READY }, limit: 1 }),
+    issueAttachmentsService.get(source.attachmentId),
   ])
-  if (!brief || options.error) {
-    return fail(404, `Issue ${issueId} not found`)
+  if (!brief || options.error || !attachment) {
+    return null
   }
-  if (!attachment) {
-    return fail(404, `Attachment ${attachmentId} not found`)
-  }
-
-  const object = await attachmentsBucket.bucket.getObject(attachment.s3Key)
-  if (!object.Body) {
-    return fail(400, "The file is empty")
-  }
-  let sourceText: string
-  try {
-    sourceText = normalizeText(await fileText(await object.Body.transformToByteArray(), attachment.mimeType))
-  } catch (error) {
-    if (error instanceof PermanentIndexError) {
-      return fail(400, error.message)
-    }
-    throw error
-  }
-  if (!sourceText) {
-    return fail(400, "The file has no text")
-  }
+  const read = await readSource(attachment)
 
   const { issue, fields } = brief
   const statuses = options.data.statuses.filter(status => status.kind !== ISSUE_STATUS_KIND.DONE && status.id !== issue.status.id)
@@ -139,13 +146,16 @@ export const reviewIssueSource = async({ userId, departmentId, issueId, attachme
       const choices = field.options.length > 0 ? `, options: ${field.options.map(option => option.name).join(" | ")}` : ""
       return `- ${field.id}: ${field.name} (${field.kind}${choices}), now: ${field.value ?? "empty"}`
     }).join("\n") || "(none)"}`,
-    `# The source: ${attachment.fileName}\n\n${sourceText.slice(0, MAX_SOURCE_LENGTH)}`,
+    "text" in read
+      ? `# The source: ${attachment.fileName}\n\n${read.text.slice(0, MAX_SOURCE_LENGTH)}`
+      : `# The source: ${attachment.fileName}\n\nThe image above.`,
   ].join("\n\n")
 
   const review = await generateJson<ModelReview>({
     system: SYSTEM_PROMPT,
     prompt,
-    usage: { organizationId: issue.department.organizationId, userId, operation: AI_USAGE_OPERATION.SOURCE_REVIEW },
+    images: "image" in read ? [read.image] : [],
+    usage: { organizationId: issue.department.organizationId, userId: source.uploaderId, operation: AI_USAGE_OPERATION.SOURCE_REVIEW },
   }, MODEL_SCHEMA)
 
   // the model's answer is a proposal: anything pointing to an id or value the issue can't take is dropped
@@ -172,7 +182,7 @@ export const reviewIssueSource = async({ userId, departmentId, issueId, attachme
     return { field, value: picked.map(option => option.name).join(", "), optionIds: picked.map(option => option.id) }
   }
 
-  const changes = review.changes.flatMap((change): ProposedChange[] => {
+  const changes = review.changes.flatMap((change): UnnumberedChange[] => {
     switch (change.kind) {
       case "note":
         return change.body?.trim() ? [{ kind: change.kind, body: change.body.trim() }] : []
@@ -189,6 +199,7 @@ export const reviewIssueSource = async({ userId, departmentId, issueId, attachme
             text: change.text.trim().slice(0, 500),
             assigneeId: change.assigneeId !== null && personIds.has(change.assigneeId) ? change.assigneeId : null,
             due: isDate(change.due) ? change.due : null,
+            reminder: false,
           }]
           : []
       case "status":
@@ -204,89 +215,13 @@ export const reviewIssueSource = async({ userId, departmentId, issueId, attachme
     }
   })
 
-  return ok({
+  return {
     summary: review.summary,
     highlights: review.highlights.slice(0, 5),
-    changes: changes.map((change, index) => ({ id: index + 1, ...change })),
-  })
+    changes: changes.map((change, index) => ({ id: index + 1, ...change }) as SourceChange),
+  }
 }
 
-export default (server: JsonSchemaFastifyInstance) => {
-  server.route({
-    method: "POST",
-    url: "/sources/review",
-    config: { security: requireRole(USER_ROLE.DEPARTMENT_MEMBER, USER_ROLE.DEPARTMENT_ADMIN, USER_ROLE.PROJECT_ISSUE) },
-    schema: {
-      tags: ["issues"],
-      operationId: "reviewIssueSource",
-      summary: "Read an attachment of the issue with the language model and propose the changes it justifies",
-      description: "Nothing is changed: the caller applies the changes it accepts with the usual routes. PDF, Word, text and Markdown files.",
-      body: {
-        type: "object",
-        properties: {
-          handler: issueHandlerSchema,
-          issueId: { type: "number" },
-          attachmentId: { type: "number" },
-        },
-        required: ["handler", "issueId", "attachmentId"],
-      },
-      response: {
-        200: {
-          type: "object",
-          properties: {
-            summary: { type: "string" },
-            highlights: { type: "array", items: { type: "string" } },
-            changes: {
-              type: "array",
-              items: {
-                type: "object",
-                properties: {
-                  id: { type: "number" },
-                  kind: { type: "string", enum: CHANGE_KINDS },
-                  body: { type: "string" },
-                  fieldId: { type: "number" },
-                  name: { type: "string" },
-                  from: { type: ["string", "null"] },
-                  value: { type: "string" },
-                  optionIds: { type: "array", items: { type: "number" } },
-                  text: { type: "string" },
-                  assigneeId: { type: ["number", "null"] },
-                  due: { type: ["string", "null"] },
-                  statusId: { type: "number" },
-                  priority: { type: "string", enum: Object.values(ISSUE_PRIORITY) },
-                  title: { type: "string" },
-                },
-                required: ["id", "kind"],
-              },
-            },
-          },
-          required: ["summary", "highlights", "changes"],
-        },
-        400: messageSchema,
-        404: messageSchema,
-        503: messageSchema,
-      },
-    },
-    handler: async(req, reply) => {
-      const { handler, issueId, attachmentId } = req.body
-      // the security hook already resolved it to grant the department's roles
-      const departmentId = await resolveTargetDepartmentId(handler)
-      if (!departmentId) {
-        return reply.status(404).send({ message: `Issue ${issueId} not found` })
-      }
-      let result: Awaited<ReturnType<typeof reviewIssueSource>>
-      try {
-        result = await reviewIssueSource({ userId: req.user?.id ?? 0, departmentId, issueId, attachmentId })
-      } catch (error) {
-        if (error instanceof LlmUnavailableError) {
-          return reply.status(503).send({ message: error.message })
-        }
-        throw error
-      }
-      if (result.error) {
-        return reply.status(result.error.status).send({ message: result.error.message })
-      }
-      return reply.send(result.data)
-    },
-  })
-}
+/** Why a failed review failed, for the app: a file it can't read, the model off, or anything else. */
+export const failureOf = (error: unknown) =>
+  error instanceof UnreadableSourceError ? ISSUE_SOURCE_FAILURE.UNSUPPORTED : ISSUE_SOURCE_FAILURE.FAILED

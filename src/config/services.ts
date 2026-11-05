@@ -130,6 +130,11 @@ const serviceConfigs = {
     pk: (id: number) => ({ id }),
     defaultOrder: ["name", "id"],
   }),
+  issueSources: CrudMixin({
+    target: "issueSourcesTable",
+    pk: (id: number) => ({ id }),
+    defaultOrder: ["creationTimestamp", "id"],
+  }),
   assistantFiles: CrudMixin({
     target: "assistantFilesTable",
     pk: (id: number) => ({ id }),

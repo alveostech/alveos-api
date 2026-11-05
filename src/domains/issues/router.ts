@@ -33,8 +33,13 @@ import registerListMySharedIssuesRoute from "./listMySharedIssues"
 import registerListIssueTransferTargetsRoute from "./listIssueTransferTargets"
 import registerTransferIssueRoute from "./transferIssue"
 import registerGetDepartmentOverviewRoute from "./getDepartmentOverview"
-import registerReviewIssueSourceRoute from "./reviewIssueSource"
 import registerDraftIssueReplyRoute from "./draftIssueReply"
+import registerCreateIssueSourceRoute from "./createIssueSource"
+import registerListIssueSourcesRoute from "./listIssueSources"
+import registerRetryIssueSourceRoute from "./retryIssueSource"
+import registerSaveIssueSourceDraftRoute from "./saveIssueSourceDraft"
+import registerApplyIssueSourceRoute from "./applyIssueSource"
+import registerListMySourcesToReviewRoute from "./listMySourcesToReview"
 
 const prefix = "/issues"
 
@@ -54,8 +59,13 @@ export default (server: JsonSchemaFastifyInstance) => {
     registerPostIssueMessageRoute(instance)
     registerCreateIssueAttachmentRoute(instance)
     registerConfirmIssueAttachmentUploadRoute(instance)
-    registerReviewIssueSourceRoute(instance)
     registerDraftIssueReplyRoute(instance)
+    registerCreateIssueSourceRoute(instance)
+    registerListIssueSourcesRoute(instance)
+    registerRetryIssueSourceRoute(instance)
+    registerSaveIssueSourceDraftRoute(instance)
+    registerApplyIssueSourceRoute(instance)
+    registerListMySourcesToReviewRoute(instance)
     registerGetIssueAttachmentDownloadUrlRoute(instance)
     registerListMyMentionsRoute(instance)
     registerMarkMentionsReadRoute(instance)

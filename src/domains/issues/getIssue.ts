@@ -20,6 +20,7 @@ const customFieldsService = service("customFields")
 const departmentsService = service("departments")
 const projectsService = service("projects")
 const projectMembersService = service("projectMembers")
+const issueSourcesService = service("issueSources")
 
 const PERSON_COLUMNS = { id: true, name: true, avatarColor: true } as const
 
@@ -122,12 +123,12 @@ export const getIssue = async({ departmentId, issueId, userId }: { departmentId:
       ...ISSUE_WITH,
       creator: { columns: PERSON_COLUMNS },
       events: {
-        columns: { id: true, kind: true, payload: true, creationTimestamp: true },
+        columns: { id: true, kind: true, payload: true, sourceId: true, creationTimestamp: true },
         with: { actor: { columns: PERSON_COLUMNS } },
         orderBy: { creationTimestamp: "asc", id: "asc" },
       },
       messages: {
-        columns: { id: true, body: true, internal: true, creationTimestamp: true },
+        columns: { id: true, body: true, internal: true, sourceId: true, creationTimestamp: true },
         with: MESSAGE_WITH,
         orderBy: { creationTimestamp: "asc", id: "asc" },
       },
@@ -154,6 +155,8 @@ export const getIssue = async({ departmentId, issueId, userId }: { departmentId:
     project,
     ...await projectAudience(issue.projectId, departmentId),
     sharedWithPeople,
+    sourceFiles: (await issueSourcesService.list({ where: { issueId }, columns: { id: true }, with: { attachment: { columns: { fileName: true } } } }))
+      .map(({ id, attachment }) => ({ id, fileName: attachment.fileName })),
     description: issue.description,
     creator: issue.creator,
     events: issue.events,

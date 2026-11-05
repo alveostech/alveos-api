@@ -400,6 +400,28 @@ const relations = defineRelations(schemas, r => ({
       alias: "issueViewOwner",
     }),
   },
+  issueSourcesTable: {
+    issue: r.one.issuesTable({
+      from: r.issueSourcesTable.issueId,
+      to: r.issuesTable.id,
+      optional: false,
+    }),
+    attachment: r.one.issueAttachmentsTable({
+      from: r.issueSourcesTable.attachmentId,
+      to: r.issueAttachmentsTable.id,
+      optional: false,
+    }),
+    uploader: r.one.usersTable({
+      from: r.issueSourcesTable.uploaderId,
+      to: r.usersTable.id,
+      alias: "issueSourceUploader",
+    }),
+    processedBy: r.one.usersTable({
+      from: r.issueSourcesTable.processedById,
+      to: r.usersTable.id,
+      alias: "issueSourceProcessedBy",
+    }),
+  },
   assistantFilesTable: {
     organization: r.one.organizationsTable({
       from: r.assistantFilesTable.organizationId,
