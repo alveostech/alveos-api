@@ -5,8 +5,8 @@ import type { AssistantActionOutcome, AssistantActionPreview } from "$types/assi
 import type { ActionResult } from "$utils/actionResult"
 import type { HandlerTarget } from "$utils/auth/securityHook"
 
-/** Who proposes or confirms the action, in which organization. */
-export type ActionContext = { user: UserSchema, organizationId: number }
+/** Who proposes or confirms the action, in which organization; `exchangeId` is the question of a saved conversation it's proposed in. */
+export type ActionContext = { user: UserSchema, organizationId: number, exchangeId?: number | null }
 
 /**
  * Something Alvy can propose to do. `prepare` runs when it's proposed: it checks the action can be

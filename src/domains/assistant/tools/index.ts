@@ -1,4 +1,5 @@
-import { ASSISTANT_ACTION_TYPE } from "$types/assistant"
+import { z } from "zod"
+import { ASSISTANT_ACTION_TYPE, type AssistantActionEvidence } from "$types/assistant"
 import { DEPARTMENT_USER_ROLE } from "$types/departments"
 import { isOrganizationAdmin } from "$utils/auth/securityHook"
 import type { LlmTool } from "$utils/llm"
@@ -23,14 +24,29 @@ const writesSomeSpace = async(userId: number, organizationId: number) => {
   return adminOf !== undefined
 }
 
+// the actions about problems found in a file, which can say where in it
+const WITH_EVIDENCE = [ASSISTANT_ACTION_TYPE.CREATE_ISSUE, ASSISTANT_ACTION_TYPE.UPDATE_ISSUE]
+
+const evidenceInput = z.strictObject({
+  fileId: z.number().int().describe("The id of the shared file it comes from"),
+  at: z.number().int().min(0).nullable().optional().describe("For a recording: the second where it's said"),
+  quote: z.string().trim().min(1).max(300).nullable().optional().describe("The few words of the file that justify it, exactly as written"),
+}).optional().describe("Where it comes from, when it comes from a shared file")
+
+/** The evidence as kept: only for one of the conversation's files, so the app can point at it. */
+const evidenceOf = (ctx: AssistantToolContext, evidence: z.infer<typeof evidenceInput>): AssistantActionEvidence | null =>
+  evidence && ctx.fileIds?.includes(evidence.fileId)
+    ? { fileId: evidence.fileId, at: evidence.at ?? null, quote: evidence.quote ?? null }
+    : null
+
 /** A tool that proposes the action: it's kept for the person to confirm, and the app hears of it right away. */
 const proposeTool = (ctx: AssistantToolContext, type: ASSISTANT_ACTION_TYPE) => {
   const { tool, input } = ACTIONS[type]
   return defineTool({
     ...tool,
-    input,
-    run: async validated => {
-      const result = await proposeAction(ctx, type, validated)
+    input: WITH_EVIDENCE.includes(type) ? input.extend({ evidence: evidenceInput }) : input,
+    run: async({ evidence, ...validated }: { evidence?: z.infer<typeof evidenceInput> }) => {
+      const result = await proposeAction(ctx, type, validated, evidenceOf(ctx, evidence))
       if (result.error) {
         return { error: result.error.message }
       }

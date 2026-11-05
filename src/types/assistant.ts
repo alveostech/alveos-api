@@ -3,6 +3,37 @@ export enum ASSISTANT_FILE_STATUS {
   READY = "READY",
 }
 
+/** Where a question of a saved conversation stands: ANSWERING while Alvy writes, then how it ended. */
+export enum ASSISTANT_EXCHANGE_STATUS {
+  ANSWERING = "ANSWERING",
+  ANSWERED = "ANSWERED",
+  FAILED = "FAILED",
+}
+
+/** An issue key an answer may name, so the app can link it. */
+export type AssistantIssueLink = { key: string, issueId: number }
+
+/** A knowledge base item an answer could draw on, with its passages; `number` is how the answer cites it. */
+export type AssistantKnowledgeSource = {
+  number: number
+  id: number
+  type: "ARTICLE" | "DOCUMENT" | "WEBSITE"
+  title: string
+  departmentId: number | null
+  folderId: number | null
+  url: string | null
+  snippets: { headingPath: string | null, text: string }[]
+}
+
+/** What an action draws on, as Alvy tells it: a file of the conversation and, in a recording, the moment. */
+export type AssistantActionEvidence = {
+  fileId: number
+  /** Seconds into a recording. */
+  at: number | null
+  /** The words of the file that justify it. */
+  quote: string | null
+}
+
 /** What Alvy proposes to do; it only happens once the person confirms. */
 export enum ASSISTANT_ACTION_TYPE {
   CREATE_ISSUE = "CREATE_ISSUE",

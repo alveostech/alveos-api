@@ -1,6 +1,8 @@
 import { MAX_CONVERSATION_ACTIONS, conversationActionsSection } from "./actions"
 import { assistantActionSchema, type AssistantActionView } from "./actions/view"
+import { conversationMemory, finishExchange, findConversation, startExchange, withNewFiles } from "./conversations"
 import { MAX_CONVERSATION_FILES, conversationFiles } from "./files"
+import { KNOWLEDGE_SOURCE_SCHEMA } from "./schema"
 import { assistantTools } from "./tools"
 import { listDepartmentRecurringProblems } from "$domains/issues/listDepartmentRecurringProblems"
 import { ISSUE_WITH, toListItem } from "$domains/issues/issues"
@@ -9,11 +11,12 @@ import type { FromSchema } from "json-schema-to-ts"
 import type { UserSchema } from "$schemas/UsersTable"
 import { JsonSchemaFastifyInstance } from "$types"
 import { AI_USAGE_OPERATION } from "$types/aiUsage"
+import type { AssistantIssueLink } from "$types/assistant"
 import { ISSUE_STATUS_KIND } from "$types/issues"
 import { USER_ROLE } from "$types/roles"
 import { issueInReachOf, issueVisibleTo } from "$utils/auth/issueVisibility"
 import { requireRole } from "$utils/auth/securityHook"
-import { ok } from "$utils/actionResult"
+import { fail, ok } from "$utils/actionResult"
 import { LlmUnavailableError, streamTextWithTools } from "$utils/llm"
 import service from "$utils/service"
 import { messageSchema } from "$domains/issueStatuses/statuses"
@@ -62,17 +65,24 @@ type AssistantExchange = { question: string, answer: string }
 const MAX_HISTORY = 6
 
 /** Every issue key the context names, so the frontend can link them in the answer. */
-type IssueLink = { key: string, issueId: number }
+type IssueLink = AssistantIssueLink
 
 export type AskAssistantInput = {
   user: UserSchema
   organizationId: number
   question: string
   history?: AssistantExchange[]
-  /** Every file shared in the conversation so far, the question's own included. */
+  /**
+   * A quick question: every file shared in the conversation so far, the question's own included.
+   * A saved conversation: only the files sent with this question.
+   */
   fileIds?: number[]
   /** Every action Alvy proposed in the conversation so far, so a follow-up knows how they stand. */
   actionIds?: number[]
+  /** A saved conversation to continue: its history, files and actions are read from the database. */
+  conversationId?: number
+  /** Without `conversationId`: start a saved conversation with this question (the Alvy page), not a quick one (the home). */
+  save?: boolean
 }
 
 /**
@@ -192,7 +202,7 @@ export type AnswerHandlers = {
  */
 export const answerFrom = async(
   { request, links, sources }: AssistantContext,
-  { user, organizationId }: Pick<AskAssistantInput, "user" | "organizationId">,
+  { user, organizationId, exchangeId = null, fileIds = [] }: Pick<AskAssistantInput, "user" | "organizationId" | "fileIds"> & { exchangeId?: number | null },
   { onText = () => {}, onToolCall, onAction }: AnswerHandlers = {},
   signal?: AbortSignal,
 ) => {
@@ -200,6 +210,8 @@ export const answerFrom = async(
   const tools = await assistantTools({
     user,
     organizationId,
+    exchangeId,
+    fileIds,
     onAction: action => {
       actions.push(action)
       onAction?.(action)
@@ -209,10 +221,61 @@ export const answerFrom = async(
   return { answer: answer.trim(), links, sources, actions }
 }
 
+/**
+ * Gets a question ready to answer: its context and, in a saved conversation, the question saved (in a
+ * new conversation without `conversationId`). `fileIds` are all the conversation's files Alvy reads.
+ */
+export const startAsk = async(input: AskAssistantInput) => {
+  if (input.conversationId === undefined && input.save !== true) {
+    const context = await assistantContext(input)
+    return context.error ? context : ok({ context: context.data, fileIds: input.fileIds ?? [], saved: null })
+  }
+  const owner = { userId: input.user.id, organizationId: input.organizationId }
+  const conversation = input.conversationId === undefined ? null : await findConversation(owner, input.conversationId)
+  if (input.conversationId !== undefined && !conversation) {
+    return fail(404, `Conversation ${input.conversationId} not found`)
+  }
+  const memory = conversation ? await conversationMemory(conversation.id) : { history: [], fileIds: [], actionIds: [] }
+  const added = (input.fileIds ?? []).filter(id => !memory.fileIds.includes(id))
+  const fileIds = withNewFiles(memory.fileIds, added)
+  const context = await assistantContext({ ...input, history: memory.history, fileIds, actionIds: memory.actionIds })
+  if (context.error) {
+    return context
+  }
+  const saved = await startExchange(owner, { conversationId: conversation?.id ?? null, question: input.question, fileIds: added })
+  return saved.error ? saved : ok({ context: context.data, fileIds, saved: saved.data })
+}
+
+type StartedAsk = NonNullable<Awaited<ReturnType<typeof startAsk>>["data"]>
+
+/** The saved conversation a question went in, for the app to continue it; null for a quick question. */
+export const conversationRefOf = ({ saved }: StartedAsk) =>
+  saved && { id: saved.conversation.id, title: saved.conversation.title, exchangeId: saved.exchange.id }
+
+/** Alvy's whole answer to a started question, saved with it in a saved conversation. */
+export const answerStarted = async(started: StartedAsk, input: AskAssistantInput, handlers?: AnswerHandlers, signal?: AbortSignal) => {
+  const exchangeId = started.saved?.exchange.id ?? null
+  try {
+    const answer = await answerFrom(started.context, { ...input, exchangeId, fileIds: started.fileIds }, handlers, signal)
+    if (exchangeId !== null) {
+      await finishExchange(exchangeId, answer)
+    }
+    return answer
+  } catch (error) {
+    if (exchangeId !== null) {
+      await finishExchange(exchangeId, null)
+    }
+    throw error
+  }
+}
+
 /** Alvy's whole answer to a question, at once. */
 export const askAssistant = async(input: AskAssistantInput) => {
-  const context = await assistantContext(input)
-  return context.error ? context : ok(await answerFrom(context.data, input))
+  const started = await startAsk(input)
+  if (started.error) {
+    return started
+  }
+  return ok({ ...await answerStarted(started.data, input), conversation: conversationRefOf(started.data) })
 }
 
 /** The body of both `askAssistant` and `askAssistantStream`. */
@@ -243,11 +306,22 @@ export const ASK_ASSISTANT_BODY = {
     fileIds: { type: "array", maxItems: MAX_CONVERSATION_FILES, items: { type: "number" } },
     // the ids of the actions proposed in the conversation so far
     actionIds: { type: "array", maxItems: MAX_CONVERSATION_ACTIONS, items: { type: "number" } },
+    // a saved conversation to continue: `history` and `actionIds` are then ignored, and `fileIds` are only the question's
+    conversationId: { type: "number" },
+    // without `conversationId`: save the conversation this question starts
+    save: { type: "boolean" },
   },
   required: ["handler", "question"],
 } as const
 
 type AskAssistantBody = FromSchema<typeof ASK_ASSISTANT_BODY>
+
+/** The saved conversation a question went in (`conversation` of `askAssistant`, the `conversation` event of the stream). */
+export const CONVERSATION_REF_SCHEMA = {
+  type: "object",
+  properties: { id: { type: "number" }, title: { type: "string" }, exchangeId: { type: "number" } },
+  required: ["id", "title", "exchangeId"],
+} as const
 
 /** A route's request as `askAssistant`'s input; both routes require a member, so there's always a user. */
 export const askAssistantInput = (user: UserSchema | null, body: AskAssistantBody): AskAssistantInput => {
@@ -261,6 +335,8 @@ export const askAssistantInput = (user: UserSchema | null, body: AskAssistantBod
     history: body.history,
     fileIds: body.fileIds,
     actionIds: body.actionIds,
+    conversationId: body.conversationId,
+    save: body.save,
   }
 }
 
@@ -289,36 +365,16 @@ export default (server: JsonSchemaFastifyInstance) => {
               },
             },
             // the knowledge base items and passages (chunks) the answer could draw on, numbered as it cites them
-            sources: {
-              type: "array",
-              items: {
-                type: "object",
-                properties: {
-                  number: { type: "number" },
-                  id: { type: "number" },
-                  type: { type: "string", enum: ["ARTICLE", "DOCUMENT", "WEBSITE"] },
-                  title: { type: "string" },
-                  departmentId: { type: ["number", "null"] },
-                  folderId: { type: ["number", "null"] },
-                  url: { type: ["string", "null"] },
-                  snippets: {
-                    type: "array",
-                    items: {
-                      type: "object",
-                      properties: { headingPath: { type: ["string", "null"] }, text: { type: "string" } },
-                      required: ["headingPath", "text"],
-                    },
-                  },
-                },
-                required: ["number", "id", "type", "title", "departmentId", "folderId", "url", "snippets"],
-              },
-            },
+            sources: { type: "array", items: KNOWLEDGE_SOURCE_SCHEMA },
             // proposed while answering: each waits for the person to confirm it (`confirmAssistantAction`)
             actions: { type: "array", items: assistantActionSchema },
+            // the saved conversation it went in; null for a quick question
+            conversation: { anyOf: [CONVERSATION_REF_SCHEMA, { type: "null" }] },
           },
-          required: ["answer", "links", "sources", "actions"],
+          required: ["answer", "links", "sources", "actions", "conversation"],
         },
         404: messageSchema,
+        409: messageSchema,
         503: messageSchema,
       },
     },

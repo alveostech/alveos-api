@@ -135,6 +135,16 @@ const serviceConfigs = {
     pk: (id: number) => ({ id }),
     defaultOrder: ["creationTimestamp", "id"],
   }),
+  assistantConversations: CrudMixin({
+    target: "assistantConversationsTable",
+    pk: (id: number) => ({ id }),
+    defaultOrder: ["creationTimestamp", "id"],
+  }),
+  assistantExchanges: CrudMixin({
+    target: "assistantExchangesTable",
+    pk: (id: number) => ({ id }),
+    defaultOrder: ["creationTimestamp", "id"],
+  }),
   assistantFiles: CrudMixin({
     target: "assistantFilesTable",
     pk: (id: number) => ({ id }),

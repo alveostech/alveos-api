@@ -12958,6 +12958,8 @@ export class Api<
         fileIds?: number[];
         /** @maxItems 50 */
         actionIds?: number[];
+        conversationId?: number;
+        save?: boolean;
       },
       params: RequestParams = {},
     ) =>
@@ -13029,6 +13031,11 @@ export class Api<
               | null;
             error: null | string;
           }[];
+          conversation: {
+            id: number;
+            title: string;
+            exchangeId: number;
+          } | null;
         },
         {
           message: string;
@@ -13043,7 +13050,7 @@ export class Api<
       }),
 
     /**
-     * @description Events: `delta` `{ text }` for each piece of the answer, `tool` `{ name }` for each look-up, `action` (an `assistantActionSchema`) for each proposed action, then `done` `{ answer, links, sources, actions }` (as `askAssistant` answers) or `error` `{ reason }`.
+     * @description Events: `conversation` `{ id, title, exchangeId }` first, only in a saved conversation (`conversationId` or `save`), `delta` `{ text }` for each piece of the answer, `tool` `{ name }` for each look-up, `action` (an `assistantActionSchema`) for each proposed action, then `done` `{ answer, links, sources, actions }` (as `askAssistant` answers) or `error` `{ reason }`.
      *
      * @tags assistant
      * @name AskAssistantStream
@@ -13071,6 +13078,8 @@ export class Api<
         fileIds?: number[];
         /** @maxItems 50 */
         actionIds?: number[];
+        conversationId?: number;
+        save?: boolean;
       },
       params: RequestParams = {},
     ) =>
@@ -13353,6 +13362,275 @@ export class Api<
         }
       >({
         path: `/assistant/actions/dismiss`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description At most 100 per call: the next ones with `offset`. `search` matches the title or the name of a file sent, ignoring case.
+     *
+     * @tags assistant
+     * @name ListAssistantConversations
+     * @summary My saved conversations with the assistant, the latest first
+     * @request POST:/assistant/conversations/list
+     */
+    listAssistantConversations: (
+      data: {
+        handler: {
+          targetOrganizationId: number;
+        };
+        /** @maxLength 200 */
+        search?: string;
+        /** @min 0 */
+        offset?: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          id: number;
+          title: string;
+          /** @format date-time */
+          updatedAt: string;
+          fileNames: string[];
+          ticketCount: number;
+          toConfirmCount: number;
+        }[],
+        any
+      >({
+        path: `/assistant/conversations/list`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags assistant
+     * @name GetAssistantConversation
+     * @summary One of my saved conversations with the assistant: its questions and answers, files, actions and the issues proposed
+     * @request POST:/assistant/conversations/get
+     */
+    getAssistantConversation: (
+      data: {
+        handler: {
+          targetOrganizationId: number;
+        };
+        conversationId: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          id: number;
+          title: string;
+          /** @format date-time */
+          createdAt: string;
+          /** @format date-time */
+          updatedAt: string;
+          exchanges: {
+            id: number;
+            question: string;
+            status: "ANSWERING" | "ANSWERED" | "FAILED";
+            answer: null | string;
+            links: {
+              key: string;
+              issueId: number;
+            }[];
+            sources: {
+              number: number;
+              id: number;
+              type: "ARTICLE" | "DOCUMENT" | "WEBSITE";
+              title: string;
+              departmentId: null | number;
+              folderId: null | number;
+              url: null | string;
+              snippets: {
+                headingPath: null | string;
+                text: string;
+              }[];
+            }[];
+            files: {
+              /**
+               * @min -2147483648
+               * @max 2147483647
+               */
+              id: number;
+              /** @maxLength 255 */
+              fileName: string;
+              /** @maxLength 255 */
+              mimeType: string;
+              /**
+               * @min -2147483648
+               * @max 2147483647
+               */
+              size: number;
+              status: "PENDING" | "READY";
+              creationTimestamp: any;
+            }[];
+            actions: {
+              id: number;
+              type:
+                | "CREATE_ISSUE"
+                | "UPDATE_ISSUE"
+                | "CREATE_ARTICLE_DRAFT"
+                | "UPDATE_ARTICLE"
+                | "SAVE_FILE_TO_KNOWLEDGE";
+              status: "PROPOSED" | "DONE" | "FAILED" | "DISMISSED";
+              preview: {
+                department?: string;
+                space?: string;
+                issueType?: string;
+                key?: string;
+                title?: string;
+                description?: string;
+                content?: string;
+                priority?: string;
+                assignee?: null | string;
+                due?: null | string;
+                labels?: string[];
+                changes?: {
+                  field: "status" | "priority" | "assignee" | "due" | "labels";
+                  from: null | string;
+                  to: null | string;
+                }[];
+                before?: {
+                  title: string;
+                  content: string;
+                };
+                fileName?: string;
+              };
+              outcome:
+                | {
+                    kind: "issue";
+                    issueId: number;
+                    key: string;
+                  }
+                | {
+                    kind: "knowledgeItem";
+                    itemId: number;
+                    departmentId: number | null;
+                    folderId: number | null;
+                    title: string;
+                  }
+                | null;
+              error: null | string;
+            }[];
+            /** @format date-time */
+            askedAt: string;
+          }[];
+          tickets: {
+            actionId: number;
+            kind: "create" | "update";
+            status: "PROPOSED" | "DONE" | "FAILED" | "DISMISSED";
+            issueId: null | number;
+            key: null | string;
+            title: string;
+            department: string;
+            priority: null | string;
+            changes: {
+              field: "status" | "priority" | "assignee" | "due" | "labels";
+              from: null | string;
+              to: null | string;
+            }[];
+            error: null | string;
+            evidence: {
+              fileId: number;
+              fileName: string;
+              mimeType: string;
+              at: number | null;
+              quote: string | null;
+            } | null;
+          }[];
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/assistant/conversations/get`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags assistant
+     * @name RenameAssistantConversation
+     * @summary Rename one of my saved conversations with the assistant
+     * @request POST:/assistant/conversations/rename
+     */
+    renameAssistantConversation: (
+      data: {
+        handler: {
+          targetOrganizationId: number;
+        };
+        conversationId: number;
+        /**
+         * @minLength 1
+         * @maxLength 120
+         */
+        title: string;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          id: number;
+          title: string;
+          /** @format date-time */
+          updatedAt: string;
+          fileNames: string[];
+          ticketCount: number;
+          toConfirmCount: number;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/assistant/conversations/rename`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Actions still proposed in it are dismissed; the issues and articles already made stay.
+     *
+     * @tags assistant
+     * @name DeleteAssistantConversation
+     * @summary Delete one of my saved conversations with the assistant, with its files
+     * @request POST:/assistant/conversations/delete
+     */
+    deleteAssistantConversation: (
+      data: {
+        handler: {
+          targetOrganizationId: number;
+        };
+        conversationId: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          id: number;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/assistant/conversations/delete`,
         method: "POST",
         body: data,
         type: ContentType.Json,

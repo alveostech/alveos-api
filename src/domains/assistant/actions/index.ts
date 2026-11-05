@@ -1,5 +1,5 @@
 import type { z } from "zod"
-import { ASSISTANT_ACTION_STATUS, ASSISTANT_ACTION_TYPE } from "$types/assistant"
+import { ASSISTANT_ACTION_STATUS, ASSISTANT_ACTION_TYPE, type AssistantActionEvidence } from "$types/assistant"
 import { fail, ok } from "$utils/actionResult"
 import { isAuthorized } from "$utils/auth/securityHook"
 import service from "$utils/service"
@@ -23,9 +23,10 @@ const NOT_ALLOWED = "Not possible: it wasn't found, or the person doesn't have t
 
 /**
  * Keeps what Alvy proposes to do, once it's checked it can be done by the person: nothing happens
- * until they confirm it. `input` is the tool's, already validated against the action's schema.
+ * until they confirm it. `input` is the tool's, already validated against the action's schema;
+ * `evidence` what it draws on, when Alvy tells.
  */
-export const proposeAction = async(ctx: ActionContext, type: ASSISTANT_ACTION_TYPE, input: unknown) => {
+export const proposeAction = async(ctx: ActionContext, type: ASSISTANT_ACTION_TYPE, input: unknown, evidence: AssistantActionEvidence | null = null) => {
   const action = ACTIONS[type]
   const prepared = await action.prepare(ctx, input as z.infer<z.ZodObject>)
   if (prepared.error) {
@@ -42,6 +43,8 @@ export const proposeAction = async(ctx: ActionContext, type: ASSISTANT_ACTION_TY
     // every action's `Stored` is a plain object
     input: stored as Record<string, unknown>,
     preview,
+    exchangeId: ctx.exchangeId ?? null,
+    evidence,
   })
   return ok(toActionView(row))
 }

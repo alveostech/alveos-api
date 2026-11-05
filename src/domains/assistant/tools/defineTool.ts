@@ -9,6 +9,10 @@ import type { AssistantActionView } from "../actions/view"
 export type AssistantToolContext = {
   user: UserSchema
   organizationId: number
+  /** The question of a saved conversation being answered: the actions proposed belong to it. */
+  exchangeId?: number | null
+  /** The files of the conversation, the only ones an action's evidence can point at. */
+  fileIds?: number[]
   /** Hears each action Alvy proposes, so the app can show it as it's proposed. */
   onAction: (action: AssistantActionView) => void
 }

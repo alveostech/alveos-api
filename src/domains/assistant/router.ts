@@ -5,7 +5,11 @@ import registerAskAssistantStreamRoute from "./askAssistantStream"
 import registerConfirmAssistantActionRoute from "./confirmAssistantAction"
 import registerConfirmAssistantFileUploadRoute from "./confirmAssistantFileUpload"
 import registerCreateAssistantFileRoute from "./createAssistantFile"
+import registerDeleteAssistantConversationRoute from "./deleteAssistantConversation"
 import registerDismissAssistantActionRoute from "./dismissAssistantAction"
+import registerGetAssistantConversationRoute from "./getAssistantConversation"
+import registerListAssistantConversationsRoute from "./listAssistantConversations"
+import registerRenameAssistantConversationRoute from "./renameAssistantConversation"
 
 const prefix = "/assistant"
 
@@ -18,5 +22,9 @@ export default (server: JsonSchemaFastifyInstance) => {
     registerConfirmAssistantFileUploadRoute(instance)
     registerConfirmAssistantActionRoute(instance)
     registerDismissAssistantActionRoute(instance)
+    registerListAssistantConversationsRoute(instance)
+    registerGetAssistantConversationRoute(instance)
+    registerRenameAssistantConversationRoute(instance)
+    registerDeleteAssistantConversationRoute(instance)
   }, { prefix })
 }

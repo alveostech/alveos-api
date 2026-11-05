@@ -422,6 +422,37 @@ const relations = defineRelations(schemas, r => ({
       alias: "issueSourceProcessedBy",
     }),
   },
+  assistantConversationsTable: {
+    organization: r.one.organizationsTable({
+      from: r.assistantConversationsTable.organizationId,
+      to: r.organizationsTable.id,
+      optional: false,
+    }),
+    user: r.one.usersTable({
+      from: r.assistantConversationsTable.userId,
+      to: r.usersTable.id,
+      optional: false,
+    }),
+    exchanges: r.many.assistantExchangesTable({
+      from: r.assistantConversationsTable.id,
+      to: r.assistantExchangesTable.conversationId,
+    }),
+  },
+  assistantExchangesTable: {
+    conversation: r.one.assistantConversationsTable({
+      from: r.assistantExchangesTable.conversationId,
+      to: r.assistantConversationsTable.id,
+      optional: false,
+    }),
+    files: r.many.assistantFilesTable({
+      from: r.assistantExchangesTable.id,
+      to: r.assistantFilesTable.exchangeId,
+    }),
+    actions: r.many.assistantActionsTable({
+      from: r.assistantExchangesTable.id,
+      to: r.assistantActionsTable.exchangeId,
+    }),
+  },
   assistantFilesTable: {
     organization: r.one.organizationsTable({
       from: r.assistantFilesTable.organizationId,
@@ -432,6 +463,10 @@ const relations = defineRelations(schemas, r => ({
       from: r.assistantFilesTable.uploaderId,
       to: r.usersTable.id,
       optional: false,
+    }),
+    exchange: r.one.assistantExchangesTable({
+      from: r.assistantFilesTable.exchangeId,
+      to: r.assistantExchangesTable.id,
     }),
   },
   assistantActionsTable: {
@@ -444,6 +479,10 @@ const relations = defineRelations(schemas, r => ({
       from: r.assistantActionsTable.userId,
       to: r.usersTable.id,
       optional: false,
+    }),
+    exchange: r.one.assistantExchangesTable({
+      from: r.assistantActionsTable.exchangeId,
+      to: r.assistantExchangesTable.id,
     }),
   },
 }))

@@ -1,7 +1,8 @@
 import { index, integer, jsonb, pgEnum, pgTable, serial, timestamp, varchar } from "drizzle-orm/pg-core"
+import { assistantExchangesTable } from "./AssistantExchangesTable"
 import { organizationsTable } from "./OrganizationsTable"
 import { usersTable } from "./UsersTable"
-import { ASSISTANT_ACTION_STATUS, ASSISTANT_ACTION_TYPE, type AssistantActionOutcome, type AssistantActionPreview } from "$types/assistant"
+import { ASSISTANT_ACTION_STATUS, ASSISTANT_ACTION_TYPE, type AssistantActionEvidence, type AssistantActionOutcome, type AssistantActionPreview } from "$types/assistant"
 
 export const assistantActionTypeEnum = pgEnum("ASSISTANT_ACTION_TYPE", [
   ASSISTANT_ACTION_TYPE.CREATE_ISSUE,
@@ -32,10 +33,15 @@ export const assistantActionsTable = pgTable("AssistantActions", {
   status: assistantActionStatusEnum().notNull().default(ASSISTANT_ACTION_STATUS.PROPOSED),
   outcome: jsonb().$type<AssistantActionOutcome>(),
   error: varchar({ length: 1000 }),
+  // the question of a saved conversation it was proposed in; kept (DISMISSED if still PROPOSED) when the conversation is deleted
+  exchangeId: integer().references(() => assistantExchangesTable.id, { onDelete: "set null" }),
+  // what it draws on, when Alvy tells
+  evidence: jsonb().$type<AssistantActionEvidence>(),
   creationTimestamp: timestamp({ withTimezone: true }).notNull().defaultNow(),
   resolvedTimestamp: timestamp({ withTimezone: true }),
 }, table => [
   index().on(table.userId, table.organizationId),
+  index().on(table.exchangeId),
 ])
 
 export type AssistantActionSchema = typeof assistantActionsTable.$inferSelect
