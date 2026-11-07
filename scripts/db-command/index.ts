@@ -25,8 +25,9 @@ const askForConfirmation = async(command: DbCommand): Promise<void> => {
 const program = new Command()
 
 program.argument("<command>", `Command (${dbCommands.join(", ")})`)
+program.argument("[args...]", "The command's arguments, if it takes any")
 
-program.action(async(commandArg: string) => {
+program.action(async(commandArg: string, args: string[]) => {
   if (!dbCommands.includes(commandArg as DbCommand)) {
     console.error(`Unknown command "${commandArg}". Valid commands: ${dbCommands.join(", ")}`)
     exit(1)
@@ -36,7 +37,7 @@ program.action(async(commandArg: string) => {
   await askForConfirmation(command)
 
   for (const commandHandler of getCommandHandlers(command)) {
-    await commandHandler()
+    await commandHandler(args)
   }
 
   await postgresInstance.end()

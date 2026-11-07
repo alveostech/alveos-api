@@ -16,4 +16,5 @@ export const appLinks = {
   resetPassword: (code: string) => link("/reset-password", { code }),
   issue: (issueId: number) => link(`/dashboard/issues/${issueId}`),
   myWork: () => link("/dashboard/issues/my-work"),
+  staffDashboard: () => link("/dashboard/staff"),
 }

@@ -2224,6 +2224,70 @@ export interface AssistantActionSchema {
   error: string | null;
 }
 
+export interface StaffMemberSchema {
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  id: number;
+  /** @maxLength 255 */
+  name: string;
+  /** @maxLength 255 */
+  email: string;
+  avatarColor:
+    | "BLUE"
+    | "CYAN"
+    | "VIOLET"
+    | "PINK"
+    | "EMERALD"
+    | "ORANGE"
+    | "SKY"
+    | "PURPLE";
+  accountCompleted: boolean;
+  blocked: boolean;
+  creationTimestamp: any;
+}
+
+export interface StaffAuditEntrySchema {
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  id: number;
+  action: "STAFF_INVITED" | "STAFF_INVITE_RESENT" | "STAFF_REVOKED";
+  details: Partial<Record<string, any>>;
+  creationTimestamp: any;
+  actor: {
+    /**
+     * @min -2147483648
+     * @max 2147483647
+     */
+    id: number;
+    /** @maxLength 255 */
+    name: string;
+  } | null;
+  targetUser: {
+    /**
+     * @min -2147483648
+     * @max 2147483647
+     */
+    id: number;
+    /** @maxLength 255 */
+    name: string;
+    /** @maxLength 255 */
+    email: string;
+  } | null;
+  targetOrganization: {
+    /**
+     * @min -2147483648
+     * @max 2147483647
+     */
+    id: number;
+    /** @maxLength 255 */
+    name: string;
+  } | null;
+}
+
 import type {
   AxiosInstance,
   AxiosRequestConfig,
@@ -2899,7 +2963,7 @@ export class Api<
      *
      * @tags auth
      * @name GetInvite
-     * @summary What an invite link is for: who's invited, to which organizations
+     * @summary What an invite link is for: who's invited, to which organizations, and whether to the Alveos staff
      * @request POST:/auth/invite
      */
     getInvite: (
@@ -2917,6 +2981,7 @@ export class Api<
             id: number;
             name: string;
           }[];
+          staff: boolean;
         },
         | {
             reason: "NOT_FOUND" | "EXPIRED" | "ALREADY_USED";
@@ -14244,6 +14309,285 @@ export class Api<
         }
       >({
         path: `/assistant/conversations/delete`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+  };
+  staff = {
+    /**
+     * No description
+     *
+     * @tags staff
+     * @name ListStaff
+     * @summary Get the Alveos staff, pending invites included
+     * @request POST:/staff/list
+     */
+    listStaff: (
+      data: {
+        page?: number;
+        nItems?: number;
+        sorter?:
+          | "name"
+          | "-name"
+          | "email"
+          | "-email"
+          | "creationTimestamp"
+          | "-creationTimestamp";
+        /** @maxItems 20 */
+        filters?: {
+          field: "name" | "email";
+          operator:
+            | "IS_ANY_OF"
+            | "IS_NONE_OF"
+            | "CONTAINS"
+            | "BEFORE"
+            | "AFTER"
+            | "BETWEEN";
+          /**
+           * @maxItems 100
+           * @minItems 1
+           */
+          values: string[];
+        }[];
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          items: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+            /** @maxLength 255 */
+            email: string;
+            avatarColor:
+              | "BLUE"
+              | "CYAN"
+              | "VIOLET"
+              | "PINK"
+              | "EMERALD"
+              | "ORANGE"
+              | "SKY"
+              | "PURPLE";
+            accountCompleted: boolean;
+            blocked: boolean;
+            creationTimestamp: any;
+          }[];
+          pagination: {
+            page: number;
+            totalPages: number;
+            totalItems: number;
+            nItems: number;
+          };
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/staff/list`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Without an account, or with one still pending: a pending staff account and an emailed link to set a password (`INVITED`). With a completed account: staff right away, and notified (`ADDED`). Nothing is saved if the email can't be sent.
+     *
+     * @tags staff
+     * @name InviteStaff
+     * @summary Invite someone to the Alveos staff by email
+     * @request POST:/staff/invite
+     */
+    inviteStaff: (
+      data: {
+        /**
+         * @maxLength 255
+         * @pattern \S
+         */
+        name: string;
+        /**
+         * @format email
+         * @maxLength 255
+         */
+        email: string;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          userId: number;
+          status: "INVITED" | "ADDED";
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/staff/invite`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags staff
+     * @name ResendStaffInvite
+     * @summary Send a pending staff member a new invite link; the previous one stops working
+     * @request POST:/staff/resend-invite
+     */
+    resendStaffInvite: (
+      data: {
+        userId: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          userId: number;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/staff/resend-invite`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description You can't take yourself off: another staff member has to, so the staff is never left empty.
+     *
+     * @tags staff
+     * @name RevokeStaff
+     * @summary Take someone off the staff, or withdraw their pending staff invite
+     * @request POST:/staff/revoke
+     */
+    revokeStaff: (
+      data: {
+        userId: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          userId: number;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/staff/revoke`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags staff
+     * @name ListStaffAuditLog
+     * @summary Get the staff audit log, newest first
+     * @request POST:/staff/audit-log/list
+     */
+    listStaffAuditLog: (
+      data: {
+        page?: number;
+        nItems?: number;
+        /** @maxItems 20 */
+        filters?: {
+          field:
+            | "action"
+            | "actor"
+            | "targetUser"
+            | "targetOrganization"
+            | "date";
+          operator:
+            | "IS_ANY_OF"
+            | "IS_NONE_OF"
+            | "CONTAINS"
+            | "BEFORE"
+            | "AFTER"
+            | "BETWEEN";
+          /**
+           * @maxItems 100
+           * @minItems 1
+           */
+          values: string[];
+        }[];
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          items: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            action: "STAFF_INVITED" | "STAFF_INVITE_RESENT" | "STAFF_REVOKED";
+            details: Partial<Record<string, any>>;
+            creationTimestamp: any;
+            actor: {
+              /**
+               * @min -2147483648
+               * @max 2147483647
+               */
+              id: number;
+              /** @maxLength 255 */
+              name: string;
+            } | null;
+            targetUser: {
+              /**
+               * @min -2147483648
+               * @max 2147483647
+               */
+              id: number;
+              /** @maxLength 255 */
+              name: string;
+              /** @maxLength 255 */
+              email: string;
+            } | null;
+            targetOrganization: {
+              /**
+               * @min -2147483648
+               * @max 2147483647
+               */
+              id: number;
+              /** @maxLength 255 */
+              name: string;
+            } | null;
+          }[];
+          pagination: {
+            page: number;
+            totalPages: number;
+            totalItems: number;
+            nItems: number;
+          };
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/staff/audit-log/list`,
         method: "POST",
         body: data,
         type: ContentType.Json,

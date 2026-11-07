@@ -3,7 +3,8 @@ import { requireRole } from "$utils/auth/securityHook"
 import { USER_ROLE } from "$types/roles"
 import { ORGANIZATION_USER_ROLE } from "$types/organizations"
 import { DEPARTMENT_USER_ROLE } from "$types/departments"
-import { ACCOUNT_ROLE, AVATAR_COLOR } from "$types/users"
+import { ACCOUNT_ROLE } from "$types/users"
+import { randomAvatarColor } from "$utils/avatarColor"
 import { fail, ok } from "$utils/actionResult"
 import { CODE_TYPE } from "$types/codes"
 import service from "$utils/service"
@@ -28,11 +29,6 @@ const messageSchema = {
   required: ["message"],
   additionalProperties: false,
 } as const
-
-const randomAvatarColor = () => {
-  const colors = Object.values(AVATAR_COLOR)
-  return colors[Math.floor(Math.random() * colors.length)]
-}
 
 type InviteOrganizationUserInput = {
   /** The name the email is sent on behalf of. */

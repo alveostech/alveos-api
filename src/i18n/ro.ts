@@ -19,6 +19,19 @@ export default {
       body: "{{inviterName}} te-a adăugat în {{organizationName}}. Conectează-te cu contul tău Alveos ca să începi să lucrezi acolo.",
       cta: "Conectează-te",
     },
+    staffInvite: {
+      subject: "{{inviterName}} te-a invitat în echipa staff Alveos",
+      heading: "Alătură-te echipei staff Alveos",
+      body: "{{inviterName}} te-a invitat în echipa staff Alveos: vei vedea toate organizațiile de pe platformă și le vei gestiona din dashboard-ul staff. Setează-ți parola ca să termini de creat contul.",
+      cta: "Acceptă invitația",
+      disclaimer: "Linkul expiră în 7 zile. Dacă nu te așteptai la această invitație, poți ignora acest email.",
+    },
+    addedToStaff: {
+      subject: "Acum faci parte din echipa staff Alveos",
+      heading: "Bun venit în echipa staff Alveos",
+      body: "{{inviterName}} te-a adăugat în echipa staff Alveos. Conectează-te cu contul tău Alveos ca să deschizi dashboard-ul staff.",
+      cta: "Conectează-te",
+    },
     resetPassword: {
       subject: "Resetează-ți parola Alveos",
       heading: "Resetează-ți parola",

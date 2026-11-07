@@ -18,6 +18,19 @@ const en = {
       body: "{{inviterName}} added you to {{organizationName}}. Log in with your Alveos account to start working there.",
       cta: "Log in",
     },
+    staffInvite: {
+      subject: "{{inviterName}} invited you to the Alveos staff",
+      heading: "Join the Alveos staff",
+      body: "{{inviterName}} invited you to the Alveos staff: you’ll see every organization on the platform and manage it from the staff dashboard. Set your password to finish creating your account.",
+      cta: "Accept invitation",
+      disclaimer: "The link expires in 7 days. If you weren’t expecting this invitation, you can ignore this email.",
+    },
+    addedToStaff: {
+      subject: "You’re now on the Alveos staff",
+      heading: "Welcome to the Alveos staff",
+      body: "{{inviterName}} added you to the Alveos staff. Log in with your Alveos account to open the staff dashboard.",
+      cta: "Log in",
+    },
     resetPassword: {
       subject: "Reset your Alveos password",
       heading: "Reset your password",

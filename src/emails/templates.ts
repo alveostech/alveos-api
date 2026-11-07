@@ -5,6 +5,8 @@ import PasswordChangedEmail from "./PasswordChangedEmail"
 import ResetPasswordEmail from "./ResetPasswordEmail"
 import SlaBreachEmail from "./SlaBreachEmail"
 import SampleEmail from "./SampleEmail"
+import StaffInviteEmail from "./StaffInviteEmail"
+import AddedToStaffEmail from "./AddedToStaffEmail"
 
 // Every email the API sends: `sendTemplateEmail({ template: "<key>", ... })`
 const templates = {
@@ -15,6 +17,8 @@ const templates = {
   PasswordChangedEmail,
   ChecklistReminderEmail,
   SlaBreachEmail,
+  StaffInviteEmail,
+  AddedToStaffEmail,
 } as const
 
 export default templates

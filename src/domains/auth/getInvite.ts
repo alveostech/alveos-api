@@ -1,6 +1,7 @@
 import { JsonSchemaFastifyInstance } from "$types"
 import { authRateLimit, tooManyRequestsSchema } from "$utils/auth/rateLimit"
 import { requireGuest } from "$utils/auth/securityHook"
+import { ACCOUNT_ROLE } from "$types/users"
 import service from "$utils/service"
 import { findInvite, invalidCodeSchema } from "./invites"
 
@@ -15,7 +16,7 @@ export default (server: JsonSchemaFastifyInstance) => {
     schema: {
       tags: ["auth"],
       operationId: "getInvite",
-      summary: "What an invite link is for: who's invited, to which organizations",
+      summary: "What an invite link is for: who's invited, to which organizations, and whether to the Alveos staff",
       body: {
         type: "object",
         properties: {
@@ -43,8 +44,10 @@ export default (server: JsonSchemaFastifyInstance) => {
                 additionalProperties: false,
               },
             },
+            // invited to the Alveos staff (possibly besides organizations)
+            staff: { type: "boolean" },
           },
-          required: ["email", "name", "organizations"],
+          required: ["email", "name", "organizations", "staff"],
           additionalProperties: false,
         },
         404: invalidCodeSchema,
@@ -66,6 +69,7 @@ export default (server: JsonSchemaFastifyInstance) => {
         email: invite.user.email,
         name: invite.user.name,
         organizations: memberships.flatMap(({ organization }) => (organization ? [organization] : [])),
+        staff: invite.user.role === ACCOUNT_ROLE.STAFF,
       })
     },
   })

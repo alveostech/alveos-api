@@ -160,6 +160,12 @@ const serviceConfigs = {
     pk: (id: number) => ({ id }),
     defaultOrder: ["creationTimestamp", "id"],
   }),
+  staffAuditLog: CrudMixin({
+    target: "staffAuditLogTable",
+    pk: (id: number) => ({ id }),
+    // newest first: the dashboard reads the latest actions
+    defaultOrder: ["-creationTimestamp", "-id"],
+  }),
 }
 
 export default serviceConfigs

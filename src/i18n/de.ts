@@ -19,6 +19,19 @@ export default {
       body: "{{inviterName}} hat dich zu {{organizationName}} hinzugefügt. Melde dich mit deinem Alveos-Konto an, um dort loszulegen.",
       cta: "Anmelden",
     },
+    staffInvite: {
+      subject: "{{inviterName}} hat dich ins Alveos-Staff eingeladen",
+      heading: "Werde Teil des Alveos-Staffs",
+      body: "{{inviterName}} hat dich ins Alveos-Staff eingeladen: Du siehst alle Organisationen der Plattform und verwaltest sie im Staff-Dashboard. Lege dein Passwort fest, um dein Konto fertig einzurichten.",
+      cta: "Einladung annehmen",
+      disclaimer: "Der Link läuft in 7 Tagen ab. Wenn du diese Einladung nicht erwartet hast, kannst du diese E-Mail ignorieren.",
+    },
+    addedToStaff: {
+      subject: "Du bist jetzt im Alveos-Staff",
+      heading: "Willkommen im Alveos-Staff",
+      body: "{{inviterName}} hat dich zum Alveos-Staff hinzugefügt. Melde dich mit deinem Alveos-Konto an, um das Staff-Dashboard zu öffnen.",
+      cta: "Anmelden",
+    },
     resetPassword: {
       subject: "Setze dein Alveos-Passwort zurück",
       heading: "Passwort zurücksetzen",

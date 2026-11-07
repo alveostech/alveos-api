@@ -494,6 +494,22 @@ const relations = defineRelations(schemas, r => ({
       to: r.assistantExchangesTable.id,
     }),
   },
+  staffAuditLogTable: {
+    actor: r.one.usersTable({
+      from: r.staffAuditLogTable.actorId,
+      to: r.usersTable.id,
+      alias: "staffAuditActor",
+    }),
+    targetUser: r.one.usersTable({
+      from: r.staffAuditLogTable.targetUserId,
+      to: r.usersTable.id,
+      alias: "staffAuditTargetUser",
+    }),
+    targetOrganization: r.one.organizationsTable({
+      from: r.staffAuditLogTable.targetOrganizationId,
+      to: r.organizationsTable.id,
+    }),
+  },
 }))
 
 export default relations

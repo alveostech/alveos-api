@@ -19,6 +19,19 @@ export default {
       body: "{{inviterName}} ha aggiunto il tuo account a {{organizationName}}. Accedi con il tuo account Alveos per iniziare a lavorarci.",
       cta: "Accedi",
     },
+    staffInvite: {
+      subject: "{{inviterName}} ti ha invitato nello staff di Alveos",
+      heading: "Entra nello staff di Alveos",
+      body: "{{inviterName}} ti ha invitato nello staff di Alveos: vedrai tutte le organizzazioni della piattaforma e le gestirai dalla dashboard staff. Imposta la password per completare il tuo account.",
+      cta: "Accetta l’invito",
+      disclaimer: "Il link scade tra 7 giorni. Se non ti aspettavi questo invito, puoi ignorare questa email.",
+    },
+    addedToStaff: {
+      subject: "Ora fai parte dello staff di Alveos",
+      heading: "Ti diamo il benvenuto nello staff di Alveos",
+      body: "{{inviterName}} ha aggiunto il tuo account allo staff di Alveos. Accedi con il tuo account Alveos per aprire la dashboard staff.",
+      cta: "Accedi",
+    },
     resetPassword: {
       subject: "Reimposta la tua password di Alveos",
       heading: "Reimposta la password",

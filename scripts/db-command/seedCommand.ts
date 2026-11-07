@@ -3,7 +3,7 @@ import service from "$utils/service"
 import { DEPARTMENT_TEMPLATE } from "$types/issues"
 import { DEPARTMENT_USER_ROLE } from "$types/departments"
 import { ORGANIZATION_USER_ROLE } from "$types/organizations"
-import { AVATAR_COLOR } from "$types/users"
+import { ACCOUNT_ROLE, AVATAR_COLOR } from "$types/users"
 import { createDepartment } from "$domains/departments/createDepartment"
 import { CommandHandler } from "./config"
 import seedContentCommandHandler from "./seedContentCommand"
@@ -12,7 +12,8 @@ import seedContentCommandHandler from "./seedContentCommand"
 // rows can't follow the rules that live in code, e.g. a department member belongs to the department's
 // organization, so a random seed leaves everyone without departments.
 
-type SeedPerson = { name: string, email: string, avatarColor: AVATAR_COLOR }
+// `role`: CUSTOMER when left out
+type SeedPerson = { name: string, email: string, avatarColor: AVATAR_COLOR, role?: ACCOUNT_ROLE }
 
 type SeedOrganization = {
   name: string
@@ -31,6 +32,8 @@ const USERS: SeedPerson[] = [
   // UTILITY_USER: admin of one organization and a plain member of the other, with a mix of
   // department roles in both, to try every access level from a single login
   { name: "Utility User", email: "utility@alveos.local", avatarColor: AVATAR_COLOR.PURPLE },
+  // Alveos staff, in no organization: opens on the staff dashboard
+  { name: "Stella Staff", email: "staff@alveos.local", avatarColor: AVATAR_COLOR.BLUE, role: ACCOUNT_ROLE.STAFF },
 ]
 
 const ORGANIZATIONS: SeedOrganization[] = [
@@ -132,8 +135,8 @@ const seedCommandHandler: CommandHandler = async() => {
   const passwordHash = await hashPassword("password")
 
   const userIds = new Map<string, number>()
-  for (const { name, email, avatarColor } of USERS) {
-    const user = await service("users").insert({ name, email, avatarColor, passwordHash })
+  for (const { name, email, avatarColor, role } of USERS) {
+    const user = await service("users").insert({ name, email, avatarColor, passwordHash, role })
     userIds.set(email, user.id)
   }
 
@@ -143,7 +146,7 @@ const seedCommandHandler: CommandHandler = async() => {
 
   // the base seed stops at the skeleton (users, organizations, departments and their memberships);
   // seedContentCommand fills it with projects, issues, knowledge and AI usage
-  await seedContentCommandHandler()
+  await seedContentCommandHandler([])
 }
 
 export default seedCommandHandler
