@@ -13310,6 +13310,7 @@ export class Api<
         actionIds?: number[];
         conversationId?: number;
         save?: boolean;
+        departmentId?: number;
       },
       params: RequestParams = {},
     ) =>
@@ -13430,6 +13431,7 @@ export class Api<
         actionIds?: number[];
         conversationId?: number;
         save?: boolean;
+        departmentId?: number;
       },
       params: RequestParams = {},
     ) =>
@@ -13952,6 +13954,41 @@ export class Api<
         any
       >({
         path: `/assistant/conversations/list`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Without `q`: my open issues, my departments and my projects. With it: issues by key (e.g. `SUP-12`) or title, departments and projects by name, published knowledge items by title; up to 5 of each kind. `ref` is what goes in the question after `@`.
+     *
+     * @tags assistant
+     * @name SearchAssistantMentions
+     * @summary What I can mention to the assistant: issues, departments, projects and knowledge items I can see
+     * @request POST:/assistant/mentions/search
+     */
+    searchAssistantMentions: (
+      data: {
+        handler: {
+          targetOrganizationId: number;
+        };
+        /** @maxLength 255 */
+        q?: string;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          kind: "issue" | "department" | "project" | "knowledge";
+          id: number;
+          label: string;
+          ref: string;
+        }[],
+        any
+      >({
+        path: `/assistant/mentions/search`,
         method: "POST",
         body: data,
         type: ContentType.Json,

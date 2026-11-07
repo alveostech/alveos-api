@@ -12,6 +12,7 @@ import registerGetAssistantConversationRoute from "./getAssistantConversation"
 import registerListAssistantConversationsRoute from "./listAssistantConversations"
 import registerNameAssistantFileSpeakersRoute from "./nameAssistantFileSpeakers"
 import registerRenameAssistantConversationRoute from "./renameAssistantConversation"
+import registerSearchAssistantMentionsRoute from "./searchAssistantMentions"
 import registerStopAssistantExchangeRoute from "./stopAssistantExchange"
 import registerStreamAssistantExchangeRoute from "./streamAssistantExchange"
 
@@ -31,6 +32,7 @@ export default (server: JsonSchemaFastifyInstance) => {
     registerConfirmAssistantActionRoute(instance)
     registerDismissAssistantActionRoute(instance)
     registerListAssistantConversationsRoute(instance)
+    registerSearchAssistantMentionsRoute(instance)
     registerGetAssistantConversationRoute(instance)
     registerRenameAssistantConversationRoute(instance)
     registerDeleteAssistantConversationRoute(instance)

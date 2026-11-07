@@ -84,6 +84,8 @@ export type AskAssistantInput = {
   conversationId?: number
   /** Without `conversationId`: start a saved conversation with this question (the Alvy page), not a quick one (the home). */
   save?: boolean
+  /** The department the person is working in (one of theirs): the default for the issues Alvy proposes, and what it weighs first. */
+  departmentId?: number
 }
 
 /**
@@ -91,7 +93,7 @@ export type AskAssistantInput = {
  * their departments' issues of the last week, recurring problems and the knowledge base. The request for
  * the model, plus the issue links and knowledge sources that go with the answer.
  */
-export const assistantContext = async({ user, organizationId, question, history = [], fileIds = [], actionIds = [] }: AskAssistantInput) => {
+export const assistantContext = async({ user, organizationId, question, history = [], fileIds = [], actionIds = [], departmentId }: AskAssistantInput) => {
   const userId = user.id
   const files = await conversationFiles({ userId, organizationId, fileIds })
   if (files.error) {
@@ -104,6 +106,10 @@ export const assistantContext = async({ user, organizationId, question, history 
     columns: { id: true, name: true },
   })
   const departmentIds = departments.map(({ id }) => id)
+  const focused = departmentId === undefined ? null : departments.find(({ id }) => id === departmentId)
+  if (focused === undefined) {
+    return fail(400, `Department ${departmentId} isn't one of yours`)
+  }
   const inOrganization = { department: { organizationId } }
 
   const [organization, earlierActions, mine, week, recurring, knowledge] = await Promise.all([
@@ -158,6 +164,9 @@ export const assistantContext = async({ user, organizationId, question, history 
   const prompt = [
     `Person: ${user.name}. Now: ${now.toISOString().slice(0, 16).replace("T", " ")} UTC.`,
     `Organization: ${organization.name}. Their departments: ${departments.map(({ id, name }) => `${name} (id ${id})`).join(", ") || "none"}.`,
+    focused
+      ? `They're working in ${focused.name} (id ${focused.id}): propose issues there unless the question points elsewhere, and weigh its issues and knowledge first.`
+      : null,
     `# Open issues assigned to them (${mineItems.length})\n${mineItems.map(issueLine).join("\n") || "(none)"}`,
     `# Their departments' issues opened in the last 7 days (${weekItems.length}, ${closedThisWeek} already closed)\n${weekItems.map(issueLine).join("\n") || "(none)"}`,
     `# Recurring problems this week\n${recurringLines.join("\n") || "(none)"}`,
@@ -341,6 +350,8 @@ export const ASK_ASSISTANT_BODY = {
     conversationId: { type: "number" },
     // without `conversationId`: save the conversation this question starts
     save: { type: "boolean" },
+    // one of the person's departments, picked in the composer: the default for the issues Alvy proposes
+    departmentId: { type: "number" },
   },
   required: ["handler", "question"],
 } as const
@@ -368,6 +379,7 @@ export const askAssistantInput = (user: UserSchema | null, body: AskAssistantBod
     actionIds: body.actionIds,
     conversationId: body.conversationId,
     save: body.save,
+    departmentId: body.departmentId,
   }
 }
 
@@ -404,6 +416,7 @@ export default (server: JsonSchemaFastifyInstance) => {
           },
           required: ["answer", "links", "sources", "actions", "conversation"],
         },
+        400: messageSchema,
         404: messageSchema,
         409: messageSchema,
         503: messageSchema,

@@ -28,8 +28,8 @@ export default (server: JsonSchemaFastifyInstance) => {
         + "`delta` `{ text }` for each piece of the answer, `tool` `{ name }` for each look-up, `action` (an `assistantActionSchema`) for each proposed action, "
         + "then `done` `{ answer, links, sources, actions }` (as `askAssistant` answers) or `error` `{ reason }`.",
       body: ASK_ASSISTANT_BODY,
-      // only before the stream starts: a file or conversation that isn't the person's, a file already sent
-      response: { 404: messageSchema, 409: messageSchema },
+      // only before the stream starts: a department, file or conversation that isn't the person's, a file already sent
+      response: { 400: messageSchema, 404: messageSchema, 409: messageSchema },
     },
     handler: async(req, reply) => {
       const input = askAssistantInput(req.user, req.body)
