@@ -1,13 +1,11 @@
-import { offTriage } from "$domains/issues/fields"
+import { assistantIssueScope } from "./issueScope"
 import { publishedItemsWhere } from "$domains/knowledge/items"
 import { readableDepartmentIds } from "$domains/knowledge/space"
-import { issuesTable } from "$schemas/IssuesTable"
 import { JsonSchemaFastifyInstance } from "$types"
 import { ISSUE_STATUS_KIND } from "$types/issues"
 import { PROJECT_STATUS } from "$types/projects"
 import { USER_ROLE } from "$types/roles"
-import { issueInReachOf, issueVisibleTo } from "$utils/auth/issueVisibility"
-import { isOrganizationAdmin, requireRole } from "$utils/auth/securityHook"
+import { requireRole } from "$utils/auth/securityHook"
 import { containsPattern } from "$utils/drizzle/filters"
 import service from "$utils/service"
 
@@ -34,19 +32,16 @@ export const searchAssistantMentions = async({ userId, organizationId, q }: { us
   const pattern = term ? containsPattern(term) : null
   const key = KEY_PATTERN.exec(term)
 
+  const scope = await assistantIssueScope(userId, organizationId)
   const issueWhere = pattern
     ? key
       ? { department: { organizationId, issuePrefix: (key[1] ?? "").toUpperCase() }, ...key[2] ? { number: Number(key[2]) } : {} }
-      : { department: { organizationId }, title: { ilike: pattern } }
-    : { department: { organizationId }, assigneeId: userId, status: { kind: { ne: ISSUE_STATUS_KIND.DONE } } }
-
-  // as All issues shows them (listOrganizationIssues): admins see every department's, others those in their reach
-  const isAdmin = await isOrganizationAdmin(userId, organizationId)
-  const visible = isAdmin ? [] : [issueVisibleTo(userId), { OR: [issueInReachOf(userId), { shares: { userId } }] }]
+      : { title: { ilike: pattern } }
+    : { assigneeId: userId, status: { kind: { ne: ISSUE_STATUS_KIND.DONE } } }
 
   const [issues, departments, projects, knowledge] = await Promise.all([
     issuesService.list({
-      where: { ...issueWhere, RAW: table => offTriage(table as typeof issuesTable), AND: visible },
+      where: { ...scope, ...issueWhere },
       columns: { id: true, title: true, number: true },
       with: { department: { columns: { issuePrefix: true } } },
       orderBy: { updateTimestamp: "desc", id: "desc" },

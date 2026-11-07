@@ -6,7 +6,8 @@ import { semanticSearchKnowledge } from "$domains/knowledge/semanticSearchKnowle
 import { USER_ROLE } from "$types/roles"
 import { isAuthorized, requireRole } from "$utils/auth/securityHook"
 import service from "$utils/service"
-import { type AssistantToolContext, defineTool, fromResult } from "./defineTool"
+import { type AssistantToolContext, defineTool } from "./defineTool"
+import { addIssueLink, addSource } from "./found"
 import { findIssueByKey } from "./lookups"
 
 const issueStatusesService = service("issueStatuses")
@@ -26,12 +27,12 @@ export const issueKeyInput = z.string().trim().min(1).max(30).describe("The issu
 export const departmentIdInput = z.number().int().describe("The department's id, as listed in the prompt")
 
 /** What Alvy can look up by itself, as the person asking: nothing here changes anything. */
-export const readTools = ({ user, organizationId }: AssistantToolContext) => [
+export const readTools = ({ user, organizationId, found }: AssistantToolContext) => [
   defineTool({
     name: "search_knowledge",
     description: "Search the knowledge base (the organization's space and the department spaces the person reads) by meaning and exact words. "
-      + "Use it with your own words, e.g. the topic of a shared file, when the passages in the prompt don't cover what's asked. "
-      + "Each result has its best passages; cite results by title. Drafts never show up.",
+      + "Use it whenever the question may be answered by the knowledge base (procedures, policies, how-tos), with your own words, e.g. the topic of a shared file. "
+      + "Each result has its best passages and a number: cite it in square brackets, e.g. [2]. Drafts never show up.",
     input: z.strictObject({
       query: z.string().trim().min(1).max(1000).describe("What to look for: a question or a few words"),
     }),
@@ -39,6 +40,16 @@ export const readTools = ({ user, organizationId }: AssistantToolContext) => [
       const { items } = await semanticSearchKnowledge({ userId: user.id, organizationId, q: query, nItems: SEARCH_RESULTS })
       return {
         data: items.map(item => ({
+          // how the answer cites it, and the app shows it under the answer
+          number: addSource(found, {
+            id: item.id,
+            type: item.type,
+            title: item.title,
+            departmentId: item.departmentId,
+            folderId: item.folderId,
+            url: item.url,
+            snippets: item.snippets,
+          }),
           itemId: item.id,
           type: item.type,
           title: item.title,
@@ -53,13 +64,20 @@ export const readTools = ({ user, organizationId }: AssistantToolContext) => [
 
   defineTool({
     name: "read_knowledge_item",
-    description: `Read the whole text of a knowledge item found with search_knowledge or in the prompt: an article's Markdown or a document's text, ${MAX_READ_CHARS} characters at a time. `
-      + "Read an article before proposing to update it.",
+    description: `Read the whole text of a knowledge item found with search_knowledge: an article's Markdown or a document's text, ${MAX_READ_CHARS} characters at a time. `
+      + "Read an article before proposing to update it. Cite it by its number.",
     input: z.strictObject({
       itemId: z.number().int().describe("The item's id"),
       offset: z.number().int().min(0).optional().describe("Where to go on reading from: the previous call's nextOffset"),
     }),
-    run: async({ itemId, offset }) => fromResult(await readKnowledgeItem({ userId: user.id, organizationId, itemId, offset })),
+    run: async({ itemId, offset }) => {
+      const result = await readKnowledgeItem({ userId: user.id, organizationId, itemId, offset })
+      if (result.error) {
+        return { error: result.error.message }
+      }
+      const { id, type, title, url, departmentId, folderId } = result.data
+      return { data: { number: addSource(found, { id, type, title, url, departmentId, folderId, snippets: [] }), ...result.data } }
+    },
   }),
 
   defineTool({
@@ -67,16 +85,17 @@ export const readTools = ({ user, organizationId }: AssistantToolContext) => [
     description: "Get an issue by its key: its properties, description, checklist and latest messages. Use it before proposing to update an issue.",
     input: z.strictObject({ key: issueKeyInput }),
     run: async({ key }) => {
-      const found = await findIssueByKey(organizationId, key)
+      const byKey = await findIssueByKey(organizationId, key)
       // also for an issue the person can't see: its existence stays hidden
-      if (!found || !await isAuthorized(user, READ_ISSUE_SECURITY, { targetIssueId: found.id, actsOnIssueId: found.id })) {
+      if (!byKey || !await isAuthorized(user, READ_ISSUE_SECURITY, { targetIssueId: byKey.id, actsOnIssueId: byKey.id })) {
         return { error: `Issue ${key} not found` }
       }
-      const result = await getIssue({ departmentId: found.departmentId, issueId: found.id, userId: user.id })
+      const result = await getIssue({ departmentId: byKey.departmentId, issueId: byKey.id, userId: user.id })
       if (result.error) {
         return { error: result.error.message }
       }
       const issue = result.data
+      addIssueLink(found, issue.key, issue.id)
       return {
         data: {
           key: issue.key,

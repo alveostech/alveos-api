@@ -4,6 +4,7 @@ import type { UserSchema } from "$schemas/UsersTable"
 import type { ActionResult } from "$utils/actionResult"
 import type { LlmTool } from "$utils/llm"
 import type { AssistantActionView } from "../actions/view"
+import type { Found } from "./found"
 
 /** Who's asking and what they shared: every tool acts as that person, in that organization. */
 export type AssistantToolContext = {
@@ -15,6 +16,8 @@ export type AssistantToolContext = {
   fileIds?: number[]
   /** Hears each action Alvy proposes, so the app can show it as it's proposed. */
   onAction: (action: AssistantActionView) => void
+  /** Where look-ups leave the knowledge items and issues they showed, to go with the answer. */
+  found: Found
 }
 
 /** What a tool sends back: data (as JSON) or a refusal the model reads and recovers from. */

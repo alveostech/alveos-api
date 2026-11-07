@@ -5,14 +5,11 @@ import { MAX_CONVERSATION_FILES, conversationFiles } from "./files"
 import type { startLiveAnswer } from "./liveAnswers"
 import { KNOWLEDGE_SOURCE_SCHEMA } from "./schema"
 import { assistantTools } from "./tools"
-import { listDepartmentRecurringProblems } from "$domains/issues/listDepartmentRecurringProblems"
-import { ISSUE_WITH, toListItem } from "$domains/issues/issues"
-import { semanticSearchKnowledge } from "$domains/knowledge/semanticSearchKnowledge"
+import { createFound } from "./tools/found"
 import type { FromSchema } from "json-schema-to-ts"
 import type { UserSchema } from "$schemas/UsersTable"
 import { JsonSchemaFastifyInstance } from "$types"
 import { AI_USAGE_OPERATION } from "$types/aiUsage"
-import type { AssistantIssueLink } from "$types/assistant"
 import { ISSUE_STATUS_KIND } from "$types/issues"
 import { USER_ROLE } from "$types/roles"
 import { issueInReachOf, issueVisibleTo } from "$utils/auth/issueVisibility"
@@ -27,46 +24,32 @@ const departmentsService = service("departments")
 const organizationsService = service("organizations")
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000
-const MAX_ISSUES_PER_LIST = 40
-const MAX_KNOWLEDGE_ITEMS = 5
 
 const SYSTEM_PROMPT = `You are Alvy, the assistant inside Alveos, a platform where support and operations teams handle issues and keep a knowledge base.
-Answer the person's question using only the data in the prompt: their issues, their departments' week, recurring problems, knowledge base passages and the files they shared.
+The prompt has who the person is, their departments, a one-line summary of their work, the files they shared and the conversation so far.
+Everything else you look up with tools, as the person sees it: call them when the question needs them, and only then.
+- Their issues and their departments' work: search_issues (e.g. their open issues: assignee "me", open true, sort "due"; this week's: openedFrom), get_issue for one issue in full.
+- Recurring problems: list_recurring_problems. Projects: list_projects, get_project.
+- The knowledge base: search_knowledge, then read_knowledge_item for a whole item. Cite an item by its number in square brackets, e.g. [2]: the app shows those items under the answer.
+- The files they shared: read_shared_file for a document's text or a recording's transcript; images are already in the prompt. When the question is about a file, answer from it and name the file you draw on.
+- A department's types, statuses, people and labels: get_department_options.
 - Be concise and practical: lead with what needs attention, then the details. Markdown, short lists, no tables.
-- When you use a knowledge base passage, cite its item number in square brackets, e.g. [2]: the app shows those passages under the answer.
-- Refer to issues by their key (e.g. SUP-12) and title, exactly as listed: the app turns keys into links.
-- An issue is overdue when its due date is past; its SLA is breached when "SLA due" is past and it isn't paused.
-- The files they shared come with their text, or as images: when the question is about a file, answer from it, and name the file you draw on.
-- You have tools: look things up (the knowledge base, an issue, a department's options) when the prompt doesn't have what you need.
+- Refer to issues by their key (e.g. SUP-12) and title, exactly as the tools give them: the app turns keys into links.
+- An issue is overdue when its due date is past; its SLA is breached when its SLA due time is past and it isn't paused.
 - You can also propose actions: creating or updating issues, writing an article draft, updating an article, adding a shared document to the knowledge base.
   Propose only what the person asks for or clearly wants (e.g. "open tickets for these problems"); when unsure, ask first.
   Nothing happens until the person confirms it in the app, which shows each proposal with all its details under your answer:
   say in a line what you proposed and why, without repeating its details, and never that it's done.
   A proposal refused for permissions can't be done by this person: say so, don't retry it.
-- If the data doesn't answer the question, say so plainly and suggest where to look. Never invent issues, people or numbers.
+- If neither the prompt nor the tools answer the question, say so plainly and suggest where to look. Never invent issues, people or numbers.
 - The question may follow up on earlier exchanges of the same conversation: read it in their light.
 - Answer in the language of the question.`
-
-type IssueRow = ReturnType<typeof toListItem>
-
-const issueLine = (issue: IssueRow) => [
-  `- ${issue.key} "${issue.title}"`,
-  `status ${issue.status.name} (${issue.status.kind})`,
-  `priority ${issue.priority}`,
-  `department ${issue.department.name}`,
-  issue.assignee ? `assignee ${issue.assignee.name}` : "unassigned",
-  issue.due ? `due ${issue.due}` : null,
-  issue.sla ? `SLA due ${issue.sla.dueAt}${issue.sla.paused ? " (paused)" : ""}` : null,
-].filter(Boolean).join(", ")
 
 /** An earlier question of the same conversation and Alvy's answer, oldest first. */
 type AssistantExchange = { question: string, answer: string }
 
 // a follow-up needs the last few exchanges, not the whole chat
 const MAX_HISTORY = 6
-
-/** Every issue key the context names, so the frontend can link them in the answer. */
-type IssueLink = AssistantIssueLink
 
 export type AskAssistantInput = {
   user: UserSchema
@@ -111,66 +94,27 @@ export const assistantContext = async({ user, organizationId, question, history 
     return fail(400, `Department ${departmentId} isn't one of yours`)
   }
   const inOrganization = { department: { organizationId } }
+  const today = now.toISOString().slice(0, 10)
+  const myOpen = { assigneeId: userId, ...inOrganization, status: { kind: { ne: ISSUE_STATUS_KIND.DONE } }, AND: [issueInReachOf(userId)] }
 
-  const [organization, earlierActions, mine, week, recurring, knowledge] = await Promise.all([
+  // a one-line summary, counts only: what tells Alvy whether its tools are worth calling
+  const [organization, earlierActions, openCount, overdueCount, weekCount] = await Promise.all([
     organizationsService.getOrFail(organizationId),
     conversationActionsSection({ user, organizationId }, actionIds),
-    issuesService.list({
-      where: { assigneeId: userId, ...inOrganization, status: { kind: { ne: ISSUE_STATUS_KIND.DONE } }, AND: [issueInReachOf(userId)] },
-      with: ISSUE_WITH,
-      orderBy: { due: "asc", id: "asc" },
-      limit: MAX_ISSUES_PER_LIST,
-    }),
+    issuesService.count({ where: myOpen }),
+    issuesService.count({ where: { ...myOpen, due: { lt: today } } }),
     departmentIds.length > 0
-      ? issuesService.list({
-        where: { departmentId: { in: departmentIds }, openedAt: { gte: new Date(now.getTime() - WEEK_MS) }, AND: [issueVisibleTo(userId)] },
-        with: ISSUE_WITH,
-        orderBy: { openedAt: "desc", id: "desc" },
-        limit: MAX_ISSUES_PER_LIST,
-      })
-      : [],
-    Promise.all(departments.map(async department => ({
-      department,
-      problems: await listDepartmentRecurringProblems({ departmentId: department.id, userId, now }) ?? [],
-    }))),
-    semanticSearchKnowledge({ userId, organizationId, q: question, nItems: MAX_KNOWLEDGE_ITEMS }).catch((error: unknown) => {
-      console.error("Assistant knowledge search failed", error)
-      return { items: [] }
-    }),
+      ? issuesService.count({ where: { departmentId: { in: departmentIds }, openedAt: { gte: new Date(now.getTime() - WEEK_MS) }, AND: [issueVisibleTo(userId)] } })
+      : 0,
   ])
-
-  const mineItems = mine.map(row => toListItem(row))
-  const weekItems = week.map(row => toListItem(row))
-  const closedThisWeek = week.filter(row => row.closedAt && now.getTime() - row.closedAt.getTime() < WEEK_MS).length
-
-  const recurringLines = recurring.flatMap(({ department, problems }) => problems.map(problem =>
-    `- ${department.name}: "${problem.title}", ${problem.occurrences} issues this week, ${problem.article ? `covered by the article "${problem.article.title}"` : "no article covers it"}`))
-  // numbered as the model cites them and the frontend shows them; a keyword-only match has no passage
-  const sources = knowledge.items.map((item, index) => ({
-    number: index + 1,
-    id: item.id,
-    type: item.type,
-    title: item.title,
-    departmentId: item.departmentId,
-    folderId: item.folderId,
-    url: item.url,
-    snippets: item.snippets,
-  }))
-  const passages = sources.map(source => [
-    `## [${source.number}] ${source.title}`,
-    ...source.snippets.map(snippet => `${snippet.headingPath ? `### ${snippet.headingPath}\n` : ""}${snippet.text}`),
-  ].join("\n\n"))
 
   const prompt = [
     `Person: ${user.name}. Now: ${now.toISOString().slice(0, 16).replace("T", " ")} UTC.`,
     `Organization: ${organization.name}. Their departments: ${departments.map(({ id, name }) => `${name} (id ${id})`).join(", ") || "none"}.`,
     focused
-      ? `They're working in ${focused.name} (id ${focused.id}): propose issues there unless the question points elsewhere, and weigh its issues and knowledge first.`
+      ? `They're working in ${focused.name} (id ${focused.id}): propose issues there unless the question points elsewhere, and look at its issues and knowledge first.`
       : null,
-    `# Open issues assigned to them (${mineItems.length})\n${mineItems.map(issueLine).join("\n") || "(none)"}`,
-    `# Their departments' issues opened in the last 7 days (${weekItems.length}, ${closedThisWeek} already closed)\n${weekItems.map(issueLine).join("\n") || "(none)"}`,
-    `# Recurring problems this week\n${recurringLines.join("\n") || "(none)"}`,
-    `# Knowledge base passages for the question\n${passages.join("\n\n") || "(none found)"}`,
+    `Summary: ${openCount} open issues assigned to them (${overdueCount} overdue); ${weekCount} issues opened in their departments in the last 7 days.`,
     files.data.section,
     earlierActions,
     history.length > 0
@@ -179,10 +123,6 @@ export const assistantContext = async({ user, organizationId, question, history 
     `# Question\n${question}`,
   ].filter(Boolean).join("\n\n")
 
-  const links = new Map<string, IssueLink>()
-  for (const issue of [...mineItems, ...weekItems]) {
-    links.set(issue.key, { key: issue.key, issueId: issue.id })
-  }
   return ok({
     request: {
       system: SYSTEM_PROMPT,
@@ -192,8 +132,8 @@ export const assistantContext = async({ user, organizationId, question, history 
       // room for tool calls (an article's content) besides the answer
       maxTokens: 16000,
     },
-    links: [...links.values()],
-    sources,
+    // what the tools find while answering: the knowledge items to cite, the issues to link
+    found: createFound(),
   })
 }
 
@@ -208,10 +148,10 @@ export type AnswerHandlers = {
 
 /**
  * Alvy's whole answer from its context, looking things up and proposing actions as it goes, with the
- * issue links, knowledge sources and proposed actions that go with it.
+ * issue links, knowledge sources and proposed actions that go with it (what its tools found).
  */
 export const answerFrom = async(
-  { request, links, sources }: AssistantContext,
+  { request, found }: AssistantContext,
   { user, organizationId, exchangeId = null, fileIds = [] }: Pick<AskAssistantInput, "user" | "organizationId" | "fileIds"> & { exchangeId?: number | null },
   { onText = () => {}, onToolCall, onAction }: AnswerHandlers = {},
   signal?: AbortSignal,
@@ -226,9 +166,10 @@ export const answerFrom = async(
       actions.push(action)
       onAction?.(action)
     },
+    found,
   })
   const answer = await streamTextWithTools({ ...request, tools }, { onText, onToolCall: name => onToolCall?.(name) }, signal)
-  return { answer: answer.trim(), links, sources, actions }
+  return { answer: answer.trim(), links: [...found.links.values()], sources: found.sources, actions }
 }
 
 /**
@@ -296,7 +237,8 @@ export const answerLive = async(started: StartedAsk, input: AskAssistantInput, l
     const exchangeId = started.saved?.exchange.id
     if (live.stopped && exchangeId !== undefined) {
       const { text, actions } = live.snapshot
-      const answer = { answer: text.trim(), links: started.context.links, sources: started.context.sources, actions }
+      const { found } = started.context
+      const answer = { answer: text.trim(), links: [...found.links.values()], sources: found.sources, actions }
       // over the FAILED that answerStarted saved
       await finishExchange(exchangeId, answer)
       live.finish({ event: "done", data: answer })

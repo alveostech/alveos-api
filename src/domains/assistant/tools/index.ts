@@ -6,6 +6,7 @@ import type { LlmTool } from "$utils/llm"
 import service from "$utils/service"
 import { ACTIONS, proposeAction } from "../actions"
 import { type AssistantToolContext, defineTool } from "./defineTool"
+import { contextTools } from "./contextTools"
 import { readTools } from "./readTools"
 
 const departmentUsersService = service("departmentUsers")
@@ -60,5 +61,5 @@ const proposeTool = (ctx: AssistantToolContext, type: ASSISTANT_ACTION_TYPE) => 
 export const assistantTools = async(ctx: AssistantToolContext): Promise<LlmTool[]> => {
   const writesKnowledge = await writesSomeSpace(ctx.user.id, ctx.organizationId)
   const actions = Object.values(ASSISTANT_ACTION_TYPE).filter(type => writesKnowledge || !KNOWLEDGE_ACTIONS.includes(type))
-  return [...readTools(ctx), ...actions.map(type => proposeTool(ctx, type))]
+  return [...readTools(ctx), ...contextTools(ctx), ...actions.map(type => proposeTool(ctx, type))]
 }

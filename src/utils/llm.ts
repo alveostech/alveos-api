@@ -90,6 +90,27 @@ export type LlmTool = {
 // a question rarely needs more: past it, the model answers with what it found
 const DEFAULT_MAX_TOOL_ROUNDS = 8
 
+const CACHED = { type: "ephemeral" } as const
+
+/**
+ * The messages with a cache breakpoint on their last block: the next round (which only appends to them)
+ * reads all of it from the cache instead of paying for it again.
+ */
+const withCacheBreakpoint = (messages: Anthropic.MessageParam[]): Anthropic.MessageParam[] => {
+  const last = messages.at(-1)
+  // only user turns here (the question, then tool results): the next round appends after them
+  if (last?.role !== "user") {
+    return messages
+  }
+  const blocks: Anthropic.ContentBlockParam[] = typeof last.content === "string" ? [{ type: "text", text: last.content }] : [...last.content]
+  const end = blocks.at(-1)
+  if (!end || end.type === "thinking" || end.type === "redacted_thinking") {
+    return messages
+  }
+  blocks[blocks.length - 1] = { ...end, cache_control: CACHED }
+  return [...messages.slice(0, -1), { role: "user", content: blocks }]
+}
+
 const runTool = async(tools: LlmTool[], block: Anthropic.ToolUseBlock): Promise<Anthropic.ToolResultBlockParam> => {
   const tool = tools.find(({ definition }) => definition.name === block.name)
   if (!tool) {
@@ -129,8 +150,9 @@ export const streamTextWithTools = async(
       const stream = client.messages.stream({
         model: env.LLM_MODEL,
         max_tokens: maxTokens,
-        system,
-        messages,
+        // tools then system: the same for every question, so cached once for all of them
+        system: [{ type: "text", text: system, cache_control: CACHED }],
+        messages: withCacheBreakpoint(messages),
         tools: tools.map(({ definition }) => definition),
         // the last round must answer
         ...round >= maxRounds && { tool_choice: { type: "none" as const } },

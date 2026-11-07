@@ -5,7 +5,7 @@ import client from "$sdk/client"
 import env from "$env"
 import { proposeAction } from "$domains/assistant/actions"
 import { finishExchange, startExchange } from "$domains/assistant/conversations"
-import { conversationFiles } from "$domains/assistant/files"
+import { conversationFiles, readConversationFile } from "$domains/assistant/files"
 import { ASSISTANT_ACTION_TYPE } from "$types/assistant"
 import { TRANSCRIPTION_PROVIDER } from "$types/transcriptions"
 import { postgresInstance } from "$utils/drizzle/instance"
@@ -105,13 +105,17 @@ void describe("assistant recordings", { skip: env.TRANSCRIBER !== "mock" && "the
     assert.strictEqual((await client.assistant.nameAssistantFileSpeakers({ handler, fileId: file.id, speakers: [{ label: "spk_0", name: "X" }] })).status, 404)
   })
 
-  void it("is read by Alvy as its transcript with the speakers' names, but never as placeholder lines", async() => {
+  void it("is listed to Alvy, which reads its transcript with the speakers' names when needed, never placeholder lines", async() => {
     const file = await uploadRecording("meeting.mp3", 30)
     await transcribed(file.id)
+    const read = (fileIds = [file.id]) => readConversationFile({ ...member(), fileIds, fileId: file.id })
 
     const mock = (await conversationFiles({ ...member(), fileIds: [file.id] })).data?.section ?? ""
     assert.ok(mock.includes("its transcription isn't available yet"))
     assert.ok(!mock.includes("example line"))
+    assert.strictEqual((await read()).error?.status, 409)
+    // only the conversation's own files
+    assert.strictEqual((await read([])).error?.status, 404)
 
     // as a real transcription would have it
     const { transcriptionId } = await service("assistantFiles").getOrFail(file.id)
@@ -120,8 +124,13 @@ void describe("assistant recordings", { skip: env.TRANSCRIBER !== "mock" && "the
       lines: [{ at: 0, speaker: "spk_0", text: "Good morning." }, { at: 75, speaker: "spk_1", text: "The grinder is noisy." }],
       speakers: [{ label: "spk_0", hint: "", suggestedName: null, name: "Giulia" }, { label: "spk_1", hint: "", suggestedName: "Marco", name: null }],
     })
-    const real = await conversationFiles({ ...member(), fileIds: [file.id] })
-    assert.ok(real.data?.section?.includes(`<file id="${file.id}" name="meeting.mp3" type="recording" duration="00:30">\n[00:00] Giulia: Good morning.\n[01:15] Marco: The grinder is noisy.\n</file>`))
+    // the prompt only lists it; its text comes from read_shared_file
+    const listed = (await conversationFiles({ ...member(), fileIds: [file.id] })).data?.section ?? ""
+    assert.ok(listed.includes(`- file ${file.id} "meeting.mp3": recording, 00:30, transcribed`))
+    assert.ok(!listed.includes("Good morning"))
+    const { data } = await read()
+    assert.strictEqual(data?.text, "[00:00] Giulia: Good morning.\n[01:15] Marco: The grinder is noisy.")
+    assert.strictEqual(data.nextOffset, null)
   })
 
   void it("shows in its conversation as a transcript to play, its lines linking the tickets that quote them", async() => {
