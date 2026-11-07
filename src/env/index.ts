@@ -18,7 +18,7 @@ export const envSchema = z.object({
   AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
   // Local MinIO only; unset on AWS, where the SDK resolves endpoint and credentials (IAM role) itself
   S3_ENDPOINT: z.url().optional(),
-  S3_REGION: z.string().default("eu-central-1"),
+  S3_REGION: z.string().default("eu-north-1"),
   // Credentials for the local MinIO, used only together with S3_ENDPOINT
   MINIO_ROOT_USER: z.string().optional(),
   MINIO_ROOT_PASSWORD: z.string().optional(),
@@ -35,7 +35,7 @@ export const envSchema = z.object({
   OIDC_COOKIE_KEYS: z.string().transform(value => value.split(",").map(key => key.trim()).filter(Boolean)).pipe(z.array(z.string()).min(1)),
   EMAIL_FROM: z.string(),
   // SES region on AWS (credentials from the IAM role); locally emails go to MailHog instead
-  AWS_REGION: z.string().default("eu-central-1"),
+  AWS_REGION: z.string().default("eu-north-1"),
   MAILHOG_HOST: z.string().default("127.0.0.1"),
   MAILHOG_SMTP_PORT: z.coerce.number().default(1025),
   // MailHog's inbox and API (the tests read the emails sent through it)
@@ -54,6 +54,15 @@ export const envSchema = z.object({
   ANTHROPIC_BASE_URL: z.url().optional(),
   // not needed by the local proxy
   ANTHROPIC_API_KEY: z.string().optional(),
+  // Audio and video transcription: "aws" calls Amazon Transcribe in AWS_REGION; "mock" makes placeholder lines with
+  // no AWS, for local development and tests. No default, like EMBEDDING_PROVIDER
+  TRANSCRIBER: z.enum(["aws", "mock"]),
+  // A real S3 bucket in AWS_REGION, also when files live in the local MinIO (which Transcribe can't read): it holds
+  // the copies Transcribe reads (staged from MinIO, or a .mov's extracted audio) and its output, each deleted after its job
+  TRANSCRIPTION_BUCKET_NAME: z.string().optional(),
+}).refine(env => env.TRANSCRIBER !== "aws" || env.TRANSCRIPTION_BUCKET_NAME, {
+  message: "TRANSCRIPTION_BUCKET_NAME is required with TRANSCRIBER=aws",
+  path: ["TRANSCRIPTION_BUCKET_NAME"],
 })
 
 export type Env = z.infer<typeof envSchema>

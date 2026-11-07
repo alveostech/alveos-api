@@ -5,11 +5,15 @@ import type { IssueSourceSchema } from "$schemas/IssueSourcesTable"
 import { AI_USAGE_OPERATION } from "$types/aiUsage"
 import { CUSTOM_FIELD_KIND, ISSUE_PRIORITY, ISSUE_STATUS_KIND } from "$types/issues"
 import { ISSUE_SOURCE_FAILURE, type SourceChange, type SourceReview } from "$types/issueSources"
+import { TRANSCRIPTION_PROVIDER, TRANSCRIPTION_STATUS } from "$types/transcriptions"
 import { PermanentIndexError, fileText, normalizeText } from "$utils/knowledgeIndex/extractText"
 import { type LlmImage, generateJson } from "$utils/llm"
 import service from "$utils/service"
+import { isRecording } from "$utils/transcription"
+import { formatTimestamp, transcriptText } from "$utils/transcription/speakers"
 
 const issueAttachmentsService = service("issueAttachments")
+const transcriptionsService = service("transcriptions")
 
 // ~40k tokens: enough for a long call transcript or a few dozen pages
 const MAX_SOURCE_LENGTH = 160_000
@@ -91,8 +95,34 @@ type UnnumberedChange = SourceChange extends infer Change ? Change extends Sourc
 /** Why a source's review can't be made, for good: retrying won't help. */
 export class UnreadableSourceError extends Error {}
 
-/** The source's file as the model reads it: its text, or the image itself. */
-const readSource = async(attachment: { s3Key: string, mimeType: string, fileName: string }): Promise<{ text: string } | { image: LlmImage }> => {
+/** What a review of a recording says while its transcript is only placeholder lines (mock): nothing to propose. */
+const PLACEHOLDER_REVIEW: SourceReview = {
+  summary: "Example transcript: real transcription isn't available yet, so this recording wasn't reviewed.",
+  highlights: [],
+  changes: [],
+}
+
+type SourceFile = { s3Key: string, mimeType: string, fileName: string, durationSeconds: number | null, transcriptionId: number | null }
+
+/**
+ * The source's file as the model reads it: its text, the image itself, or a recording's transcript
+ * (never downloaded); `placeholder` for a mock transcript, which isn't sent to the model.
+ */
+const readSource = async(attachment: SourceFile): Promise<{ text: string } | { image: LlmImage } | { placeholder: true }> => {
+  if (isRecording(attachment)) {
+    const transcription = attachment.transcriptionId ? await transcriptionsService.get(attachment.transcriptionId) : null
+    if (transcription?.status !== TRANSCRIPTION_STATUS.DONE) {
+      throw new UnreadableSourceError("The recording hasn't been transcribed")
+    }
+    if (transcription.provider === TRANSCRIPTION_PROVIDER.MOCK) {
+      return { placeholder: true }
+    }
+    const text = transcriptText(transcription)
+    if (!text) {
+      throw new UnreadableSourceError("Nothing is said in the recording")
+    }
+    return { text: `(a recording, ${formatTimestamp(attachment.durationSeconds ?? 0)} long: a line per \`[mm:ss] Speaker: text\`)\n\n${text}` }
+  }
   const object = await attachmentsBucket.bucket.getObject(attachment.s3Key)
   const bytes = await object.Body?.transformToByteArray()
   if (!bytes || bytes.length === 0) {
@@ -132,6 +162,9 @@ export const reviewSource = async(source: Pick<IssueSourceSchema, "issueId" | "a
     return null
   }
   const read = await readSource(attachment)
+  if ("placeholder" in read) {
+    return PLACEHOLDER_REVIEW
+  }
 
   const { issue, fields } = brief
   const statuses = options.data.statuses.filter(status => status.kind !== ISSUE_STATUS_KIND.DONE && status.id !== issue.status.id)

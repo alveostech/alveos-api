@@ -155,6 +155,11 @@ const serviceConfigs = {
     pk: (id: number) => ({ id }),
     defaultOrder: ["creationTimestamp", "id"],
   }),
+  transcriptions: CrudMixin({
+    target: "transcriptionsTable",
+    pk: (id: number) => ({ id }),
+    defaultOrder: ["creationTimestamp", "id"],
+  }),
 }
 
 export default serviceConfigs

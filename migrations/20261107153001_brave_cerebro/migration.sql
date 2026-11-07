@@ -1,0 +1,1 @@
+ALTER TABLE "Transcriptions" ADD COLUMN "speakers" jsonb;

@@ -722,10 +722,11 @@ export interface IssueAttachmentSchema {
   /** @maxLength 255 */
   mimeType: string;
   /**
-   * @min -2147483648
-   * @max 2147483647
+   * @min -9007199254740991
+   * @max 9007199254740991
    */
   size: number;
+  durationSeconds: number | null;
   creationTimestamp: any;
 }
 
@@ -768,10 +769,11 @@ export interface IssueMessageSchema {
     /** @maxLength 255 */
     mimeType: string;
     /**
-     * @min -2147483648
-     * @max 2147483647
+     * @min -9007199254740991
+     * @max 9007199254740991
      */
     size: number;
+    durationSeconds: number | null;
     creationTimestamp: any;
   }[];
 }
@@ -1355,10 +1357,11 @@ export interface IssueDetailSchema {
       /** @maxLength 255 */
       mimeType: string;
       /**
-       * @min -2147483648
-       * @max 2147483647
+       * @min -9007199254740991
+       * @max 9007199254740991
        */
       size: number;
+      durationSeconds: number | null;
       creationTimestamp: any;
     }[];
   }[];
@@ -1527,6 +1530,23 @@ export interface IssueSourceSchema {
   attachmentId: number;
   fileName: string;
   mimeType: string;
+  durationSeconds: number | null;
+  transcript: {
+    provider: "MOCK" | "AWS_TRANSCRIBE";
+    language: string | null;
+    speakers: {
+      label: string;
+      hint: string;
+      suggestedName: string | null;
+      name: string | null;
+    }[];
+    lines: {
+      at: number;
+      speaker: string;
+      speakerName: string;
+      text: string;
+    }[];
+  } | null;
   uploader: {
     id: number;
     name: string;
@@ -2115,12 +2135,44 @@ export interface AssistantFileSchema {
   /** @maxLength 255 */
   mimeType: string;
   /**
-   * @min -2147483648
-   * @max 2147483647
+   * @min -9007199254740991
+   * @max 9007199254740991
    */
   size: number;
-  status: "PENDING" | "READY";
+  status: "PENDING" | "TRANSCRIBING" | "READY" | "FAILED";
+  durationSeconds: number | null;
   creationTimestamp: any;
+}
+
+export interface AssistantFileDetailSchema {
+  file: {
+    /**
+     * @min -2147483648
+     * @max 2147483647
+     */
+    id: number;
+    /** @maxLength 255 */
+    fileName: string;
+    /** @maxLength 255 */
+    mimeType: string;
+    /**
+     * @min -9007199254740991
+     * @max 9007199254740991
+     */
+    size: number;
+    status: "PENDING" | "TRANSCRIBING" | "READY" | "FAILED";
+    durationSeconds: number | null;
+    creationTimestamp: any;
+  };
+  failure: "UNSUPPORTED" | "UNAVAILABLE" | "FAILED" | null;
+  speakers:
+    | {
+        label: string;
+        hint: string;
+        suggestedName: string | null;
+        name: string | null;
+      }[]
+    | null;
 }
 
 export interface AssistantActionSchema {
@@ -3450,7 +3502,8 @@ export class Api<
               | "SOURCE_REVIEW"
               | "ASSISTANT"
               | "REPLY_DRAFT"
-              | "ARTICLE_DRAFT";
+              | "ARTICLE_DRAFT"
+              | "TRANSCRIPTION";
             calls: number;
             inputTokens: number;
           }[];
@@ -6389,10 +6442,11 @@ export class Api<
               /** @maxLength 255 */
               mimeType: string;
               /**
-               * @min -2147483648
-               * @max 2147483647
+               * @min -9007199254740991
+               * @max 9007199254740991
                */
               size: number;
+              durationSeconds: number | null;
               creationTimestamp: any;
             }[];
           }[];
@@ -6958,10 +7012,11 @@ export class Api<
             /** @maxLength 255 */
             mimeType: string;
             /**
-             * @min -2147483648
-             * @max 2147483647
+             * @min -9007199254740991
+             * @max 9007199254740991
              */
             size: number;
+            durationSeconds: number | null;
             creationTimestamp: any;
           }[];
         },
@@ -7005,12 +7060,19 @@ export class Api<
           | "image/png"
           | "image/jpeg"
           | "image/gif"
-          | "image/webp";
+          | "image/webp"
+          | "audio/mpeg"
+          | "audio/mp4"
+          | "audio/wav"
+          | "video/mp4"
+          | "video/quicktime";
         /**
          * @min 1
-         * @max 26214400
+         * @max 2147483648
          */
         size: number;
+        /** @min 1 */
+        durationSeconds?: number;
       },
       params: RequestParams = {},
     ) =>
@@ -7027,10 +7089,11 @@ export class Api<
             /** @maxLength 255 */
             mimeType: string;
             /**
-             * @min -2147483648
-             * @max 2147483647
+             * @min -9007199254740991
+             * @max 9007199254740991
              */
             size: number;
+            durationSeconds: number | null;
             creationTimestamp: any;
           };
           uploadUrl: string;
@@ -7077,10 +7140,11 @@ export class Api<
           /** @maxLength 255 */
           mimeType: string;
           /**
-           * @min -2147483648
-           * @max 2147483647
+           * @min -9007199254740991
+           * @max 9007199254740991
            */
           size: number;
+          durationSeconds: number | null;
           creationTimestamp: any;
         },
         {
@@ -7132,7 +7196,7 @@ export class Api<
       }),
 
     /**
-     * @description Upload the file with `createIssueAttachment` and `confirmIssueAttachmentUpload` first. The source starts PROCESSING; `listIssueSources` shows it TO_REVIEW (with its proposed changes) or FAILED once the review is done.
+     * @description Upload the file with `createIssueAttachment` and `confirmIssueAttachmentUpload` first. The source starts PROCESSING; `listIssueSources` shows it TO_REVIEW (with its proposed changes) or FAILED once the review is done. A recording is transcribed first (still PROCESSING), then reviewed from its transcript.
      *
      * @tags issues
      * @name CreateIssueSource
@@ -7157,6 +7221,23 @@ export class Api<
           attachmentId: number;
           fileName: string;
           mimeType: string;
+          durationSeconds: null | number;
+          transcript: {
+            provider: "MOCK" | "AWS_TRANSCRIBE";
+            language: string | null;
+            speakers: {
+              label: string;
+              hint: string;
+              suggestedName: null | string;
+              name: null | string;
+            }[];
+            lines: {
+              at: number;
+              speaker: string;
+              speakerName: string;
+              text: string;
+            }[];
+          } | null;
           uploader: {
             id: number;
             name: string;
@@ -7334,6 +7415,23 @@ export class Api<
           attachmentId: number;
           fileName: string;
           mimeType: string;
+          durationSeconds: null | number;
+          transcript: {
+            provider: "MOCK" | "AWS_TRANSCRIBE";
+            language: string | null;
+            speakers: {
+              label: string;
+              hint: string;
+              suggestedName: null | string;
+              name: null | string;
+            }[];
+            lines: {
+              at: number;
+              speaker: string;
+              speakerName: string;
+              text: string;
+            }[];
+          } | null;
           uploader: {
             id: number;
             name: string;
@@ -7512,6 +7610,23 @@ export class Api<
           attachmentId: number;
           fileName: string;
           mimeType: string;
+          durationSeconds: null | number;
+          transcript: {
+            provider: "MOCK" | "AWS_TRANSCRIBE";
+            language: string | null;
+            speakers: {
+              label: string;
+              hint: string;
+              suggestedName: null | string;
+              name: null | string;
+            }[];
+            lines: {
+              at: number;
+              speaker: string;
+              speakerName: string;
+              text: string;
+            }[];
+          } | null;
           uploader: {
             id: number;
             name: string;
@@ -7665,6 +7780,207 @@ export class Api<
       }),
 
     /**
+     * @description Speakers left out keep their name; `name: null` goes back to the suggested one. A review already made keeps the names it was made with.
+     *
+     * @tags issues
+     * @name NameIssueSourceSpeakers
+     * @summary Name the speakers of a source's recording
+     * @request POST:/issues/sources/name-speakers
+     */
+    nameIssueSourceSpeakers: (
+      data: {
+        handler: {
+          targetDepartmentId?: number;
+          targetIssueId?: number;
+        };
+        issueId: number;
+        sourceId: number;
+        /** @minItems 1 */
+        speakers: {
+          label: string;
+          /** @maxLength 80 */
+          name: string | null;
+        }[];
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          id: number;
+          issueId: number;
+          attachmentId: number;
+          fileName: string;
+          mimeType: string;
+          durationSeconds: null | number;
+          transcript: {
+            provider: "MOCK" | "AWS_TRANSCRIBE";
+            language: string | null;
+            speakers: {
+              label: string;
+              hint: string;
+              suggestedName: null | string;
+              name: null | string;
+            }[];
+            lines: {
+              at: number;
+              speaker: string;
+              speakerName: string;
+              text: string;
+            }[];
+          } | null;
+          uploader: {
+            id: number;
+            name: string;
+          } | null;
+          status: "PROCESSING" | "TO_REVIEW" | "PROCESSED" | "FAILED";
+          failure: "UNSUPPORTED" | "UNAVAILABLE" | "FAILED" | null;
+          review: {
+            summary: string;
+            highlights: string[];
+            changes: {
+              id: number;
+              kind:
+                | "note"
+                | "field"
+                | "checklistItem"
+                | "status"
+                | "assignee"
+                | "priority"
+                | "newIssue";
+              /**
+               * @minLength 1
+               * @maxLength 20000
+               */
+              body?: string;
+              fieldId?: number;
+              name?: string;
+              from?: string | null;
+              value?: string;
+              /** @maxItems 100 */
+              optionIds?: number[];
+              /**
+               * @minLength 1
+               * @maxLength 500
+               */
+              text?: string;
+              assigneeId?: number | null;
+              /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+              due?: string | null;
+              reminder?: boolean;
+              statusId?: number;
+              priority?: "URGENT" | "HIGH" | "MEDIUM" | "LOW";
+              /**
+               * @minLength 1
+               * @maxLength 255
+               */
+              title?: string;
+            }[];
+          } | null;
+          draft:
+            | {
+                change: {
+                  id: number;
+                  kind:
+                    | "note"
+                    | "field"
+                    | "checklistItem"
+                    | "status"
+                    | "assignee"
+                    | "priority"
+                    | "newIssue";
+                  /**
+                   * @minLength 1
+                   * @maxLength 20000
+                   */
+                  body?: string;
+                  fieldId?: number;
+                  name?: string;
+                  from?: string | null;
+                  value?: string;
+                  /** @maxItems 100 */
+                  optionIds?: number[];
+                  /**
+                   * @minLength 1
+                   * @maxLength 500
+                   */
+                  text?: string;
+                  assigneeId?: number | null;
+                  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+                  due?: string | null;
+                  reminder?: boolean;
+                  statusId?: number;
+                  priority?: "URGENT" | "HIGH" | "MEDIUM" | "LOW";
+                  /**
+                   * @minLength 1
+                   * @maxLength 255
+                   */
+                  title?: string;
+                };
+                accepted: boolean;
+              }[]
+            | null;
+          appliedChanges:
+            | {
+                id: number;
+                kind:
+                  | "note"
+                  | "field"
+                  | "checklistItem"
+                  | "status"
+                  | "assignee"
+                  | "priority"
+                  | "newIssue";
+                /**
+                 * @minLength 1
+                 * @maxLength 20000
+                 */
+                body?: string;
+                fieldId?: number;
+                name?: string;
+                from?: string | null;
+                value?: string;
+                /** @maxItems 100 */
+                optionIds?: number[];
+                /**
+                 * @minLength 1
+                 * @maxLength 500
+                 */
+                text?: string;
+                assigneeId?: number | null;
+                /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+                due?: string | null;
+                reminder?: boolean;
+                statusId?: number;
+                priority?: "URGENT" | "HIGH" | "MEDIUM" | "LOW";
+                /**
+                 * @minLength 1
+                 * @maxLength 255
+                 */
+                title?: string;
+              }[]
+            | null;
+          processedBy: {
+            id: number;
+            name: string;
+          } | null;
+          /** @format date-time */
+          processedTimestamp: null | string;
+          /** @format date-time */
+          creationTimestamp: string;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/issues/sources/name-speakers`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
      * No description
      *
      * @tags issues
@@ -7706,6 +8022,23 @@ export class Api<
           attachmentId: number;
           fileName: string;
           mimeType: string;
+          durationSeconds: null | number;
+          transcript: {
+            provider: "MOCK" | "AWS_TRANSCRIBE";
+            language: string | null;
+            speakers: {
+              label: string;
+              hint: string;
+              suggestedName: null | string;
+              name: null | string;
+            }[];
+            lines: {
+              at: number;
+              speaker: string;
+              speakerName: string;
+              text: string;
+            }[];
+          } | null;
           uploader: {
             id: number;
             name: string;
@@ -7897,6 +8230,23 @@ export class Api<
           attachmentId: number;
           fileName: string;
           mimeType: string;
+          durationSeconds: null | number;
+          transcript: {
+            provider: "MOCK" | "AWS_TRANSCRIBE";
+            language: string | null;
+            speakers: {
+              label: string;
+              hint: string;
+              suggestedName: null | string;
+              name: null | string;
+            }[];
+            lines: {
+              at: number;
+              speaker: string;
+              speakerName: string;
+              text: string;
+            }[];
+          } | null;
           uploader: {
             id: number;
             name: string;
@@ -13097,7 +13447,7 @@ export class Api<
       }),
 
     /**
-     * @description PUT the file to `uploadUrl` with the same `Content-Type`, call `confirmAssistantFileUpload`, then send its id in `fileIds` with a question.
+     * @description PUT the file to `uploadUrl` with the same `Content-Type`, call `confirmAssistantFileUpload`, then send its id in `fileIds` with a question. A recording (audio up to 300 MB, video up to 2 GB) takes its `durationSeconds`, up to two hours, and is transcribed in the background after the upload. It can go with a question right away: Alvy reads its transcript from the first question after it's READY.
      *
      * @tags assistant
      * @name CreateAssistantFile
@@ -13122,12 +13472,19 @@ export class Api<
           | "image/png"
           | "image/jpeg"
           | "image/gif"
-          | "image/webp";
+          | "image/webp"
+          | "audio/mpeg"
+          | "audio/mp4"
+          | "audio/wav"
+          | "video/mp4"
+          | "video/quicktime";
         /**
          * @min 1
-         * @max 26214400
+         * @max 2147483648
          */
         size: number;
+        /** @min 1 */
+        durationSeconds?: number;
       },
       params: RequestParams = {},
     ) =>
@@ -13144,11 +13501,12 @@ export class Api<
             /** @maxLength 255 */
             mimeType: string;
             /**
-             * @min -2147483648
-             * @max 2147483647
+             * @min -9007199254740991
+             * @max 9007199254740991
              */
             size: number;
-            status: "PENDING" | "READY";
+            status: "PENDING" | "TRANSCRIBING" | "READY" | "FAILED";
+            durationSeconds: number | null;
             creationTimestamp: any;
           };
           uploadUrl: string;
@@ -13170,7 +13528,7 @@ export class Api<
      *
      * @tags assistant
      * @name ConfirmAssistantFileUpload
-     * @summary Mark a file for the assistant as ready once it has been uploaded
+     * @summary Mark a file for the assistant as ready once it has been uploaded (a recording: as being transcribed)
      * @request POST:/assistant/files/confirm-upload
      */
     confirmAssistantFileUpload: (
@@ -13194,11 +13552,12 @@ export class Api<
           /** @maxLength 255 */
           mimeType: string;
           /**
-           * @min -2147483648
-           * @max 2147483647
+           * @min -9007199254740991
+           * @max 9007199254740991
            */
           size: number;
-          status: "PENDING" | "READY";
+          status: "PENDING" | "TRANSCRIBING" | "READY" | "FAILED";
+          durationSeconds: number | null;
           creationTimestamp: any;
         },
         {
@@ -13206,6 +13565,134 @@ export class Api<
         }
       >({
         path: `/assistant/files/confirm-upload`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Poll it while a recording is TRANSCRIBING: it becomes READY (with its speakers to name) or FAILED. Ids that aren't mine are left out.
+     *
+     * @tags assistant
+     * @name GetAssistantFiles
+     * @summary My files for the assistant, with how each recording's transcription went
+     * @request POST:/assistant/files/get
+     */
+    getAssistantFiles: (
+      data: {
+        handler: {
+          targetOrganizationId: number;
+        };
+        /**
+         * @maxItems 10
+         * @minItems 1
+         */
+        fileIds: number[];
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          file: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            fileName: string;
+            /** @maxLength 255 */
+            mimeType: string;
+            /**
+             * @min -9007199254740991
+             * @max 9007199254740991
+             */
+            size: number;
+            status: "PENDING" | "TRANSCRIBING" | "READY" | "FAILED";
+            durationSeconds: number | null;
+            creationTimestamp: any;
+          };
+          failure: "UNSUPPORTED" | "UNAVAILABLE" | "FAILED" | null;
+          speakers:
+            | {
+                label: string;
+                hint: string;
+                suggestedName: null | string;
+                name: null | string;
+              }[]
+            | null;
+        }[],
+        any
+      >({
+        path: `/assistant/files/get`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Speakers left out keep their name; `name: null` goes back to the suggested one. Alvy reads the names from the next question on.
+     *
+     * @tags assistant
+     * @name NameAssistantFileSpeakers
+     * @summary Name the speakers of one of my recordings for the assistant
+     * @request POST:/assistant/files/name-speakers
+     */
+    nameAssistantFileSpeakers: (
+      data: {
+        handler: {
+          targetOrganizationId: number;
+        };
+        fileId: number;
+        /** @minItems 1 */
+        speakers: {
+          label: string;
+          /** @maxLength 80 */
+          name: string | null;
+        }[];
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          file: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            fileName: string;
+            /** @maxLength 255 */
+            mimeType: string;
+            /**
+             * @min -9007199254740991
+             * @max 9007199254740991
+             */
+            size: number;
+            status: "PENDING" | "TRANSCRIBING" | "READY" | "FAILED";
+            durationSeconds: number | null;
+            creationTimestamp: any;
+          };
+          failure: "UNSUPPORTED" | "UNAVAILABLE" | "FAILED" | null;
+          speakers:
+            | {
+                label: string;
+                hint: string;
+                suggestedName: null | string;
+                name: null | string;
+              }[]
+            | null;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/assistant/files/name-speakers`,
         method: "POST",
         body: data,
         type: ContentType.Json,
@@ -13467,11 +13954,12 @@ export class Api<
               /** @maxLength 255 */
               mimeType: string;
               /**
-               * @min -2147483648
-               * @max 2147483647
+               * @min -9007199254740991
+               * @max 9007199254740991
                */
               size: number;
-              status: "PENDING" | "READY";
+              status: "PENDING" | "TRANSCRIBING" | "READY" | "FAILED";
+              durationSeconds: number | null;
               creationTimestamp: any;
             }[];
             actions: {
@@ -13547,6 +14035,31 @@ export class Api<
               at: number | null;
               quote: string | null;
             } | null;
+          }[];
+          transcripts: {
+            fileId: number;
+            fileName: string;
+            mimeType: string;
+            status: "processing" | "ready" | "failed";
+            durationSeconds: number;
+            provider: "MOCK" | "AWS_TRANSCRIBE";
+            language: null | string;
+            url: string;
+            speakers: {
+              label: string;
+              hint: string;
+              suggestedName: null | string;
+              name: null | string;
+            }[];
+            lines: {
+              at: number;
+              speaker: string;
+              speakerName: string;
+              text: string;
+              highlight: null | string;
+              actionId: null | number;
+              ticketKey: null | string;
+            }[];
           }[];
         },
         {

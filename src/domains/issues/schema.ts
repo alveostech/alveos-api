@@ -58,6 +58,7 @@ const issueAttachmentZod = selectSchema(issueAttachmentsTable).pick({
   fileName: true,
   mimeType: true,
   size: true,
+  durationSeconds: true,
   creationTimestamp: true,
 })
 

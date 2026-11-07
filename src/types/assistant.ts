@@ -1,6 +1,12 @@
 export enum ASSISTANT_FILE_STATUS {
+  /** Created, waiting for its upload. */
   PENDING = "PENDING",
+  /** A recording uploaded and being transcribed: it can't go with a question yet. */
+  TRANSCRIBING = "TRANSCRIBING",
+  /** Can go with a question. */
   READY = "READY",
+  /** A recording whose transcription failed (why: its transcription's failure). */
+  FAILED = "FAILED",
 }
 
 /** Where a question of a saved conversation stands: ANSWERING while Alvy writes, then how it ended. */

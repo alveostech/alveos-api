@@ -1,16 +1,24 @@
 import { ISSUE_WITH, toListItem } from "$domains/issues/issues"
 import type { AssistantActionSchema } from "$schemas/AssistantActionsTable"
-import { ASSISTANT_ACTION_STATUS, ASSISTANT_ACTION_TYPE } from "$types/assistant"
+import type { TranscriptionSchema } from "$schemas/TranscriptionsTable"
+import { ASSISTANT_ACTION_STATUS, ASSISTANT_ACTION_TYPE, ASSISTANT_FILE_STATUS } from "$types/assistant"
+import { TRANSCRIPTION_PROVIDER, TRANSCRIPTION_STATUS } from "$types/transcriptions"
 import { issueVisibleTo } from "$utils/auth/issueVisibility"
 import service from "$utils/service"
+import { isRecording } from "$utils/transcription"
+import { speakerName } from "$utils/transcription/speakers"
 import { assistantActionSchema, toActionView } from "./actions/view"
-import { ASSISTANT_FILE_COLUMNS } from "./files"
+import { ASSISTANT_FILE_COLUMNS, assistantFilesBucket } from "./files"
 import { KNOWLEDGE_SOURCE_SCHEMA, assistantFileSchema } from "./schema"
+import { TRANSCRIPT_SPEAKER_SCHEMA } from "$domains/transcriptions/schema"
 
 const conversationsService = service("assistantConversations")
 const issuesService = service("issues")
 
 type Owner = { userId: number, organizationId: number }
+
+// a recording's player URL lasts this long; reloading the conversation gives a new one
+const PLAYBACK_URL_EXPIRES_IN_SECONDS = 15 * 60
 
 // the history shows the latest; older ones come with `offset`
 export const MAX_CONVERSATIONS_PER_PAGE = 100
@@ -101,6 +109,74 @@ const ticketsOf = async(userId: number, actions: AssistantActionSchema[], files:
   })
 }
 
+type RecordingFile = FileRef & {
+  s3Key: string
+  status: ASSISTANT_FILE_STATUS
+  durationSeconds: number | null
+  transcription: Pick<TranscriptionSchema, "status" | "provider" | "language" | "lines" | "speakers"> | null
+}
+
+const RECORDING_STATUS: Partial<Record<ASSISTANT_FILE_STATUS, "processing" | "ready" | "failed">> = {
+  [ASSISTANT_FILE_STATUS.TRANSCRIBING]: "processing",
+  [ASSISTANT_FILE_STATUS.READY]: "ready",
+  [ASSISTANT_FILE_STATUS.FAILED]: "failed",
+}
+
+/**
+ * The transcripts of a conversation's recordings, however their transcription stands, each with a URL
+ * to play it (also while it's transcribed); lines and speakers once ready. A line that a ticket's evidence
+ * points at (the one its moment falls in) links that ticket, and highlights its quote when the quote is
+ * really in the line.
+ */
+const transcriptsOf = async(files: RecordingFile[], tickets: Awaited<ReturnType<typeof ticketsOf>>) => Promise.all(files
+  .flatMap(file => {
+    const status = RECORDING_STATUS[file.status]
+    return isRecording(file) && status ? [{ ...file, status }] : []
+  })
+  .map(async({ id, fileName, mimeType, s3Key, durationSeconds, transcription, status }) => {
+    const done = status === "ready" && transcription?.status === TRANSCRIPTION_STATUS.DONE
+    const lines = done ? transcription.lines ?? [] : []
+    const speakers = done ? transcription.speakers ?? [] : []
+    // the line each ticket points at, the first ticket winning
+    const linked = new Map<number, (typeof tickets)[number]>()
+    for (const ticket of tickets) {
+      const at = ticket.evidence?.fileId === id ? ticket.evidence.at : null
+      if (at === null) {
+        continue
+      }
+      const index = Math.max(0, lines.findLastIndex(line => line.at <= at))
+      if (!linked.has(index)) {
+        linked.set(index, ticket)
+      }
+    }
+    const { url } = await assistantFilesBucket.bucket.getObjectSignedUrl(s3Key, { presign: { expiresIn: PLAYBACK_URL_EXPIRES_IN_SECONDS } })
+    return {
+      fileId: id,
+      fileName,
+      mimeType,
+      status,
+      durationSeconds: durationSeconds ?? 0,
+      // MOCK: placeholder lines, not what's said
+      provider: transcription?.provider ?? TRANSCRIPTION_PROVIDER.MOCK,
+      language: transcription?.language ?? null,
+      url,
+      speakers,
+      lines: lines.map((line, index) => {
+        const ticket = linked.get(index)
+        const quote = ticket?.evidence?.quote
+        return {
+          at: line.at,
+          speaker: line.speaker,
+          speakerName: speakerName(speakers, line.speaker),
+          text: line.text,
+          highlight: quote && line.text.includes(quote) ? quote : null,
+          actionId: ticket?.actionId ?? null,
+          ticketKey: ticket?.key ?? null,
+        }
+      }),
+    }
+  }))
+
 /** A saved conversation with its questions (their files and actions) and the issues Alvy proposed in it; null if it isn't the person's. */
 export const getConversation = async(owner: Owner, conversationId: number) => {
   const [row] = await conversationsService.list({
@@ -108,7 +184,14 @@ export const getConversation = async(owner: Owner, conversationId: number) => {
     with: {
       exchanges: {
         orderBy: { id: "asc" },
-        with: { files: { columns: ASSISTANT_FILE_COLUMNS, orderBy: { id: "asc" } }, actions: { orderBy: { id: "asc" } } },
+        with: {
+          files: {
+            columns: { ...ASSISTANT_FILE_COLUMNS, s3Key: true },
+            with: { transcription: { columns: { status: true, provider: true, language: true, lines: true, speakers: true } } },
+            orderBy: { id: "asc" },
+          },
+          actions: { orderBy: { id: "asc" } },
+        },
       },
     },
     limit: 1,
@@ -118,6 +201,7 @@ export const getConversation = async(owner: Owner, conversationId: number) => {
   }
   const { id, title, creationTimestamp, updatedTimestamp, exchanges } = row
   const files = exchanges.flatMap(exchange => exchange.files)
+  const tickets = await ticketsOf(owner.userId, exchanges.flatMap(exchange => exchange.actions), files)
   return {
     id,
     title,
@@ -130,11 +214,12 @@ export const getConversation = async(owner: Owner, conversationId: number) => {
       answer: exchange.answer,
       links: exchange.links,
       sources: exchange.sources,
-      files: exchange.files,
+      files: exchange.files.map(({ s3Key: _s3Key, transcription: _transcription, ...file }) => file),
       actions: exchange.actions.map(toActionView),
       askedAt: exchange.creationTimestamp.toISOString(),
     })),
-    tickets: await ticketsOf(owner.userId, exchanges.flatMap(exchange => exchange.actions), files),
+    tickets,
+    transcripts: await transcriptsOf(files, tickets),
   }
 }
 
@@ -202,6 +287,45 @@ const ticketSchema = {
   required: ["actionId", "kind", "status", "issueId", "key", "title", "department", "priority", "changes", "error", "evidence"],
 } as const
 
+const transcriptSchema = {
+  type: "object",
+  properties: {
+    fileId: { type: "number" },
+    fileName: { type: "string" },
+    mimeType: { type: "string" },
+    // processing: still being transcribed (no lines yet); failed: it couldn't be
+    status: { type: "string", enum: ["processing", "ready", "failed"] },
+    durationSeconds: { type: "number" },
+    // MOCK: placeholder lines, not what's said (real transcription is off)
+    provider: { type: "string", enum: Object.values(TRANSCRIPTION_PROVIDER) },
+    // e.g. "it-IT"
+    language: nullable("string"),
+    // to play the recording, for 15 minutes
+    url: { type: "string" },
+    speakers: { type: "array", items: TRANSCRIPT_SPEAKER_SCHEMA },
+    lines: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          // seconds into the recording
+          at: { type: "number" },
+          // the label (e.g. "spk_0") and the name it goes by
+          speaker: { type: "string" },
+          speakerName: { type: "string" },
+          text: { type: "string" },
+          // the quote of the ticket it links, when it's in the line
+          highlight: nullable("string"),
+          actionId: nullable("number"),
+          ticketKey: nullable("string"),
+        },
+        required: ["at", "speaker", "speakerName", "text", "highlight", "actionId", "ticketKey"],
+      },
+    },
+  },
+  required: ["fileId", "fileName", "mimeType", "status", "durationSeconds", "provider", "language", "url", "speakers", "lines"],
+} as const
+
 export const assistantConversationSchema = {
   $id: "assistantConversationSchema",
   type: "object",
@@ -234,6 +358,8 @@ export const assistantConversationSchema = {
     },
     // what Alvy proposed to do on issues (create, change), however it stands
     tickets: { type: "array", items: ticketSchema },
+    // the conversation's recordings, however their transcription stands
+    transcripts: { type: "array", items: transcriptSchema },
   },
-  required: ["id", "title", "createdAt", "updatedAt", "exchanges", "tickets"],
+  required: ["id", "title", "createdAt", "updatedAt", "exchanges", "tickets", "transcripts"],
 } as const

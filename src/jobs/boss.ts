@@ -58,9 +58,12 @@ export const startJobs = async(jobs: ScheduledJob[], queues: QueueJob<never>[]) 
   }
 }
 
-/** Sends a job to `queue`, for whichever API instance works it first. Throws when pg-boss didn't start. */
-export const enqueue = async<Data extends object>(queue: QueueJob<Data>, data: Data) => {
-  await boss.send(queue.name, data, { retryLimit: queue.retryLimit, retryDelay: 30, retryBackoff: true })
+/**
+ * Sends a job to `queue`, for whichever API instance works it first, at once or `startAfterSeconds` from now.
+ * Throws when pg-boss didn't start.
+ */
+export const enqueue = async<Data extends object>(queue: QueueJob<Data>, data: Data, { startAfterSeconds }: { startAfterSeconds?: number } = {}) => {
+  await boss.send(queue.name, data, { retryLimit: queue.retryLimit, retryDelay: 30, retryBackoff: true, startAfter: startAfterSeconds })
 }
 
 /** Today in `JOBS_TIMEZONE`, YYYY-MM-DD, like the due dates. */

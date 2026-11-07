@@ -14,7 +14,7 @@ export type AiUsageContext = {
  * fail or slow down what it measures. A failed write is logged. Outside any transaction on purpose: the
  * caller's may be over by the time it runs.
  */
-export const recordAiUsage = (context: AiUsageContext, usage: { modelId: string, inputTokens: number, outputTokens?: number }) => {
+export const recordAiUsage = (context: AiUsageContext, usage: { modelId: string, inputTokens: number, outputTokens?: number, audioSeconds?: number }) => {
   void drizzle
     .insert(aiUsageTable)
     .values({ ...context, ...usage })

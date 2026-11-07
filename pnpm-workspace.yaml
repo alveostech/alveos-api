@@ -1,3 +1,5 @@
 allowBuilds:
   argon2: set this to true or false
   esbuild: set this to true or false
+  # downloads the ffmpeg binary that extracts a .mov's audio for transcription
+  ffmpeg-static: true

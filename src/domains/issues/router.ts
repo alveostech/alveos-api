@@ -37,6 +37,7 @@ import registerDraftIssueReplyRoute from "./draftIssueReply"
 import registerCreateIssueSourceRoute from "./createIssueSource"
 import registerListIssueSourcesRoute from "./listIssueSources"
 import registerRetryIssueSourceRoute from "./retryIssueSource"
+import registerNameIssueSourceSpeakersRoute from "./nameIssueSourceSpeakers"
 import registerSaveIssueSourceDraftRoute from "./saveIssueSourceDraft"
 import registerApplyIssueSourceRoute from "./applyIssueSource"
 import registerListMySourcesToReviewRoute from "./listMySourcesToReview"
@@ -63,6 +64,7 @@ export default (server: JsonSchemaFastifyInstance) => {
     registerCreateIssueSourceRoute(instance)
     registerListIssueSourcesRoute(instance)
     registerRetryIssueSourceRoute(instance)
+    registerNameIssueSourceSpeakersRoute(instance)
     registerSaveIssueSourceDraftRoute(instance)
     registerApplyIssueSourceRoute(instance)
     registerListMySourcesToReviewRoute(instance)

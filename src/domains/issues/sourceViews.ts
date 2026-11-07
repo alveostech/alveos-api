@@ -1,8 +1,11 @@
 import { CHANGE_KINDS } from "./sources"
+import { TRANSCRIPT_SPEAKER_SCHEMA } from "$domains/transcriptions/schema"
 import { ISSUE_PRIORITY } from "$types/issues"
+import { TRANSCRIPTION_PROVIDER, TRANSCRIPTION_STATUS } from "$types/transcriptions"
 import { USER_ROLE } from "$types/roles"
 import { requireRole } from "$utils/auth/securityHook"
 import service from "$utils/service"
+import { speakerName } from "$utils/transcription/speakers"
 
 const issueSourcesService = service("issueSources")
 
@@ -12,19 +15,38 @@ export const SOURCE_SECURITY = requireRole(USER_ROLE.DEPARTMENT_MEMBER, USER_ROL
 const PERSON = { columns: { id: true, name: true } } as const
 
 export const SOURCE_WITH = {
-  attachment: { columns: { fileName: true, mimeType: true, size: true } },
+  attachment: {
+    columns: { fileName: true, mimeType: true, size: true, durationSeconds: true },
+    with: { transcription: { columns: { status: true, provider: true, language: true, lines: true, speakers: true } } },
+  },
   uploader: PERSON,
   processedBy: PERSON,
 } as const
 
 type SourceRow = Awaited<ReturnType<typeof issueSourcesService.list<{ with: typeof SOURCE_WITH }>>>[number]
 
-/** A source as the app shows it: its file, where it stands, its review and what it applied. */
+/** A recording's transcript as the app shows it, once transcribed: each line with the name its speaker goes by. */
+const transcriptView = (transcription: SourceRow["attachment"]["transcription"]) => {
+  if (transcription?.status !== TRANSCRIPTION_STATUS.DONE) {
+    return null
+  }
+  const speakers = transcription.speakers ?? []
+  return {
+    provider: transcription.provider,
+    language: transcription.language,
+    speakers,
+    lines: (transcription.lines ?? []).map(line => ({ ...line, speakerName: speakerName(speakers, line.speaker) })),
+  }
+}
+
+/** A source as the app shows it: its file, where it stands, its review and what it applied; a recording's transcript. */
 export const toSourceView = ({ attachment, uploader, processedBy, attachmentId, uploaderId: _uploaderId, processedById: _processedById, ...source }: SourceRow) => ({
   ...source,
   attachmentId,
   fileName: attachment.fileName,
   mimeType: attachment.mimeType,
+  durationSeconds: attachment.durationSeconds,
+  transcript: transcriptView(attachment.transcription),
   uploader: uploader ?? null,
   processedBy: processedBy ?? null,
 })
@@ -79,6 +101,33 @@ export const sourceChangeBodySchema = {
   additionalProperties: true,
 } as const
 
+const sourceTranscriptSchema = {
+  type: "object",
+  properties: {
+    // MOCK: placeholder lines, not what's said (real transcription is off)
+    provider: { type: "string", enum: Object.values(TRANSCRIPTION_PROVIDER) },
+    // e.g. "it-IT"
+    language: nullable("string"),
+    speakers: { type: "array", items: TRANSCRIPT_SPEAKER_SCHEMA },
+    lines: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          // seconds into the recording
+          at: { type: "number" },
+          // the label (e.g. "spk_0") and the name it goes by
+          speaker: { type: "string" },
+          speakerName: { type: "string" },
+          text: { type: "string" },
+        },
+        required: ["at", "speaker", "speakerName", "text"],
+      },
+    },
+  },
+  required: ["provider", "language", "speakers", "lines"],
+} as const
+
 export const issueSourceSchema = {
   $id: "issueSourceSchema",
   type: "object",
@@ -88,6 +137,10 @@ export const issueSourceSchema = {
     attachmentId: { type: "number" },
     fileName: { type: "string" },
     mimeType: { type: "string" },
+    // recordings only
+    durationSeconds: nullable("number"),
+    // recordings, once transcribed; play them with getIssueAttachmentDownloadUrl
+    transcript: { anyOf: [sourceTranscriptSchema, { type: "null" }] },
     uploader: { anyOf: [person, { type: "null" }] },
     status: { type: "string", enum: ["PROCESSING", "TO_REVIEW", "PROCESSED", "FAILED"] },
     // FAILED only
@@ -129,7 +182,7 @@ export const issueSourceSchema = {
     creationTimestamp: { type: "string", format: "date-time" },
   },
   required: [
-    "id", "issueId", "attachmentId", "fileName", "mimeType", "uploader", "status", "failure",
+    "id", "issueId", "attachmentId", "fileName", "mimeType", "durationSeconds", "transcript", "uploader", "status", "failure",
     "review", "draft", "appliedChanges", "processedBy", "processedTimestamp", "creationTimestamp",
   ],
 } as const

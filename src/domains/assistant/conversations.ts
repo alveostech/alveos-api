@@ -10,6 +10,7 @@ const conversationsService = service("assistantConversations")
 const exchangesService = service("assistantExchanges")
 const assistantFilesService = service("assistantFiles")
 const assistantActionsService = service("assistantActions")
+const transcriptionsService = service("transcriptions")
 
 type Owner = { userId: number, organizationId: number }
 
@@ -88,7 +89,8 @@ export const deleteConversation = async(owner: Owner, conversationId: number) =>
     return fail(404, `Conversation ${conversationId} not found`)
   }
   const inConversation = { exchange: { conversationId } }
-  const files = await assistantFilesService.list({ where: inConversation, columns: { id: true, s3Key: true } })
+  const files = await assistantFilesService.list({ where: inConversation, columns: { id: true, s3Key: true, transcriptionId: true } })
+  const transcriptionIds = files.flatMap(({ transcriptionId }) => transcriptionId ?? [])
   await transaction(async() => {
     const proposed = await assistantActionsService.list({ where: { ...inConversation, status: ASSISTANT_ACTION_STATUS.PROPOSED }, columns: { id: true } })
     if (proposed.length > 0) {
@@ -96,6 +98,10 @@ export const deleteConversation = async(owner: Owner, conversationId: number) =>
     }
     if (files.length > 0) {
       await assistantFilesService.delete(files.map(({ id }) => id))
+    }
+    // a transcription still running is dropped by its job once it finds it gone
+    if (transcriptionIds.length > 0) {
+      await transcriptionsService.delete(transcriptionIds)
     }
     await conversationsService.delete(conversationId)
   })

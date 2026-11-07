@@ -16,4 +16,6 @@ export enum AI_USAGE_OPERATION {
   REPLY_DRAFT = "REPLY_DRAFT",
   // a knowledge article drafted from a solved issue
   ARTICLE_DRAFT = "ARTICLE_DRAFT",
+  // a recording transcribed (metered in audioSeconds), and the language model naming its speakers (in tokens)
+  TRANSCRIPTION = "TRANSCRIPTION",
 }

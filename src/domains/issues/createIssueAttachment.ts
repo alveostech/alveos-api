@@ -8,6 +8,7 @@ import { USER_ROLE } from "$types/roles"
 import { requireRole, resolveTargetDepartmentId } from "$utils/auth/securityHook"
 import { fail, ok } from "$utils/actionResult"
 import service from "$utils/service"
+import { MAX_RECORDING_VIDEO_SIZE, isRecording, recordingRefusal } from "$utils/transcription"
 
 const issueAttachmentsService = service("issueAttachments")
 
@@ -20,10 +21,19 @@ type CreateIssueAttachmentInput = {
   fileName: string
   mimeType: string
   size: number
+  /** Recordings only, measured in the browser (the server can't). */
+  durationSeconds?: number
 }
 
 /** A pending attachment on the issue and the URL to upload its file to; shared by the route and the MCP tool. */
-export const createIssueAttachment = async({ uploaderId, departmentId, issueId, fileName, mimeType, size }: CreateIssueAttachmentInput) => {
+export const createIssueAttachment = async({ uploaderId, departmentId, issueId, fileName, mimeType, size, durationSeconds }: CreateIssueAttachmentInput) => {
+  const recording = isRecording({ mimeType })
+  const refusal = recording
+    ? recordingRefusal({ mimeType, size, durationSeconds })
+    : size > MAX_ATTACHMENT_SIZE ? `Files can be at most ${MAX_ATTACHMENT_SIZE / 1024 / 1024} MB` : null
+  if (refusal) {
+    return fail(400, refusal)
+  }
   if (!(await findIssueInDepartment(departmentId, issueId))) {
     return fail(404, `Issue ${issueId} not found`)
   }
@@ -33,7 +43,15 @@ export const createIssueAttachment = async({ uploaderId, departmentId, issueId, 
     command: { ContentType: mimeType, ContentLength: size },
     presign: { expiresIn: UPLOAD_URL_EXPIRES_IN_SECONDS },
   })
-  const { id } = await issueAttachmentsService.insert({ issueId, uploaderId, s3Key, fileName: fileName.trim(), mimeType, size })
+  const { id } = await issueAttachmentsService.insert({
+    issueId,
+    uploaderId,
+    s3Key,
+    fileName: fileName.trim(),
+    mimeType,
+    size,
+    durationSeconds: recording ? durationSeconds : null,
+  })
   const attachment = await issueAttachmentsService.getOrFail(id, { columns: ATTACHMENT_COLUMNS })
 
   return ok({ attachment, uploadUrl })
@@ -57,7 +75,10 @@ export default (server: JsonSchemaFastifyInstance) => {
           // at least one non-whitespace character
           fileName: { type: "string", maxLength: 255, pattern: "\\S" },
           mimeType: { type: "string", enum: ATTACHMENT_MIME_TYPES },
-          size: { type: "integer", minimum: 1, maximum: MAX_ATTACHMENT_SIZE },
+          // the largest a type takes (videos); each type's own limit is checked in the handler
+          size: { type: "integer", minimum: 1, maximum: MAX_RECORDING_VIDEO_SIZE },
+          // recordings only (audio up to 300 MB, video up to 2 GB): up to two hours, as measured in the browser
+          durationSeconds: { type: "integer", minimum: 1 },
         },
         required: ["handler", "issueId", "fileName", "mimeType", "size"],
       },
@@ -70,6 +91,7 @@ export default (server: JsonSchemaFastifyInstance) => {
           },
           required: ["attachment", "uploadUrl"],
         },
+        400: messageSchema,
         404: messageSchema,
       },
     },

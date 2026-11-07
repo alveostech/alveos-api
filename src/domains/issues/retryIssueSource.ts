@@ -1,5 +1,6 @@
-import { queueSourceReview } from "./createIssueSource"
+import { processSourceRecording } from "./createIssueSource"
 import { findIssueInDepartment, issueHandlerSchema } from "./issues"
+import { queueSourceReview } from "./sourceRecordings"
 import { SOURCE_SECURITY, findSourceView, issueSourceSchema } from "./sourceViews"
 import { messageSchema } from "$domains/issueStatuses/statuses"
 import { JsonSchemaFastifyInstance } from "$types"
@@ -7,10 +8,12 @@ import { ISSUE_SOURCE_STATUS } from "$types/issueSources"
 import { fail, ok } from "$utils/actionResult"
 import { resolveTargetDepartmentId } from "$utils/auth/securityHook"
 import service from "$utils/service"
+import { isRecording } from "$utils/transcription"
 
 const issueSourcesService = service("issueSources")
+const issueAttachmentsService = service("issueAttachments")
 
-/** Sends a FAILED source to its review again, e.g. once the language model is back. */
+/** Sends a FAILED source to its review again, e.g. once the language model is back; a recording not yet transcribed is transcribed again first. */
 export const retryIssueSource = async({ departmentId, issueId, sourceId }: { departmentId: number, issueId: number, sourceId: number }) => {
   const [source] = await issueSourcesService.list({ where: { id: sourceId, issueId }, limit: 1 })
   if (!source || !await findIssueInDepartment(departmentId, issueId)) {
@@ -20,7 +23,12 @@ export const retryIssueSource = async({ departmentId, issueId, sourceId }: { dep
     return fail(409, "Only a failed source can be retried")
   }
   await issueSourcesService.update(sourceId, { status: ISSUE_SOURCE_STATUS.PROCESSING, failure: null })
-  await queueSourceReview(sourceId)
+  const attachment = await issueAttachmentsService.getOrFail(source.attachmentId)
+  if (isRecording(attachment)) {
+    await processSourceRecording(sourceId, attachment, departmentId)
+  } else {
+    await queueSourceReview(sourceId)
+  }
   return ok(await findSourceView(issueId, sourceId))
 }
 

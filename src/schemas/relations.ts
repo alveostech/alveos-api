@@ -323,6 +323,10 @@ const relations = defineRelations(schemas, r => ({
       from: r.issueAttachmentsTable.uploaderId,
       to: r.usersTable.id,
     }),
+    transcription: r.one.transcriptionsTable({
+      from: r.issueAttachmentsTable.transcriptionId,
+      to: r.transcriptionsTable.id,
+    }),
   },
   issueEventsTable: {
     issue: r.one.issuesTable({
@@ -365,6 +369,7 @@ const relations = defineRelations(schemas, r => ({
     }),
   },
   aiUsageTable: {},
+  transcriptionsTable: {},
   projectKnowledgeItemsTable: {
     item: r.one.knowledgeItemsTable({
       from: r.projectKnowledgeItemsTable.itemId,
@@ -467,6 +472,10 @@ const relations = defineRelations(schemas, r => ({
     exchange: r.one.assistantExchangesTable({
       from: r.assistantFilesTable.exchangeId,
       to: r.assistantExchangesTable.id,
+    }),
+    transcription: r.one.transcriptionsTable({
+      from: r.assistantFilesTable.transcriptionId,
+      to: r.transcriptionsTable.id,
     }),
   },
   assistantActionsTable: {

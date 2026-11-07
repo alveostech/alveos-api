@@ -1,27 +1,49 @@
 import { findIssueInDepartment, issueHandlerSchema } from "./issues"
 import { MAX_SOURCE_IMAGE_SIZE, SOURCE_DOCUMENT_MIME_TYPES, SOURCE_IMAGE_MIME_TYPES } from "./sources"
 import { SOURCE_SECURITY, findSourceView, issueSourceSchema } from "./sourceViews"
+import { queueSourceReview } from "./sourceRecordings"
 import { messageSchema } from "$domains/issueStatuses/statuses"
-import { enqueue } from "$jobs/boss"
-import { issueSourceReviewsQueue } from "$jobs/issueSourceReviews"
+import { createTranscription, queueTranscription } from "$jobs/transcriptions"
+import type { IssueAttachmentSchema } from "$schemas/IssueAttachmentsTable"
 import { JsonSchemaFastifyInstance } from "$types"
 import { ISSUE_ATTACHMENT_STATUS } from "$types/issues"
-import { ISSUE_SOURCE_FAILURE, ISSUE_SOURCE_STATUS } from "$types/issueSources"
+import { TRANSCRIPTION_SOURCE, TRANSCRIPTION_STATUS } from "$types/transcriptions"
 import { fail, ok } from "$utils/actionResult"
 import { resolveTargetDepartmentId } from "$utils/auth/securityHook"
+import { transaction } from "$utils/drizzle/transaction"
 import service from "$utils/service"
+import { isRecording } from "$utils/transcription"
 
 const issueAttachmentsService = service("issueAttachments")
 const issueSourcesService = service("issueSources")
+const transcriptionsService = service("transcriptions")
+const departmentsService = service("departments")
 
-/** Sends a PROCESSING source to its review in the background; if the queue isn't there, it fails at once. */
-export const queueSourceReview = async(sourceId: number) => {
-  try {
-    await enqueue(issueSourceReviewsQueue, { sourceId })
-  } catch (error) {
-    console.error(`Issue source ${sourceId} couldn't be queued`, error)
-    await issueSourcesService.update(sourceId, { status: ISSUE_SOURCE_STATUS.FAILED, failure: ISSUE_SOURCE_FAILURE.FAILED })
+/**
+ * Has a source's recording transcribed, its review following once that's over (`issueAttachmentTranscribed`).
+ * A recording already transcribed (a retried source) goes straight to its review.
+ */
+export const processSourceRecording = async(sourceId: number, attachment: IssueAttachmentSchema, departmentId: number) => {
+  const done = attachment.transcriptionId ? await transcriptionsService.get(attachment.transcriptionId) : null
+  if (done?.status === TRANSCRIPTION_STATUS.DONE) {
+    await queueSourceReview(sourceId)
+    return
   }
+  const { organizationId } = await departmentsService.getOrFail(departmentId)
+  // linked before it's queued, so the job always finds its source
+  const transcription = await transaction(async() => {
+    const created = await createTranscription({
+      organizationId,
+      uploaderId: attachment.uploaderId,
+      source: TRANSCRIPTION_SOURCE.ISSUE_ATTACHMENT,
+      s3Key: attachment.s3Key,
+      mimeType: attachment.mimeType,
+      durationSeconds: attachment.durationSeconds ?? 0,
+    })
+    await issueAttachmentsService.update(attachment.id, { transcriptionId: created.id })
+    return created
+  })
+  await queueTranscription(transcription.id)
 }
 
 /**
@@ -45,8 +67,9 @@ export const createIssueSource = async({ uploaderId, departmentId, issueId, atta
     return fail(404, `Attachment ${attachmentId} not found`)
   }
   const image = SOURCE_IMAGE_MIME_TYPES.includes(attachment.mimeType)
-  if (!image && !SOURCE_DOCUMENT_MIME_TYPES.includes(attachment.mimeType)) {
-    return fail(400, "Only documents (PDF, Word, text, Markdown) and images can be sources")
+  const recording = isRecording(attachment)
+  if (!image && !recording && !SOURCE_DOCUMENT_MIME_TYPES.includes(attachment.mimeType)) {
+    return fail(400, "Only documents (PDF, Word, text, Markdown), images and recordings can be sources")
   }
   if (image && attachment.size > MAX_SOURCE_IMAGE_SIZE) {
     return fail(400, `Images can be at most ${MAX_SOURCE_IMAGE_SIZE / 1024 / 1024} MB`)
@@ -57,7 +80,11 @@ export const createIssueSource = async({ uploaderId, departmentId, issueId, atta
   }
 
   const source = await issueSourcesService.insert({ issueId, attachmentId, uploaderId })
-  await queueSourceReview(source.id)
+  if (recording) {
+    await processSourceRecording(source.id, attachment, departmentId)
+  } else {
+    await queueSourceReview(source.id)
+  }
   return ok(await findSourceView(issueId, source.id))
 }
 
@@ -71,7 +98,8 @@ export default (server: JsonSchemaFastifyInstance) => {
       operationId: "createIssueSource",
       summary: "Make an uploaded attachment a source of the issue: the language model reviews it in the background",
       description: "Upload the file with `createIssueAttachment` and `confirmIssueAttachmentUpload` first. The source starts PROCESSING; "
-        + "`listIssueSources` shows it TO_REVIEW (with its proposed changes) or FAILED once the review is done.",
+        + "`listIssueSources` shows it TO_REVIEW (with its proposed changes) or FAILED once the review is done. "
+        + "A recording is transcribed first (still PROCESSING), then reviewed from its transcript.",
       body: {
         type: "object",
         properties: {

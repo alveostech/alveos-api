@@ -1,5 +1,7 @@
 import { assistantActionSchema } from "./actions/view"
 import { assistantFilesTable } from "$schemas/AssistantFilesTable"
+import { TRANSCRIPT_SPEAKER_SCHEMA } from "$domains/transcriptions/schema"
+import { TRANSCRIPTION_FAILURE } from "$types/transcriptions"
 import { selectSchema, zodToJsonSchema } from "$utils/drizzle/jsonSchema"
 
 const assistantFileZod = selectSchema(assistantFilesTable).pick({
@@ -8,10 +10,25 @@ const assistantFileZod = selectSchema(assistantFilesTable).pick({
   mimeType: true,
   size: true,
   status: true,
+  durationSeconds: true,
   creationTimestamp: true,
 })
 
 export const assistantFileSchema = zodToJsonSchema("assistantFileSchema", assistantFileZod)
+
+/** A file with how its transcription went, for a recording: why it failed, and its speakers once done. */
+export const assistantFileDetailSchema = {
+  $id: "assistantFileDetailSchema",
+  type: "object",
+  properties: {
+    file: assistantFileSchema,
+    // FAILED recordings: UNSUPPORTED (a file it can't read), UNAVAILABLE (the provider didn't answer) or FAILED
+    failure: { anyOf: [{ type: "string", enum: Object.values(TRANSCRIPTION_FAILURE) }, { type: "null" }] },
+    // READY recordings
+    speakers: { anyOf: [{ type: "array", items: TRANSCRIPT_SPEAKER_SCHEMA }, { type: "null" }] },
+  },
+  required: ["file", "failure", "speakers"],
+} as const
 
 /** A knowledge base item an answer could draw on, with its passages (chunks), numbered as the answer cites it. */
 export const KNOWLEDGE_SOURCE_SCHEMA = {
@@ -36,4 +53,4 @@ export const KNOWLEDGE_SOURCE_SCHEMA = {
   required: ["number", "id", "type", "title", "departmentId", "folderId", "url", "snippets"],
 } as const
 
-export const schemas = [assistantFileSchema, assistantActionSchema]
+export const schemas = [assistantFileSchema, assistantFileDetailSchema, assistantActionSchema]
