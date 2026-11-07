@@ -15,7 +15,7 @@ export const assistantExchangesTable = pgTable("AssistantExchanges", {
   conversationId: integer().notNull().references(() => assistantConversationsTable.id, { onDelete: "cascade" }),
   question: text().notNull(),
   status: assistantExchangeStatusEnum().notNull().default(ASSISTANT_EXCHANGE_STATUS.ANSWERING),
-  // Markdown, once ANSWERED
+  // Markdown, once ANSWERED; while ANSWERING, what's written so far (liveAnswers)
   answer: text(),
   links: jsonb().$type<AssistantIssueLink[]>().notNull().default([]),
   sources: jsonb().$type<AssistantKnowledgeSource[]>().notNull().default([]),

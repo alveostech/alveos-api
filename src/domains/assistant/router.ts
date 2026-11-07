@@ -12,6 +12,8 @@ import registerGetAssistantConversationRoute from "./getAssistantConversation"
 import registerListAssistantConversationsRoute from "./listAssistantConversations"
 import registerNameAssistantFileSpeakersRoute from "./nameAssistantFileSpeakers"
 import registerRenameAssistantConversationRoute from "./renameAssistantConversation"
+import registerStopAssistantExchangeRoute from "./stopAssistantExchange"
+import registerStreamAssistantExchangeRoute from "./streamAssistantExchange"
 
 const prefix = "/assistant"
 
@@ -20,6 +22,8 @@ export default (server: JsonSchemaFastifyInstance) => {
   server.register(async instance => {
     registerAskAssistantRoute(instance)
     registerAskAssistantStreamRoute(instance)
+    registerStreamAssistantExchangeRoute(instance)
+    registerStopAssistantExchangeRoute(instance)
     registerCreateAssistantFileRoute(instance)
     registerConfirmAssistantFileUploadRoute(instance)
     registerGetAssistantFilesRoute(instance)

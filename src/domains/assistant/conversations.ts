@@ -20,6 +20,12 @@ export const findConversation = async({ userId, organizationId }: Owner, convers
   return conversation ?? null
 }
 
+/** One of the person's questions in that organization, or null: someone else's isn't found either. */
+export const findExchange = async({ userId, organizationId }: Owner, exchangeId: number) => {
+  const [exchange] = await exchangesService.list({ where: { id: exchangeId, conversation: { userId, organizationId } }, limit: 1 })
+  return exchange ?? null
+}
+
 /** A conversation's title from its first question, on one line and cut to fit. */
 export const titleFrom = (question: string) => {
   const line = question.replace(/\s+/g, " ").trim()

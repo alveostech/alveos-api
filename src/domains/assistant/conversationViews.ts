@@ -1,7 +1,7 @@
 import { ISSUE_WITH, toListItem } from "$domains/issues/issues"
 import type { AssistantActionSchema } from "$schemas/AssistantActionsTable"
 import type { TranscriptionSchema } from "$schemas/TranscriptionsTable"
-import { ASSISTANT_ACTION_STATUS, ASSISTANT_ACTION_TYPE, ASSISTANT_FILE_STATUS } from "$types/assistant"
+import { ASSISTANT_ACTION_STATUS, ASSISTANT_ACTION_TYPE, ASSISTANT_EXCHANGE_STATUS, ASSISTANT_FILE_STATUS } from "$types/assistant"
 import { TRANSCRIPTION_PROVIDER, TRANSCRIPTION_STATUS } from "$types/transcriptions"
 import { issueVisibleTo } from "$utils/auth/issueVisibility"
 import service from "$utils/service"
@@ -16,6 +16,13 @@ const conversationsService = service("assistantConversations")
 const issuesService = service("issues")
 
 type Owner = { userId: number, organizationId: number }
+
+// an answer still being written after this was cut off (e.g. the API restarted): it shows as FAILED
+const ANSWERING_FOR_AT_MOST_MS = 10 * 60 * 1000
+
+/** How a question shows: as saved, except an answer left half-written for too long, which failed. */
+const exchangeStatus = ({ status, creationTimestamp }: { status: ASSISTANT_EXCHANGE_STATUS, creationTimestamp: Date }, now: number) =>
+  status === ASSISTANT_EXCHANGE_STATUS.ANSWERING && now - creationTimestamp.getTime() > ANSWERING_FOR_AT_MOST_MS ? ASSISTANT_EXCHANGE_STATUS.FAILED : status
 
 // a recording's player URL lasts this long; reloading the conversation gives a new one
 const PLAYBACK_URL_EXPIRES_IN_SECONDS = 15 * 60
@@ -210,7 +217,7 @@ export const getConversation = async(owner: Owner, conversationId: number) => {
     exchanges: exchanges.map(exchange => ({
       id: exchange.id,
       question: exchange.question,
-      status: exchange.status,
+      status: exchangeStatus(exchange, Date.now()),
       answer: exchange.answer,
       links: exchange.links,
       sources: exchange.sources,
@@ -341,7 +348,9 @@ export const assistantConversationSchema = {
         properties: {
           id: { type: "number" },
           question: { type: "string" },
+          // ANSWERING: being written; follow it with streamAssistantExchange
           status: { type: "string", enum: ["ANSWERING", "ANSWERED", "FAILED"] },
+          // ANSWERING: what's written so far (saved every couple of seconds)
           answer: nullable("string"),
           // as `askAssistant` answers them
           links: {

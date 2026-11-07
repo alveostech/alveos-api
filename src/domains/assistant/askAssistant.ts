@@ -2,6 +2,7 @@ import { MAX_CONVERSATION_ACTIONS, conversationActionsSection } from "./actions"
 import { assistantActionSchema, type AssistantActionView } from "./actions/view"
 import { conversationMemory, finishExchange, findConversation, startExchange, withNewFiles } from "./conversations"
 import { MAX_CONVERSATION_FILES, conversationFiles } from "./files"
+import type { startLiveAnswer } from "./liveAnswers"
 import { KNOWLEDGE_SOURCE_SCHEMA } from "./schema"
 import { assistantTools } from "./tools"
 import { listDepartmentRecurringProblems } from "$domains/issues/listDepartmentRecurringProblems"
@@ -266,6 +267,36 @@ export const answerStarted = async(started: StartedAsk, input: AskAssistantInput
       await finishExchange(exchangeId, null)
     }
     throw error
+  }
+}
+
+/**
+ * Answers a saved question as a live answer: written whether the person stays or leaves (they can follow it
+ * again with `joinLiveAnswer`), and saved at the end. Stopped by the person, it keeps what was written so far.
+ * Never throws: the end is `live.finish`'s `done` or `error`.
+ */
+export const answerLive = async(started: StartedAsk, input: AskAssistantInput, live: ReturnType<typeof startLiveAnswer>) => {
+  try {
+    const answer = await answerStarted(started, input, {
+      onText: text => live.publish({ event: "delta", data: { text } }),
+      onToolCall: name => live.publish({ event: "tool", data: { name } }),
+      onAction: action => live.publish({ event: "action", data: action }),
+    }, live.signal)
+    live.finish({ event: "done", data: answer })
+  } catch (error) {
+    const exchangeId = started.saved?.exchange.id
+    if (live.stopped && exchangeId !== undefined) {
+      const { text, actions } = live.snapshot
+      const answer = { answer: text.trim(), links: started.context.links, sources: started.context.sources, actions }
+      // over the FAILED that answerStarted saved
+      await finishExchange(exchangeId, answer)
+      live.finish({ event: "done", data: answer })
+      return
+    }
+    if (!(error instanceof LlmUnavailableError)) {
+      console.error("Assistant answer failed", error)
+    }
+    live.finish({ event: "error", data: { reason: error instanceof LlmUnavailableError ? "unavailable" : "failed" } })
   }
 }
 

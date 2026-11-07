@@ -13447,6 +13447,69 @@ export class Api<
       }),
 
     /**
+     * @description Events: `snapshot` `{ text, tool, actions }` first, then `delta`, `tool` and `action` as `askAssistantStream`, until `done` or `error`. 409 when it isn't being written here (already answered, or by another instance): load the conversation, again until it's no longer ANSWERING.
+     *
+     * @tags assistant
+     * @name StreamAssistantExchange
+     * @summary Follow again, as Server-Sent Events, an answer of mine still being written
+     * @request POST:/assistant/exchanges/stream
+     */
+    streamAssistantExchange: (
+      data: {
+        handler: {
+          targetOrganizationId: number;
+        };
+        exchangeId: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        any,
+        {
+          message: string;
+        }
+      >({
+        path: `/assistant/exchanges/stream`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags assistant
+     * @name StopAssistantExchange
+     * @summary Stop an answer of mine still being written, keeping what's written so far
+     * @request POST:/assistant/exchanges/stop
+     */
+    stopAssistantExchange: (
+      data: {
+        handler: {
+          targetOrganizationId: number;
+        };
+        exchangeId: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          exchangeId: number;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/assistant/exchanges/stop`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
      * @description PUT the file to `uploadUrl` with the same `Content-Type`, call `confirmAssistantFileUpload`, then send its id in `fileIds` with a question. A recording (audio up to 300 MB, video up to 2 GB) takes its `durationSeconds`, up to two hours, and is transcribed in the background after the upload. It can go with a question right away: Alvy reads its transcript from the first question after it's READY.
      *
      * @tags assistant

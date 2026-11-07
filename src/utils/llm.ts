@@ -144,7 +144,10 @@ export const streamTextWithTools = async(
       })
       response = await stream.finalMessage()
     } catch (error) {
-      console.error("Language model stream failed", error)
+      // stopped on purpose (the person stopped it, or left a quick question): nothing went wrong
+      if (!signal?.aborted) {
+        console.error("Language model stream failed", error)
+      }
       throw new LlmUnavailableError("The language model didn't answer")
     }
     recordAiUsage(usage, { modelId: response.model, inputTokens: response.usage.input_tokens, outputTokens: response.usage.output_tokens })
