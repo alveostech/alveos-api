@@ -5,7 +5,7 @@ import { USER_ROLE } from "$types/roles"
 import { ACCOUNT_ROLE } from "$types/users"
 import { ORGANIZATION_USER_ROLE } from "$types/organizations"
 import { DEPARTMENT_USER_ROLE } from "$types/departments"
-import { PROJECT_USER_ROLE } from "$types/projects"
+import { PROJECT_STATUS, PROJECT_USER_ROLE } from "$types/projects"
 import { issueVisibleTo } from "$utils/auth/issueVisibility"
 import service from "$utils/service"
 
@@ -157,7 +157,15 @@ async function getUserRoles(user: UserSchema, target: HandlerTarget): Promise<US
   }
 
   if (target.targetProjectId) {
-    roles.push(...await getProjectRoles(user.id, target.targetProjectId))
+    const projectRoles = await getProjectRoles(user.id, target.targetProjectId)
+    roles.push(...projectRoles)
+    // an archived project is read-only
+    if (projectRoles.length > 0) {
+      const active = await service("projects").count({ where: { id: target.targetProjectId, status: { ne: PROJECT_STATUS.ARCHIVED } } })
+      if (active > 0) {
+        roles.push(USER_ROLE.PROJECT_ACTIVE_MEMBER)
+      }
+    }
   }
 
   // Being in the department isn't enough for an issue of a project: the same rule the listings use.

@@ -133,6 +133,7 @@ export const indexItem = async(item: ClaimedItem) => {
       itemId: item.id,
       organizationId: item.organizationId,
       departmentId: item.departmentId,
+      projectId: item.projectId,
       position: chunk.position,
       headingPath: chunk.headingPath,
       text: chunk.text,

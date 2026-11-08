@@ -1,6 +1,7 @@
 import { assistantIssueScope } from "./issueScope"
 import { publishedItemsWhere } from "$domains/knowledge/items"
-import { readableDepartmentIds } from "$domains/knowledge/space"
+import { readableSpaces } from "$domains/knowledge/space"
+import { readableSpacesWhere } from "$domains/knowledge/ranking"
 import { JsonSchemaFastifyInstance } from "$types"
 import { ISSUE_STATUS_KIND } from "$types/issues"
 import { PROJECT_STATUS } from "$types/projects"
@@ -70,10 +71,9 @@ export const searchAssistantMentions = async({ userId, organizationId, q }: { us
     }),
     // knowledge only when searching: there's too much of it for "recent"
     pattern
-      ? readableDepartmentIds(userId, organizationId).then(departmentIds => knowledgeItemsService.list({
+      ? readableSpaces(userId, organizationId).then(spaces => knowledgeItemsService.list({
         where: {
-          organizationId,
-          departmentId: { OR: [{ isNull: true as const }, { in: departmentIds }] },
+          ...readableSpacesWhere(spaces),
           ...publishedItemsWhere,
           AND: [{ title: { ilike: pattern } }],
         },

@@ -1,6 +1,7 @@
 import { knowledgeFolderSchema, knowledgeItemSchema } from "./schema"
 import { ITEMS_SORTER_ENUM, publishedItemsWhere, toKnowledgeItem, withAuthor } from "./items"
-import { readableDepartmentIds } from "./space"
+import { readableSpaces } from "./space"
+import { readableSpacesWhere } from "./ranking"
 import { JsonSchemaFastifyInstance } from "$types"
 import { requireRole } from "$utils/auth/securityHook"
 import { USER_ROLE } from "$types/roles"
@@ -80,15 +81,11 @@ export default (server: JsonSchemaFastifyInstance) => {
       const { page, nItems, sorter } = req.body
       const pattern = containsPattern(req.body.q.trim())
 
-      // the organization's space and every readable department's, computed here — never taken from the client
-      const departmentIds = await readableDepartmentIds(req.user.id, organizationId)
-      const readableSpaces = {
-        organizationId,
-        departmentId: { OR: [{ isNull: true as const }, { in: departmentIds }] },
-      }
+      // the organization's space and every readable department's and project's, computed here — never taken from the client
+      const readable = readableSpacesWhere(await readableSpaces(req.user.id, organizationId))
 
       const folders = await knowledgeFoldersService.list({
-        where: { ...readableSpaces, name: { ilike: pattern } },
+        where: { ...readable, name: { ilike: pattern } },
         orderBy: { name: "asc" },
         limit: MAX_FOLDER_RESULTS,
       })
@@ -96,7 +93,7 @@ export default (server: JsonSchemaFastifyInstance) => {
       const { items, pagination } = await knowledgeItemsService.paginatedList(
         {
           where: {
-            ...readableSpaces,
+            ...readable,
             ...publishedItemsWhere,
             // an item matches on its title, an article on its content too, a website on its URL
             // (under AND: publishedItemsWhere already takes the OR key)

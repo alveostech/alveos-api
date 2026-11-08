@@ -25,10 +25,10 @@ const contentInput = z.string().trim().min(1).max(MAX_ARTICLE_CONTENT_LENGTH).de
 const findSpace = async({ organizationId }: ActionContext, departmentId: number | null) => {
   if (departmentId === null) {
     const organization = await organizationsService.get(organizationId)
-    return organization ? { space: { organizationId, departmentId: null } as KnowledgeSpace, name: organization.name } : null
+    return organization ? { space: { organizationId, departmentId: null, projectId: null } as KnowledgeSpace, name: organization.name } : null
   }
   const [department] = await departmentsService.list({ where: { id: departmentId, organizationId }, limit: 1 })
-  return department ? { space: { organizationId, departmentId } as KnowledgeSpace, name: department.name } : null
+  return department ? { space: { organizationId, departmentId, projectId: null } as KnowledgeSpace, name: department.name } : null
 }
 
 const spaceTarget = ({ organizationId }: ActionContext, { departmentId }: { departmentId: number | null }) =>
@@ -104,7 +104,7 @@ export const updateArticleAction = defineAction({
     if (article && article.updateTimestamp.toISOString() !== baseUpdate) {
       return fail(409, "The article was edited after Alvy proposed this: ask again to start from its current version")
     }
-    const result = await updateKnowledgeArticle({ space: { organizationId: ctx.organizationId, departmentId }, itemId, title, content })
+    const result = await updateKnowledgeArticle({ space: { organizationId: ctx.organizationId, departmentId, projectId: null }, itemId, title, content })
     return result.error ? result : ok({ kind: "knowledgeItem" as const, itemId, departmentId, folderId, title: result.data.title })
   },
 })

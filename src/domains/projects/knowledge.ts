@@ -1,6 +1,6 @@
 import { knowledgeItemSchema } from "$domains/knowledge/schema"
 import { publishedItemsWhere, toKnowledgeItem, withAuthor } from "$domains/knowledge/items"
-import { readableDepartmentIds } from "$domains/knowledge/space"
+import { readableSpaces } from "$domains/knowledge/space"
 import { readableSpacesWhere } from "$domains/knowledge/ranking"
 import type { KnowledgeItemSchema } from "$schemas"
 import { fail, ok } from "$utils/actionResult"
@@ -49,12 +49,12 @@ export const projectReadableKnowledge = async(projectId: number, userId: number)
   if (!project) {
     return null
   }
-  const departmentIds = await readableDepartmentIds(userId, project.organizationId)
+  const spaces = await readableSpaces(userId, project.organizationId)
   return {
     project,
-    departmentIds,
+    spaces,
     // the published items the user can read: drafts never show in a project
-    where: { ...readableSpacesWhere(project.organizationId, departmentIds), ...publishedItemsWhere },
+    where: { ...readableSpacesWhere(spaces), ...publishedItemsWhere },
   }
 }
 

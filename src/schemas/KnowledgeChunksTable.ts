@@ -2,6 +2,7 @@ import { index, integer, pgTable, serial, text, unique, varchar, vector } from "
 import { organizationsTable } from "./OrganizationsTable"
 import { departmentsTable } from "./DepartmentsTable"
 import { knowledgeItemsTable } from "./KnowledgeItemsTable"
+import { projectsTable } from "./ProjectsTable"
 import { KNOWLEDGE_EMBEDDING_DIMENSIONS } from "$types/knowledge"
 
 // A passage of a knowledge item and its embedding, for semantic search. Swapped all at once when the item is re-indexed
@@ -11,6 +12,7 @@ export const knowledgeChunksTable = pgTable("KnowledgeChunks", {
   // copied from the item, so search filters by space without joining it
   organizationId: integer().notNull().references(() => organizationsTable.id, { onDelete: "cascade" }),
   departmentId: integer().references(() => departmentsTable.id, { onDelete: "cascade" }),
+  projectId: integer().references(() => projectsTable.id, { onDelete: "cascade" }),
   // 0-based order within the item
   position: integer().notNull(),
   // the heading path the passage sits under (e.g. "Travel policy › Reimbursements"), null before the first heading
@@ -23,6 +25,7 @@ export const knowledgeChunksTable = pgTable("KnowledgeChunks", {
 }, table => [
   unique().on(table.itemId, table.position),
   index().on(table.organizationId, table.departmentId),
+  index().on(table.projectId),
   // approximate nearest neighbours by cosine distance (vectors are stored normalized)
   index("KnowledgeChunks_embedding_hnsw").using("hnsw", table.embedding.op("vector_cosine_ops")),
 ])

@@ -33,8 +33,7 @@ export const listProjectKnowledgeSuggestions = async({ projectId, userId, now = 
   if (!readable) {
     return fail(404, `Project ${projectId} not found`)
   }
-  const { project, departmentIds } = readable
-  const organizationId = project.organizationId
+  const { spaces } = readable
 
   const since = new Date(now.getTime() - PERIOD_DAYS * 24 * 60 * 60 * 1000)
   const issues = await issuesService.list({
@@ -48,7 +47,7 @@ export const listProjectKnowledgeSuggestions = async({ projectId, userId, now = 
   const vectors = [...(await issueVectors(issues.slice(0, MAX_RECENT_ISSUES).map(({ id }) => id))).values()]
   const best = new Map<number, number>()
   for (const vector of vectors) {
-    const chunks = await findNearestChunks({ vector, organizationId, departmentIds }).catch(() => [])
+    const chunks = await findNearestChunks({ vector, spaces }).catch(() => [])
     for (const [itemId, { score }] of groupChunkMatches(chunks)) {
       if (!linked.has(itemId)) {
         best.set(itemId, Math.max(best.get(itemId) ?? 0, score))
@@ -76,7 +75,7 @@ export const listProjectKnowledgeSuggestions = async({ projectId, userId, now = 
     if (drafts.length >= MAX_SUGGESTIONS) {
       break
     }
-    if (!await closestKnowledgeItem({ vector: group.vector, organizationId, departmentIds })) {
+    if (!await closestKnowledgeItem({ vector: group.vector, spaces })) {
       drafts.push({ kind: "draft" as const, topic: group.first.title, item: null, department: null, closedIssues: group.issues.length, issueId: group.first.id })
     }
   }

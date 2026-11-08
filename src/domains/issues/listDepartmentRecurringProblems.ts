@@ -1,5 +1,5 @@
 import { messageSchema } from "$domains/issueStatuses/statuses"
-import { readableDepartmentIds } from "$domains/knowledge/space"
+import { readableSpaces } from "$domains/knowledge/space"
 import { closestKnowledgeItem } from "$domains/knowledge/ranking"
 import { JsonSchemaFastifyInstance } from "$types"
 import { USER_ROLE } from "$types/roles"
@@ -45,11 +45,10 @@ export const listDepartmentRecurringProblems = async({ departmentId, userId, now
     .filter(group => group.issues.length >= MIN_OCCURRENCES)
     .slice(0, MAX_PROBLEMS)
 
-  const organizationId = department.organizationId
-  const departmentIds = await readableDepartmentIds(userId, organizationId)
+  const spaces = await readableSpaces(userId, department.organizationId)
 
   return Promise.all(recurring.map(async({ first, vector, issues: grouped }) => {
-    const article = await closestKnowledgeItem({ vector, organizationId, departmentIds })
+    const article = await closestKnowledgeItem({ vector, spaces })
     return {
       id: first.id,
       title: first.title,

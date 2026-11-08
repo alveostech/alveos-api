@@ -5,6 +5,7 @@ import { departmentsTable } from "./DepartmentsTable"
 import { knowledgeFoldersTable } from "./KnowledgeFoldersTable"
 import { usersTable } from "./UsersTable"
 import { issuesTable } from "./IssuesTable"
+import { projectsTable } from "./ProjectsTable"
 import { KNOWLEDGE_DOCUMENT_STATUS, KNOWLEDGE_INDEX_PRIORITY, KNOWLEDGE_INDEX_STATUS, KNOWLEDGE_ITEM_TYPE } from "$types/knowledge"
 
 export const knowledgeItemTypeEnum = pgEnum("KNOWLEDGE_ITEM_TYPE", [
@@ -35,6 +36,8 @@ export const knowledgeItemsTable = pgTable("KnowledgeItems", {
   id: serial().primaryKey(),
   organizationId: integer().notNull().references(() => organizationsTable.id, { onDelete: "cascade" }),
   departmentId: integer().references(() => departmentsTable.id, { onDelete: "cascade" }),
+  // set for an item of a project's space; never together with departmentId
+  projectId: integer().references(() => projectsTable.id, { onDelete: "cascade" }),
   // null for an item at the root of its space
   folderId: integer().references(() => knowledgeFoldersTable.id, { onDelete: "cascade" }),
   type: knowledgeItemTypeEnum().notNull(),
@@ -71,6 +74,8 @@ export const knowledgeItemsTable = pgTable("KnowledgeItems", {
   index().on(table.organizationId, table.departmentId),
   index().on(table.folderId),
   index().on(table.sourceIssueId),
+  index().on(table.projectId),
+  check("KnowledgeItems_one_space", sql`${table.departmentId} IS NULL OR ${table.projectId} IS NULL`),
   // the worker's queue: only the PENDING rows, in claim order
   index("KnowledgeItems_index_queue")
     .on(table.indexPriority, table.nextIndexAttemptTimestamp, table.updateTimestamp)

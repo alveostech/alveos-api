@@ -1,6 +1,7 @@
 import { publishedItemsWhere, toKnowledgeItem, withAuthor } from "./items"
 import service from "$utils/service"
 import { findNearestChunks, type ChunkMatch } from "$utils/knowledgeIndex/search"
+import type { ReadableSpaces } from "./space"
 
 const knowledgeItemsService = service("knowledgeItems")
 
@@ -10,10 +11,14 @@ export type Snippet = Pick<ChunkMatch, "headingPath" | "text">
 
 export type ItemMatch = { score: number, snippets: Snippet[] }
 
-/** Relational `where` matching the rows of the organization's space and of the given departments' spaces. */
-export const readableSpacesWhere = (organizationId: number, departmentIds: number[]) => ({
+/**
+ * Relational `where` matching the rows of the readable spaces. Column by column, without a top-level OR,
+ * so it spreads next to other filters: a row has at most one of the two set, both null is the organization's.
+ */
+export const readableSpacesWhere = ({ organizationId, departmentIds, projectIds }: ReadableSpaces) => ({
   organizationId,
   departmentId: { OR: [{ isNull: true as const }, { in: departmentIds }] },
+  projectId: { OR: [{ isNull: true as const }, { in: projectIds }] },
 })
 
 /** Per item: its best passage's score (`chunks` come best first) and its best passages. */
@@ -50,8 +55,8 @@ export const loadMatchedItems = async(matches: Map<number, ItemMatch>, readableS
  * The published knowledge item closest to `vector` (e.g. a group of issues) among the readable spaces,
  * `null` if none is close enough to cover it, or if the search fails.
  */
-export const closestKnowledgeItem = async({ vector, organizationId, departmentIds }: { vector: number[], organizationId: number, departmentIds: number[] }) => {
-  const chunks = await findNearestChunks({ vector, organizationId, departmentIds }).catch(() => [])
-  const [item] = await loadMatchedItems(groupChunkMatches(chunks), readableSpacesWhere(organizationId, departmentIds))
+export const closestKnowledgeItem = async({ vector, spaces }: { vector: number[], spaces: ReadableSpaces }) => {
+  const chunks = await findNearestChunks({ vector, spaces }).catch(() => [])
+  const [item] = await loadMatchedItems(groupChunkMatches(chunks), readableSpacesWhere(spaces))
   return item ?? null
 }

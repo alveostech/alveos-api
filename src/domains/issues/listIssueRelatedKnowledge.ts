@@ -1,7 +1,7 @@
 import { issueHandlerSchema } from "./issues"
 import { messageSchema } from "$domains/issueStatuses/statuses"
 import { knowledgeItemSearchResultSchema } from "$domains/knowledge/schema"
-import { readableDepartmentIds } from "$domains/knowledge/space"
+import { readableSpaces } from "$domains/knowledge/space"
 import { groupChunkMatches, loadMatchedItems, readableSpacesWhere } from "$domains/knowledge/ranking"
 import { JsonSchemaFastifyInstance } from "$types"
 import { USER_ROLE } from "$types/roles"
@@ -41,14 +41,14 @@ export const listIssueRelatedKnowledge = async({ departmentId, issueId, userId }
     return ok({ items: [] })
   }
 
-  const departmentIds = await readableDepartmentIds(userId, organizationId)
+  const spaces = await readableSpaces(userId, organizationId)
   const query = `${issue.title}\n\n${issue.description}`.slice(0, MAX_QUERY_LENGTH)
-  const chunks = await findNearestChunks({ query, userId, organizationId, departmentIds }).catch((error: unknown) => {
+  const chunks = await findNearestChunks({ query, userId, spaces }).catch((error: unknown) => {
     console.error(`Related knowledge for issue ${issueId} failed`, error)
     return []
   })
 
-  const items = await loadMatchedItems(groupChunkMatches(chunks), readableSpacesWhere(organizationId, departmentIds))
+  const items = await loadMatchedItems(groupChunkMatches(chunks), readableSpacesWhere(spaces))
   return ok({ items: items.slice(0, MAX_RELATED_ITEMS) })
 }
 

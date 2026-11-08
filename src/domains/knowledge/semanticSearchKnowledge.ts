@@ -1,6 +1,6 @@
 import { knowledgeFolderSchema, knowledgeItemSearchResultSchema } from "./schema"
 import { ITEMS_SORTER_ENUM, publishedItemsWhere } from "./items"
-import { readableDepartmentIds } from "./space"
+import { readableSpaces } from "./space"
 import { groupChunkMatches, loadMatchedItems, readableSpacesWhere } from "./ranking"
 import { JsonSchemaFastifyInstance } from "$types"
 import { requireRole } from "$utils/auth/securityHook"
@@ -39,23 +39,23 @@ export const semanticSearchKnowledge = async({ userId, organizationId, q, page =
   const query = q.trim()
   const pattern = containsPattern(query)
 
-  // the organization's space and every readable department's, computed here — never taken from the client
-  const departmentIds = await readableDepartmentIds(userId, organizationId)
-  const readableSpaces = readableSpacesWhere(organizationId, departmentIds)
+  // the organization's space and every readable department's and project's, computed here — never taken from the client
+  const spaces = await readableSpaces(userId, organizationId)
+  const readable = readableSpacesWhere(spaces)
 
   const folders = await knowledgeFoldersService.list({
-    where: { ...readableSpaces, name: { ilike: pattern } },
+    where: { ...readable, name: { ilike: pattern } },
     orderBy: { name: "asc" },
     limit: MAX_FOLDER_RESULTS,
   })
 
-  const chunkMatches = await findNearestChunks({ query, userId, organizationId, departmentIds }).catch((error: unknown) => {
+  const chunkMatches = await findNearestChunks({ query, userId, spaces }).catch((error: unknown) => {
     console.error("Semantic knowledge search failed, keyword results only", error)
     return []
   })
   const keywordMatches = await knowledgeItemsService.list({
     where: {
-      ...readableSpaces,
+      ...readable,
       ...publishedItemsWhere,
       AND: [{ OR: [{ title: { ilike: pattern } }, { content: { ilike: pattern } }, { url: { ilike: pattern } }] }],
     },
@@ -70,7 +70,7 @@ export const semanticSearchKnowledge = async({ userId, organizationId, q, page =
   }
 
   // best first; a sorter reorders them
-  const items = await loadMatchedItems(matches, readableSpaces)
+  const items = await loadMatchedItems(matches, readable)
   if (sorter) {
     items.sort(compareBy(sorter))
   }

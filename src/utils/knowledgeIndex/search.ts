@@ -4,6 +4,7 @@ import { db, transaction } from "$utils/drizzle"
 import { AI_USAGE_OPERATION } from "$types/aiUsage"
 import { recordAiUsage } from "$utils/aiUsage"
 import { embeddingProvider } from "./embeddings"
+import type { ReadableSpaces } from "$domains/knowledge/space"
 
 const chunks = knowledgeChunksTable
 
@@ -29,14 +30,13 @@ export type ChunkMatch = {
 
 /**
  * The chunks closest in meaning to `query` (or to an already embedded `vector`), best first, in the
- * organization's space and the given departments' only (computed by the caller from the session, never
- * taken from the client), and only vectors from the current model. Throws if the query can't be embedded
- * (e.g. Bedrock unavailable).
+ * readable `spaces` only (computed by the caller from the session, never taken from the client), and only
+ * vectors from the current model. Throws if the query can't be embedded (e.g. Bedrock unavailable).
  */
-export const findNearestChunks = async({ organizationId, departmentIds, ...target }: {
-  organizationId: number
-  departmentIds: number[]
+export const findNearestChunks = async({ spaces, ...target }: {
+  spaces: ReadableSpaces
 } & ({ query: string, userId: number | null } | { vector: number[] })): Promise<ChunkMatch[]> => {
+  const { organizationId, departmentIds, projectIds } = spaces
   const vector = "vector" in target ? target.vector : await embedQuery(target.query, { organizationId, userId: target.userId })
   if (!vector) {
     return []
@@ -53,7 +53,9 @@ export const findNearestChunks = async({ organizationId, departmentIds, ...targe
       .from(chunks)
       .where(and(
         eq(chunks.organizationId, organizationId),
+        // a row has at most one of the two set: both null is the organization's space
         or(isNull(chunks.departmentId), inArray(chunks.departmentId, departmentIds)),
+        or(isNull(chunks.projectId), inArray(chunks.projectId, projectIds)),
         eq(chunks.modelId, embeddingProvider.modelId),
       ))
       .orderBy(distance)

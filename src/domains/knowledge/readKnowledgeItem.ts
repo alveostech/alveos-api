@@ -1,5 +1,6 @@
 import { publishedItemsWhere } from "./items"
-import { readableDepartmentIds } from "./space"
+import { readableSpaces } from "./space"
+import { readableSpacesWhere } from "./ranking"
 import { KNOWLEDGE_ITEM_TYPE } from "$types/knowledge"
 import { fail, ok } from "$utils/actionResult"
 import service from "$utils/service"
@@ -21,12 +22,10 @@ export const readKnowledgeItem = async({ userId, organizationId, itemId, offset 
   itemId: number
   offset?: number
 }) => {
-  const departmentIds = await readableDepartmentIds(userId, organizationId)
   const [item] = await knowledgeItemsService.list({
     where: {
       id: itemId,
-      organizationId,
-      departmentId: { OR: [{ isNull: true as const }, { in: departmentIds }] },
+      ...readableSpacesWhere(await readableSpaces(userId, organizationId)),
       ...publishedItemsWhere,
     },
     limit: 1,
