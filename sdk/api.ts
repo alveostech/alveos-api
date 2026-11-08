@@ -1974,6 +1974,7 @@ export interface KnowledgeFolderSchema {
    */
   organizationId: number;
   departmentId: number | null;
+  projectId: number | null;
   parentId: number | null;
   /** @maxLength 255 */
   name: string;
@@ -1993,6 +1994,7 @@ export interface KnowledgeItemSchema {
    */
   organizationId: number;
   departmentId: number | null;
+  projectId: number | null;
   folderId: number | null;
   type: "ARTICLE" | "DOCUMENT" | "WEBSITE";
   /** @maxLength 255 */
@@ -2031,6 +2033,7 @@ export interface KnowledgeArticleSchema {
    */
   organizationId: number;
   departmentId: number | null;
+  projectId: number | null;
   folderId: number | null;
   type: "ARTICLE" | "DOCUMENT" | "WEBSITE";
   /** @maxLength 255 */
@@ -2070,6 +2073,7 @@ export interface KnowledgeItemSearchResultSchema {
    */
   organizationId: number;
   departmentId: number | null;
+  projectId: number | null;
   folderId: number | null;
   type: "ARTICLE" | "DOCUMENT" | "WEBSITE";
   /** @maxLength 255 */
@@ -2217,6 +2221,7 @@ export interface AssistantActionSchema {
         kind: "knowledgeItem";
         itemId: number;
         departmentId: number | null;
+        projectId?: number | null;
         folderId: number | null;
         title: string;
       }
@@ -9715,6 +9720,7 @@ export class Api<
              */
             organizationId: number;
             departmentId: number | null;
+            projectId: number | null;
             folderId: number | null;
             type: "ARTICLE" | "DOCUMENT" | "WEBSITE";
             /** @maxLength 255 */
@@ -9763,7 +9769,7 @@ export class Api<
      *
      * @tags issues
      * @name CreateIssueArticleDraft
-     * @summary Write a draft knowledge article from an issue (its problem, what was done, the conversation), in its department's space
+     * @summary Write a draft knowledge article from an issue (its problem, what was done, the conversation), in its department's or its project's space
      * @request POST:/issues/article-draft
      */
     createIssueArticleDraft: (
@@ -9773,6 +9779,7 @@ export class Api<
           targetIssueId?: number;
         };
         issueId: number;
+        space?: "DEPARTMENT" | "PROJECT";
       },
       params: RequestParams = {},
     ) =>
@@ -9790,6 +9797,7 @@ export class Api<
              */
             organizationId: number;
             departmentId: number | null;
+            projectId: number | null;
             folderId: number | null;
             type: "ARTICLE" | "DOCUMENT" | "WEBSITE";
             /** @maxLength 255 */
@@ -9951,6 +9959,7 @@ export class Api<
               type: "ARTICLE" | "DOCUMENT" | "WEBSITE";
               title: string;
               departmentId: number | null;
+              projectId: number | null;
               folderId: number | null;
               url: string | null;
             } | null;
@@ -11500,235 +11509,8 @@ export class Api<
      * No description
      *
      * @tags projects
-     * @name ListProjectKnowledge
-     * @summary The knowledge items a project links that the user can read, and how many others it links
-     * @request POST:/projects/knowledge
-     */
-    listProjectKnowledge: (
-      data: {
-        handler: {
-          targetProjectId: number;
-        };
-      },
-      params: RequestParams = {},
-    ) =>
-      this.request<
-        {
-          items: {
-            item: {
-              /**
-               * @min -2147483648
-               * @max 2147483647
-               */
-              id: number;
-              /**
-               * @min -2147483648
-               * @max 2147483647
-               */
-              organizationId: number;
-              departmentId: number | null;
-              folderId: number | null;
-              type: "ARTICLE" | "DOCUMENT" | "WEBSITE";
-              /** @maxLength 255 */
-              title: string;
-              mimeType: string | null;
-              size: number | null;
-              documentStatus: "PENDING" | "READY" | null;
-              url: string | null;
-              isDraft: boolean;
-              sourceIssueId: number | null;
-              indexStatus: "PENDING" | "INDEXED" | "FAILED";
-              indexError: null | string;
-              indexedTimestamp: null;
-              creationTimestamp: any;
-              updateTimestamp: any;
-              author: {
-                /**
-                 * @min -2147483648
-                 * @max 2147483647
-                 */
-                id: number;
-                /** @maxLength 255 */
-                name: string;
-              } | null;
-            };
-            department: {
-              id: number;
-              name: string;
-            } | null;
-          }[];
-          hiddenCount: number;
-        },
-        {
-          message: string;
-        }
-      >({
-        path: `/projects/knowledge`,
-        method: "POST",
-        body: data,
-        type: ContentType.Json,
-        format: "json",
-        ...params,
-      }),
-
-    /**
-     * No description
-     *
-     * @tags projects
-     * @name LinkProjectKnowledgeItem
-     * @summary Link a knowledge item the user can read to a project; it doesn't change who can read it
-     * @request POST:/projects/knowledge/link
-     */
-    linkProjectKnowledgeItem: (
-      data: {
-        handler: {
-          targetProjectId: number;
-        };
-        itemId: number;
-      },
-      params: RequestParams = {},
-    ) =>
-      this.request<
-        {
-          items: {
-            item: {
-              /**
-               * @min -2147483648
-               * @max 2147483647
-               */
-              id: number;
-              /**
-               * @min -2147483648
-               * @max 2147483647
-               */
-              organizationId: number;
-              departmentId: number | null;
-              folderId: number | null;
-              type: "ARTICLE" | "DOCUMENT" | "WEBSITE";
-              /** @maxLength 255 */
-              title: string;
-              mimeType: string | null;
-              size: number | null;
-              documentStatus: "PENDING" | "READY" | null;
-              url: string | null;
-              isDraft: boolean;
-              sourceIssueId: number | null;
-              indexStatus: "PENDING" | "INDEXED" | "FAILED";
-              indexError: null | string;
-              indexedTimestamp: null;
-              creationTimestamp: any;
-              updateTimestamp: any;
-              author: {
-                /**
-                 * @min -2147483648
-                 * @max 2147483647
-                 */
-                id: number;
-                /** @maxLength 255 */
-                name: string;
-              } | null;
-            };
-            department: {
-              id: number;
-              name: string;
-            } | null;
-          }[];
-          hiddenCount: number;
-        },
-        {
-          message: string;
-        }
-      >({
-        path: `/projects/knowledge/link`,
-        method: "POST",
-        body: data,
-        type: ContentType.Json,
-        format: "json",
-        ...params,
-      }),
-
-    /**
-     * No description
-     *
-     * @tags projects
-     * @name UnlinkProjectKnowledgeItem
-     * @summary Unlink a knowledge item from a project; the item itself stays where it is
-     * @request POST:/projects/knowledge/unlink
-     */
-    unlinkProjectKnowledgeItem: (
-      data: {
-        handler: {
-          targetProjectId: number;
-        };
-        itemId: number;
-      },
-      params: RequestParams = {},
-    ) =>
-      this.request<
-        {
-          items: {
-            item: {
-              /**
-               * @min -2147483648
-               * @max 2147483647
-               */
-              id: number;
-              /**
-               * @min -2147483648
-               * @max 2147483647
-               */
-              organizationId: number;
-              departmentId: number | null;
-              folderId: number | null;
-              type: "ARTICLE" | "DOCUMENT" | "WEBSITE";
-              /** @maxLength 255 */
-              title: string;
-              mimeType: string | null;
-              size: number | null;
-              documentStatus: "PENDING" | "READY" | null;
-              url: string | null;
-              isDraft: boolean;
-              sourceIssueId: number | null;
-              indexStatus: "PENDING" | "INDEXED" | "FAILED";
-              indexError: null | string;
-              indexedTimestamp: null;
-              creationTimestamp: any;
-              updateTimestamp: any;
-              author: {
-                /**
-                 * @min -2147483648
-                 * @max 2147483647
-                 */
-                id: number;
-                /** @maxLength 255 */
-                name: string;
-              } | null;
-            };
-            department: {
-              id: number;
-              name: string;
-            } | null;
-          }[];
-          hiddenCount: number;
-        },
-        {
-          message: string;
-        }
-      >({
-        path: `/projects/knowledge/unlink`,
-        method: "POST",
-        body: data,
-        type: ContentType.Json,
-        format: "json",
-        ...params,
-      }),
-
-    /**
-     * No description
-     *
-     * @tags projects
      * @name ListProjectKnowledgeSuggestions
-     * @summary Knowledge to link or write for a project, from its last 30 days of issues
+     * @summary Articles to write in a project's knowledge space, from its last 30 days of closed issues
      * @request POST:/projects/knowledge/suggestions
      */
     listProjectKnowledgeSuggestions: (
@@ -11742,51 +11524,9 @@ export class Api<
       this.request<
         {
           items: {
-            kind: "link" | "draft";
             topic: string;
-            item: {
-              /**
-               * @min -2147483648
-               * @max 2147483647
-               */
-              id: number;
-              /**
-               * @min -2147483648
-               * @max 2147483647
-               */
-              organizationId: number;
-              departmentId: number | null;
-              folderId: number | null;
-              type: "ARTICLE" | "DOCUMENT" | "WEBSITE";
-              /** @maxLength 255 */
-              title: string;
-              mimeType: string | null;
-              size: number | null;
-              documentStatus: "PENDING" | "READY" | null;
-              url: string | null;
-              isDraft: boolean;
-              sourceIssueId: number | null;
-              indexStatus: "PENDING" | "INDEXED" | "FAILED";
-              indexError: null | string;
-              indexedTimestamp: null;
-              creationTimestamp: any;
-              updateTimestamp: any;
-              author: {
-                /**
-                 * @min -2147483648
-                 * @max 2147483647
-                 */
-                id: number;
-                /** @maxLength 255 */
-                name: string;
-              } | null;
-            } | null;
-            department: {
-              id: number;
-              name: string;
-            } | null;
-            closedIssues: null | number;
-            issueId: null | number;
+            closedIssues: number;
+            issueId: number;
           }[];
         },
         {
@@ -11815,6 +11555,7 @@ export class Api<
         handler: {
           targetOrganizationId?: number;
           targetDepartmentId?: number;
+          targetProjectId?: number;
         };
       },
       params: RequestParams = {},
@@ -11832,6 +11573,7 @@ export class Api<
            */
           organizationId: number;
           departmentId: number | null;
+          projectId: number | null;
           parentId: number | null;
           /** @maxLength 255 */
           name: string;
@@ -11863,6 +11605,7 @@ export class Api<
         handler: {
           targetOrganizationId?: number;
           targetDepartmentId?: number;
+          targetProjectId?: number;
         };
         parentId?: number | null;
         /**
@@ -11886,6 +11629,7 @@ export class Api<
            */
           organizationId: number;
           departmentId: number | null;
+          projectId: number | null;
           parentId: number | null;
           /** @maxLength 255 */
           name: string;
@@ -11917,6 +11661,7 @@ export class Api<
         handler: {
           targetOrganizationId?: number;
           targetDepartmentId?: number;
+          targetProjectId?: number;
         };
         folderId: number;
         /**
@@ -11940,6 +11685,7 @@ export class Api<
            */
           organizationId: number;
           departmentId: number | null;
+          projectId: number | null;
           parentId: number | null;
           /** @maxLength 255 */
           name: string;
@@ -11971,6 +11717,7 @@ export class Api<
         handler: {
           targetOrganizationId?: number;
           targetDepartmentId?: number;
+          targetProjectId?: number;
         };
         folderId: number;
       },
@@ -12005,6 +11752,7 @@ export class Api<
         handler: {
           targetOrganizationId?: number;
           targetDepartmentId?: number;
+          targetProjectId?: number;
         };
         folderId: number;
       },
@@ -12040,6 +11788,7 @@ export class Api<
         handler: {
           targetOrganizationId?: number;
           targetDepartmentId?: number;
+          targetProjectId?: number;
         };
         folderId?: number | null;
         page?: number;
@@ -12068,6 +11817,7 @@ export class Api<
              */
             organizationId: number;
             departmentId: number | null;
+            projectId: number | null;
             folderId: number | null;
             type: "ARTICLE" | "DOCUMENT" | "WEBSITE";
             /** @maxLength 255 */
@@ -12156,6 +11906,7 @@ export class Api<
              */
             organizationId: number;
             departmentId: number | null;
+            projectId: number | null;
             parentId: number | null;
             /** @maxLength 255 */
             name: string;
@@ -12174,6 +11925,7 @@ export class Api<
              */
             organizationId: number;
             departmentId: number | null;
+            projectId: number | null;
             folderId: number | null;
             type: "ARTICLE" | "DOCUMENT" | "WEBSITE";
             /** @maxLength 255 */
@@ -12231,6 +11983,7 @@ export class Api<
         handler: {
           targetOrganizationId?: number;
           targetDepartmentId?: number;
+          targetProjectId?: number;
         };
         itemId: number;
       },
@@ -12265,6 +12018,7 @@ export class Api<
         handler: {
           targetOrganizationId?: number;
           targetDepartmentId?: number;
+          targetProjectId?: number;
         };
         folderId?: number | null;
         /**
@@ -12299,6 +12053,7 @@ export class Api<
              */
             organizationId: number;
             departmentId: number | null;
+            projectId: number | null;
             folderId: number | null;
             type: "ARTICLE" | "DOCUMENT" | "WEBSITE";
             /** @maxLength 255 */
@@ -12351,6 +12106,7 @@ export class Api<
         handler: {
           targetOrganizationId?: number;
           targetDepartmentId?: number;
+          targetProjectId?: number;
         };
         itemId: number;
       },
@@ -12369,6 +12125,7 @@ export class Api<
            */
           organizationId: number;
           departmentId: number | null;
+          projectId: number | null;
           folderId: number | null;
           type: "ARTICLE" | "DOCUMENT" | "WEBSITE";
           /** @maxLength 255 */
@@ -12419,6 +12176,7 @@ export class Api<
         handler: {
           targetOrganizationId?: number;
           targetDepartmentId?: number;
+          targetProjectId?: number;
         };
         itemId: number;
       },
@@ -12453,6 +12211,7 @@ export class Api<
         handler: {
           targetOrganizationId?: number;
           targetDepartmentId?: number;
+          targetProjectId?: number;
         };
         folderId?: number | null;
         /**
@@ -12482,6 +12241,7 @@ export class Api<
            */
           organizationId: number;
           departmentId: number | null;
+          projectId: number | null;
           folderId: number | null;
           type: "ARTICLE" | "DOCUMENT" | "WEBSITE";
           /** @maxLength 255 */
@@ -12533,6 +12293,7 @@ export class Api<
         handler: {
           targetOrganizationId?: number;
           targetDepartmentId?: number;
+          targetProjectId?: number;
         };
         itemId: number;
       },
@@ -12551,6 +12312,7 @@ export class Api<
            */
           organizationId: number;
           departmentId: number | null;
+          projectId: number | null;
           folderId: number | null;
           type: "ARTICLE" | "DOCUMENT" | "WEBSITE";
           /** @maxLength 255 */
@@ -12602,6 +12364,7 @@ export class Api<
         handler: {
           targetOrganizationId?: number;
           targetDepartmentId?: number;
+          targetProjectId?: number;
         };
         itemId: number;
         /**
@@ -12631,6 +12394,7 @@ export class Api<
            */
           organizationId: number;
           departmentId: number | null;
+          projectId: number | null;
           folderId: number | null;
           type: "ARTICLE" | "DOCUMENT" | "WEBSITE";
           /** @maxLength 255 */
@@ -12682,6 +12446,7 @@ export class Api<
         handler: {
           targetOrganizationId?: number;
           targetDepartmentId?: number;
+          targetProjectId?: number;
         };
         folderId?: number | null;
         /**
@@ -12710,6 +12475,7 @@ export class Api<
            */
           organizationId: number;
           departmentId: number | null;
+          projectId: number | null;
           folderId: number | null;
           type: "ARTICLE" | "DOCUMENT" | "WEBSITE";
           /** @maxLength 255 */
@@ -12760,6 +12526,7 @@ export class Api<
         handler: {
           targetOrganizationId?: number;
           targetDepartmentId?: number;
+          targetProjectId?: number;
         };
         itemId: number;
       },
@@ -12778,6 +12545,7 @@ export class Api<
            */
           organizationId: number;
           departmentId: number | null;
+          projectId: number | null;
           folderId: number | null;
           type: "ARTICLE" | "DOCUMENT" | "WEBSITE";
           /** @maxLength 255 */
@@ -12859,6 +12627,7 @@ export class Api<
              */
             organizationId: number;
             departmentId: number | null;
+            projectId: number | null;
             parentId: number | null;
             /** @maxLength 255 */
             name: string;
@@ -12877,6 +12646,7 @@ export class Api<
              */
             organizationId: number;
             departmentId: number | null;
+            projectId: number | null;
             folderId: number | null;
             type: "ARTICLE" | "DOCUMENT" | "WEBSITE";
             /** @maxLength 255 */
@@ -12939,6 +12709,7 @@ export class Api<
         handler: {
           targetOrganizationId?: number;
           targetDepartmentId?: number;
+          targetProjectId?: number;
         };
         itemId: number;
         folderId: number | null;
@@ -12958,6 +12729,7 @@ export class Api<
            */
           organizationId: number;
           departmentId: number | null;
+          projectId: number | null;
           folderId: number | null;
           type: "ARTICLE" | "DOCUMENT" | "WEBSITE";
           /** @maxLength 255 */
@@ -13008,6 +12780,7 @@ export class Api<
         handler: {
           targetOrganizationId?: number;
           targetDepartmentId?: number;
+          targetProjectId?: number;
         };
         folderId: number;
         parentId: number | null;
@@ -13027,6 +12800,7 @@ export class Api<
            */
           organizationId: number;
           departmentId: number | null;
+          projectId: number | null;
           parentId: number | null;
           /** @maxLength 255 */
           name: string;
@@ -13058,6 +12832,7 @@ export class Api<
         handler: {
           targetOrganizationId?: number;
           targetDepartmentId?: number;
+          targetProjectId?: number;
         };
         itemId: number;
         /**
@@ -13081,6 +12856,7 @@ export class Api<
            */
           organizationId: number;
           departmentId: number | null;
+          projectId: number | null;
           folderId: number | null;
           type: "ARTICLE" | "DOCUMENT" | "WEBSITE";
           /** @maxLength 255 */
@@ -13131,6 +12907,7 @@ export class Api<
         handler: {
           targetOrganizationId?: number;
           targetDepartmentId?: number;
+          targetProjectId?: number;
         };
         itemId: number;
         /**
@@ -13159,6 +12936,7 @@ export class Api<
            */
           organizationId: number;
           departmentId: number | null;
+          projectId: number | null;
           folderId: number | null;
           type: "ARTICLE" | "DOCUMENT" | "WEBSITE";
           /** @maxLength 255 */
@@ -13392,6 +13170,7 @@ export class Api<
             type: "ARTICLE" | "DOCUMENT" | "WEBSITE";
             title: string;
             departmentId: null | number;
+            projectId?: null | number;
             folderId: null | number;
             url: null | string;
             snippets: {
@@ -13441,6 +13220,7 @@ export class Api<
                   kind: "knowledgeItem";
                   itemId: number;
                   departmentId: number | null;
+                  projectId?: number | null;
                   folderId: number | null;
                   title: string;
                 }
@@ -13890,6 +13670,7 @@ export class Api<
                 kind: "knowledgeItem";
                 itemId: number;
                 departmentId: number | null;
+                projectId?: number | null;
                 folderId: number | null;
                 title: string;
               }
@@ -13968,6 +13749,7 @@ export class Api<
                 kind: "knowledgeItem";
                 itemId: number;
                 departmentId: number | null;
+                projectId?: number | null;
                 folderId: number | null;
                 title: string;
               }
@@ -14101,6 +13883,7 @@ export class Api<
               type: "ARTICLE" | "DOCUMENT" | "WEBSITE";
               title: string;
               departmentId: null | number;
+              projectId?: null | number;
               folderId: null | number;
               url: null | string;
               snippets: {
@@ -14169,6 +13952,7 @@ export class Api<
                     kind: "knowledgeItem";
                     itemId: number;
                     departmentId: number | null;
+                    projectId?: number | null;
                     folderId: number | null;
                     title: string;
                   }
