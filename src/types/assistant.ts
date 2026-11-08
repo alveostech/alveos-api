@@ -26,6 +26,8 @@ export type AssistantKnowledgeSource = {
   type: "ARTICLE" | "DOCUMENT" | "WEBSITE"
   title: string
   departmentId: number | null
+  /** Missing on sources stored before project spaces. */
+  projectId?: number | null
   folderId: number | null
   url: string | null
   snippets: { headingPath: string | null, text: string }[]
@@ -60,7 +62,7 @@ export enum ASSISTANT_ACTION_STATUS {
 /** What a done action made or changed, for the link the app shows. */
 export type AssistantActionOutcome =
   | { kind: "issue", issueId: number, key: string }
-  | { kind: "knowledgeItem", itemId: number, departmentId: number | null, folderId: number | null, title: string }
+  | { kind: "knowledgeItem", itemId: number, departmentId: number | null, projectId?: number | null, folderId: number | null, title: string }
 
 /** A property of an issue an UPDATE_ISSUE action changes, with its value before and after (names, not ids). */
 export type AssistantIssueChange = {

@@ -46,6 +46,7 @@ export const readTools = ({ user, organizationId, found }: AssistantToolContext)
             type: item.type,
             title: item.title,
             departmentId: item.departmentId,
+            projectId: item.projectId,
             folderId: item.folderId,
             url: item.url,
             snippets: item.snippets,
@@ -53,8 +54,9 @@ export const readTools = ({ user, organizationId, found }: AssistantToolContext)
           itemId: item.id,
           type: item.type,
           title: item.title,
-          // null: the organization's own space
+          // both null: the organization's own space
           departmentId: item.departmentId,
+          projectId: item.projectId,
           url: item.url,
           passages: item.snippets,
         })),
@@ -75,8 +77,8 @@ export const readTools = ({ user, organizationId, found }: AssistantToolContext)
       if (result.error) {
         return { error: result.error.message }
       }
-      const { id, type, title, url, departmentId, folderId } = result.data
-      return { data: { number: addSource(found, { id, type, title, url, departmentId, folderId, snippets: [] }), ...result.data } }
+      const { id, type, title, url, departmentId, projectId, folderId } = result.data
+      return { data: { number: addSource(found, { id, type, title, url, departmentId, projectId, folderId, snippets: [] }), ...result.data } }
     },
   }),
 

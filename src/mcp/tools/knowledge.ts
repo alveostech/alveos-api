@@ -41,8 +41,9 @@ export const registerKnowledgeTools = (mcpServer: McpServer, ctx: McpContext) =>
         title: item.title,
         // WEBSITE only
         url: item.url,
-        // null: the organization's own space
+        // both null: the organization's own space
         departmentId: item.departmentId,
+        projectId: item.projectId,
         folderId: item.folderId,
         updateTimestamp: item.updateTimestamp,
         score: Math.round(item.score * 1000) / 1000,

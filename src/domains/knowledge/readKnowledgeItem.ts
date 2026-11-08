@@ -62,6 +62,7 @@ export const readKnowledgeItem = async({ userId, organizationId, itemId, offset 
     // WEBSITE only: its page isn't fetched yet, `text` is null
     url: item.url,
     departmentId: item.departmentId,
+    projectId: item.projectId,
     folderId: item.folderId,
     updateTimestamp: item.updateTimestamp,
     text: text?.slice(offset, end) ?? null,

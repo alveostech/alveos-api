@@ -56,7 +56,7 @@ export const listDepartmentRecurringProblems = async({ departmentId, userId, now
       issueIds: grouped.map(({ id }) => id),
       // the closest readable knowledge item, if any covers it
       article: article
-        ? { id: article.id, type: article.type, title: article.title, departmentId: article.departmentId, folderId: article.folderId, url: article.url }
+        ? { id: article.id, type: article.type, title: article.title, departmentId: article.departmentId, projectId: article.projectId, folderId: article.folderId, url: article.url }
         : null,
     }
   }))
@@ -106,10 +106,11 @@ export default (server: JsonSchemaFastifyInstance) => {
                           type: { type: "string", enum: ["ARTICLE", "DOCUMENT", "WEBSITE"] },
                           title: { type: "string" },
                           departmentId: { type: ["number", "null"] },
+                          projectId: { type: ["number", "null"] },
                           folderId: { type: ["number", "null"] },
                           url: { type: ["string", "null"] },
                         },
-                        required: ["id", "type", "title", "departmentId", "folderId", "url"],
+                        required: ["id", "type", "title", "departmentId", "projectId", "folderId", "url"],
                       },
                       { type: "null" },
                     ],

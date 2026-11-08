@@ -69,6 +69,8 @@ export const assistantActionSchema = {
             kind: { type: "string", enum: ["knowledgeItem"] },
             itemId: { type: "number" },
             departmentId: { type: ["number", "null"] },
+            // missing on results stored before project spaces
+            projectId: { type: ["number", "null"] },
             folderId: { type: ["number", "null"] },
             title: { type: "string" },
           },

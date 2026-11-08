@@ -39,6 +39,8 @@ export const KNOWLEDGE_SOURCE_SCHEMA = {
     type: { type: "string", enum: ["ARTICLE", "DOCUMENT", "WEBSITE"] },
     title: { type: "string" },
     departmentId: { type: ["number", "null"] },
+    // missing on sources stored before project spaces
+    projectId: { type: ["number", "null"] },
     folderId: { type: ["number", "null"] },
     url: { type: ["string", "null"] },
     snippets: {
