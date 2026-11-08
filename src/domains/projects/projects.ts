@@ -4,6 +4,8 @@ import { departmentsTable } from "$schemas/DepartmentsTable"
 import { issueStatusesTable } from "$schemas/IssueStatusesTable"
 import { issuesTable } from "$schemas/IssuesTable"
 import { ISSUE_STATUS_KIND } from "$types/issues"
+import { KNOWLEDGE_ITEM_TYPE } from "$types/knowledge"
+import { documentsBucket } from "$domains/knowledge/items"
 import { PROJECT_MEMBER_MANAGERS, PROJECT_USER_ROLE } from "$types/projects"
 import { USER_ROLE } from "$types/roles"
 import { getProjectRoles } from "$utils/auth/securityHook"
@@ -12,6 +14,8 @@ import service from "$utils/service"
 
 const organizationUsersService = service("organizationUsers")
 const projectMembersService = service("projectMembers")
+const projectsService = service("projects")
+const knowledgeItemsService = service("knowledgeItems")
 
 const PERSON_COLUMNS = { id: true, name: true, avatarColor: true } as const
 
@@ -171,6 +175,23 @@ export const canManageMembers = async(userId: number, project: { id: number, man
     .includes(project.manageMembers === PROJECT_MEMBER_MANAGERS.MEMBERS ? USER_ROLE.PROJECT_MEMBER : USER_ROLE.PROJECT_ADMIN)
 
 export const projectManagerError = "This project doesn't let you change its members"
+
+/**
+ * Deletes projects with what's theirs: memberships and their knowledge space go with the rows (onDelete:
+ * "cascade"), then the space's document files from storage. After the DB delete: a failure there leaves an
+ * orphaned file, never a row pointing to a missing one.
+ */
+export const deleteProjects = async(projectIds: number[]) => {
+  if (projectIds.length === 0) {
+    return
+  }
+  const documents = await knowledgeItemsService.list({
+    where: { projectId: { in: projectIds }, type: KNOWLEDGE_ITEM_TYPE.DOCUMENT },
+    columns: { s3Key: true },
+  })
+  await projectsService.delete(projectIds)
+  await Promise.allSettled(documents.flatMap(({ s3Key }) => s3Key ? [documentsBucket.bucket.deleteObject(s3Key)] : []))
+}
 
 /** The project's membership row of `userId`. */
 export const findProjectMember = async(projectId: number, userId: number) => {

@@ -4,10 +4,11 @@ import { USER_ROLE } from "$types/roles"
 import { fail, ok } from "$utils/actionResult"
 import { requireRole } from "$utils/auth/securityHook"
 import service from "$utils/service"
+import { deleteProjects } from "./projects"
 
 const projectsService = service("projects")
 
-/** Deletes a project of `organizationId`, with its memberships; shared by the route and the MCP tool. */
+/** Deletes a project of `organizationId`, with its memberships and knowledge; shared by the route and the MCP tool. */
 export const deleteProject = async({ organizationId, projectId }: { organizationId: number, projectId: number }) => {
   // the project must belong to the organization the caller is admin of
   const project = await projectsService.get(projectId)
@@ -15,8 +16,7 @@ export const deleteProject = async({ organizationId, projectId }: { organization
     return fail(404, `Project ${projectId} not found`)
   }
 
-  // ProjectMembers rows go with it (onDelete: "cascade")
-  await projectsService.delete(projectId)
+  await deleteProjects([projectId])
   return ok({ id: projectId })
 }
 
