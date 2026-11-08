@@ -669,13 +669,10 @@ const seedAlveosDemo = async() => {
     creationTimestamp: ago(29), updateTimestamp: ago(28),
   })
 
-  // link the onboarding design article to the onboarding project
+  // the onboarding design article lives in the onboarding project's own space
   const onboardingDraftId = articleItems.get("Onboarding wizard design (draft)")
   if (onboardingDraftId) {
-    await service("projectKnowledgeItems").insert({
-      projectId: onboarding.id, itemId: onboardingDraftId, linkedById: ctx.users.get("dev@alveos.local") ?? null,
-      creationTimestamp: ago(18),
-    })
+    await service("knowledgeItems").update(onboardingDraftId, { departmentId: null, projectId: onboarding.id, folderId: null })
   }
 
   // --- a month of metered AI usage ---

@@ -1,97 +1,65 @@
 import { projectHandlerSchema } from "./projects"
-import { projectKnowledgeItemSchema, projectReadableKnowledge, withDepartments } from "./knowledge"
 import { messageSchema } from "$domains/issueStatuses/statuses"
-import { withAuthor } from "$domains/knowledge/items"
-import { closestKnowledgeItem, groupChunkMatches } from "$domains/knowledge/ranking"
+import { closestKnowledgeItem } from "$domains/knowledge/ranking"
+import { readableSpaces } from "$domains/knowledge/space"
 import { JsonSchemaFastifyInstance } from "$types"
 import { USER_ROLE } from "$types/roles"
 import { fail, ok } from "$utils/actionResult"
 import { requireRole } from "$utils/auth/securityHook"
 import { issueVisibleTo } from "$utils/auth/issueVisibility"
-import { groupIssuesByMeaning, issueVectors } from "$utils/issueIndex/cluster"
-import { findNearestChunks } from "$utils/knowledgeIndex/search"
+import { groupIssuesByMeaning } from "$utils/issueIndex/cluster"
 import service from "$utils/service"
 
 const issuesService = service("issues")
-const knowledgeItemsService = service("knowledgeItems")
-const projectKnowledgeItemsService = service("projectKnowledgeItems")
+const projectsService = service("projects")
 
 const PERIOD_DAYS = 30
-// recent issues whose knowledge is looked for
-const MAX_RECENT_ISSUES = 20
 const MAX_SUGGESTIONS = 3
 // closed issues solved the same way, from this many, deserve an article
 const MIN_CLOSED_ISSUES = 2
 
 /**
- * What a project's knowledge is missing, from its last 30 days of issues the user may see:
- * - `link`: published items the user reads, close to the project's recent issues, not linked yet;
- * - `draft`: closed issues solved the same way that no item covers, worth an article (from `issueId`).
+ * Articles worth writing in a project's space, from its last 30 days of issues the user may see: closed
+ * issues solved the same way that no item the user reads covers yet, each with the issue to write it from.
  */
 export const listProjectKnowledgeSuggestions = async({ projectId, userId, now = new Date() }: { projectId: number, userId: number, now?: Date }) => {
-  const readable = await projectReadableKnowledge(projectId, userId)
-  if (!readable) {
+  const project = await projectsService.get(projectId)
+  if (!project) {
     return fail(404, `Project ${projectId} not found`)
   }
-  const { spaces } = readable
+  const spaces = await readableSpaces(userId, project.organizationId)
 
   const since = new Date(now.getTime() - PERIOD_DAYS * 24 * 60 * 60 * 1000)
   const issues = await issuesService.list({
-    where: { projectId, openedAt: { gte: since }, ...issueVisibleTo(userId) },
+    where: { projectId, openedAt: { gte: since }, closedAt: { isNotNull: true }, ...issueVisibleTo(userId) },
     columns: { id: true, title: true, closedAt: true },
     orderBy: { openedAt: "desc", id: "desc" },
   })
 
-  // link: the items closest to any recent issue, each scored by its best match
-  const linked = new Set((await projectKnowledgeItemsService.list({ where: { projectId }, columns: { itemId: true } })).map(({ itemId }) => itemId))
-  const vectors = [...(await issueVectors(issues.slice(0, MAX_RECENT_ISSUES).map(({ id }) => id))).values()]
-  const best = new Map<number, number>()
-  for (const vector of vectors) {
-    const chunks = await findNearestChunks({ vector, spaces }).catch(() => [])
-    for (const [itemId, { score }] of groupChunkMatches(chunks)) {
-      if (!linked.has(itemId)) {
-        best.set(itemId, Math.max(best.get(itemId) ?? 0, score))
-      }
-    }
-  }
-  const candidates = best.size === 0
-    ? []
-    : await knowledgeItemsService.list({ where: { id: { in: [...best.keys()] }, ...readable.where }, with: withAuthor })
-  candidates.sort((a, b) => (best.get(b.id) ?? 0) - (best.get(a.id) ?? 0))
-  const links = (await withDepartments(candidates.slice(0, MAX_SUGGESTIONS))).map(({ item, department }) => ({
-    kind: "link" as const,
-    topic: item.title,
-    item,
-    department,
-    closedIssues: null,
-    issueId: null,
-  }))
-
-  // draft: groups of closed issues no readable item covers
-  const groups = (await groupIssuesByMeaning(issues.filter(({ closedAt }) => closedAt !== null)))
-    .filter(group => group.issues.length >= MIN_CLOSED_ISSUES)
-  const drafts = []
+  const groups = (await groupIssuesByMeaning(issues)).filter(group => group.issues.length >= MIN_CLOSED_ISSUES)
+  const items = []
   for (const group of groups) {
-    if (drafts.length >= MAX_SUGGESTIONS) {
+    if (items.length >= MAX_SUGGESTIONS) {
       break
     }
     if (!await closestKnowledgeItem({ vector: group.vector, spaces })) {
-      drafts.push({ kind: "draft" as const, topic: group.first.title, item: null, department: null, closedIssues: group.issues.length, issueId: group.first.id })
+      items.push({ topic: group.first.title, closedIssues: group.issues.length, issueId: group.first.id })
     }
   }
 
-  return ok({ items: [...drafts, ...links] })
+  return ok({ items })
 }
 
 export default (server: JsonSchemaFastifyInstance) => {
   server.route({
     method: "POST",
     url: "/knowledge/suggestions",
-    config: { security: requireRole(USER_ROLE.PROJECT_ADMIN) },
+    // those who write the project's space: archived projects get none
+    config: { security: requireRole(USER_ROLE.PROJECT_ACTIVE_MEMBER) },
     schema: {
       tags: ["projects"],
       operationId: "listProjectKnowledgeSuggestions",
-      summary: "Knowledge to link or write for a project, from its last 30 days of issues",
+      summary: "Articles to write in a project's knowledge space, from its last 30 days of closed issues",
       body: {
         type: "object",
         properties: { handler: projectHandlerSchema },
@@ -106,17 +74,13 @@ export default (server: JsonSchemaFastifyInstance) => {
               items: {
                 type: "object",
                 properties: {
-                  kind: { type: "string", enum: ["link", "draft"] },
-                  // the item's title (link), or the first issue's (draft)
+                  // the first issue's title
                   topic: { type: "string" },
-                  // link only
-                  item: { anyOf: [projectKnowledgeItemSchema.properties.item, { type: "null" }] },
-                  department: projectKnowledgeItemSchema.properties.department,
-                  // draft only: how many closed issues, and the one to write the article from
-                  closedIssues: { type: ["number", "null"] },
-                  issueId: { type: ["number", "null"] },
+                  // how many closed issues, and the one to write the article from
+                  closedIssues: { type: "number" },
+                  issueId: { type: "number" },
                 },
-                required: ["kind", "topic", "item", "department", "closedIssues", "issueId"],
+                required: ["topic", "closedIssues", "issueId"],
               },
             },
           },
