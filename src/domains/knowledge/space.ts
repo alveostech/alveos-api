@@ -117,6 +117,12 @@ export const readableSpaces = async(userId: number, organizationId: number): Pro
   return { organizationId, departmentIds: departmentUsers.map(({ departmentId }) => departmentId), projectIds: projects.map(({ id }) => id) }
 }
 
+/** The `handler` that targets a space, to check a role on it (e.g. `isAuthorized`) from a row. */
+export const spaceHandlerOf = (space: KnowledgeSpace): SpaceHandler =>
+  space.projectId !== null
+    ? { targetProjectId: space.projectId }
+    : space.departmentId !== null ? { targetDepartmentId: space.departmentId } : { targetOrganizationId: space.organizationId }
+
 /** Relational `where` matching the rows of a space. */
 export const spaceWhere = (space: KnowledgeSpace) => ({
   organizationId: space.organizationId,

@@ -7,7 +7,9 @@ import { JsonSchemaFastifyInstance } from "$types"
 import { AI_USAGE_OPERATION } from "$types/aiUsage"
 import { KNOWLEDGE_ITEM_TYPE } from "$types/knowledge"
 import { USER_ROLE } from "$types/roles"
-import { requireRole, resolveTargetDepartmentId } from "$utils/auth/securityHook"
+import { isAuthorized, requireRole, resolveTargetDepartmentId } from "$utils/auth/securityHook"
+import { type KnowledgeSpace, readSpaceSecurity, spaceHandlerOf, writesSpace } from "$domains/knowledge/space"
+import type { UserSchema } from "$schemas/UsersTable"
 import { fail, ok } from "$utils/actionResult"
 import { appLinks } from "$utils/appLinks"
 import { LlmUnavailableError, generateJson, llmEnabled } from "$utils/llm"
@@ -86,15 +88,28 @@ Write the article.`,
   }
 }
 
+/** Where the article goes: the issue's department space, or the space of the project the issue is in. */
+export enum ARTICLE_DRAFT_SPACE {
+  DEPARTMENT = "DEPARTMENT",
+  PROJECT = "PROJECT",
+}
+
 /**
- * A draft article in the issue's department space, written from the issue by the language model (or from a
- * template when it's off), so solving it once helps
- * the next time. One per issue: if there's already one, that one comes back (`created: false`).
+ * A draft article in the issue's department space or its project's (`target`), written from the issue by the
+ * language model (or from a template when it's off), so solving it once helps the next time. Only for those who
+ * write that space. One per issue: if there's already one, that one comes back (`created: false`), unless it's
+ * in a space the author doesn't read.
  */
-export const createIssueArticleDraft = async({ departmentId, issueId, authorId }: { departmentId: number, issueId: number, authorId: number }) => {
+export const createIssueArticleDraft = async({ departmentId, issueId, author, target = ARTICLE_DRAFT_SPACE.DEPARTMENT }: {
+  departmentId: number
+  issueId: number
+  author: UserSchema
+  target?: ARTICLE_DRAFT_SPACE
+}) => {
+  const authorId = author.id
   const [issue] = await issuesService.list({
     where: { id: issueId, departmentId },
-    columns: { id: true, number: true, title: true, description: true },
+    columns: { id: true, number: true, title: true, description: true, projectId: true },
     with: {
       department: { columns: { organizationId: true, issuePrefix: true } },
       checklistItems: { columns: { text: true, doneAt: true }, orderBy: { creationTimestamp: "asc", id: "asc" } },
@@ -109,18 +124,31 @@ export const createIssueArticleDraft = async({ departmentId, issueId, authorId }
   if (!issue?.department) {
     return fail(404, `Issue ${issueId} not found`)
   }
+  const organizationId = issue.department.organizationId
 
   const [existing] = await knowledgeItemsService.list({ where: { sourceIssueId: issueId, ...listedItemsWhere }, with: withAuthor, limit: 1 })
   if (existing?.content !== null && existing?.content !== undefined) {
+    if (!await isAuthorized(author, readSpaceSecurity, spaceHandlerOf(existing))) {
+      return fail(409, "The issue already has an article, in a knowledge space you don't read")
+    }
     return ok({ article: toKnowledgeArticle({ ...existing, content: existing.content }), created: false })
   }
 
+  if (target === ARTICLE_DRAFT_SPACE.PROJECT && issue.projectId === null) {
+    return fail(400, "The issue isn't in a project")
+  }
+  const space: KnowledgeSpace = target === ARTICLE_DRAFT_SPACE.PROJECT
+    ? { organizationId, departmentId: null, projectId: issue.projectId }
+    : { organizationId, departmentId, projectId: null }
+  if (!await writesSpace(author, spaceHandlerOf(space))) {
+    return fail(403, "You can't write in that knowledge space")
+  }
+
   const link = `Written from issue [${issue.department.issuePrefix}-${issue.number}](${appLinks.issue(issue.id)}).`
-  const written = await writtenArticle(departmentId, issueId, issue.department.organizationId, authorId)
+  const written = await writtenArticle(departmentId, issueId, organizationId, authorId)
   const content = written ? `${written.content}\n\n---\n\n${link}` : articleContent({ ...issue, department: issue.department })
   const { id } = await knowledgeItemsService.insert({
-    organizationId: issue.department.organizationId,
-    departmentId,
+    ...space,
     folderId: null,
     type: KNOWLEDGE_ITEM_TYPE.ARTICLE,
     title: written?.title ?? issue.title,
@@ -137,17 +165,19 @@ export default (server: JsonSchemaFastifyInstance) => {
   server.route({
     method: "POST",
     url: "/article-draft",
-    // the article goes to the department's knowledge space: those who write it
-    config: { security: requireRole(USER_ROLE.DEPARTMENT_ADMIN) },
+    // those who may write the space it goes in: department admins, or the project's members (checked in the function)
+    config: { security: requireRole(USER_ROLE.DEPARTMENT_ADMIN, USER_ROLE.PROJECT_ISSUE) },
     schema: {
       tags: ["issues"],
       operationId: "createIssueArticleDraft",
-      summary: "Write a draft knowledge article from an issue (its problem, what was done, the conversation), in its department's space",
+      summary: "Write a draft knowledge article from an issue (its problem, what was done, the conversation), in its department's or its project's space",
       body: {
         type: "object",
         properties: {
           handler: issueHandlerSchema,
           issueId: { type: "number" },
+          // the department's space when omitted
+          space: { type: "string", enum: [ARTICLE_DRAFT_SPACE.DEPARTMENT, ARTICLE_DRAFT_SPACE.PROJECT] },
         },
         required: ["handler", "issueId"],
       },
@@ -161,7 +191,10 @@ export default (server: JsonSchemaFastifyInstance) => {
           },
           required: ["article", "created"],
         },
+        400: messageSchema,
+        403: messageSchema,
         404: messageSchema,
+        409: messageSchema,
       },
     },
     handler: async(req, reply) => {
@@ -169,7 +202,7 @@ export default (server: JsonSchemaFastifyInstance) => {
       if (!departmentId || !req.user) {
         return reply.status(404).send({ message: `Issue ${req.body.issueId} not found` })
       }
-      const result = await createIssueArticleDraft({ departmentId, issueId: req.body.issueId, authorId: req.user.id })
+      const result = await createIssueArticleDraft({ departmentId, issueId: req.body.issueId, author: req.user, target: req.body.space })
       if (result.error) {
         return reply.status(result.error.status).send({ message: result.error.message })
       }
