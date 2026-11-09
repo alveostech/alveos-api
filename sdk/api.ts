@@ -2305,6 +2305,166 @@ export interface StaffAuditEntrySchema {
   } | null;
 }
 
+export interface OrganizationProposalSchema {
+  /** @maxLength 255 */
+  name: string | null;
+  /** @maxLength 5000 */
+  description: string;
+  /** @maxItems 50 */
+  departments: {
+    /** @maxLength 255 */
+    name: string;
+    /** @maxLength 2000 */
+    description: string;
+  }[];
+  /** @maxItems 200 */
+  people: {
+    /** @maxLength 255 */
+    name: string;
+    /** @maxLength 255 */
+    email: string | null;
+    role: "ADMIN" | "MEMBER";
+    departments: string[];
+  }[];
+  /** @maxItems 50 */
+  projects: {
+    /** @maxLength 255 */
+    name: string;
+    /** @maxLength 5000 */
+    description: string;
+    /** @maxLength 255 */
+    leadDepartment: string | null;
+    /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+    startDate: string | null;
+    /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+    endDate: string | null;
+    members: string[];
+  }[];
+}
+
+export interface ProjectProposalSchema {
+  /** @maxLength 255 */
+  name: string | null;
+  /** @maxLength 5000 */
+  description: string;
+  leadDepartmentId: number | null;
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  startDate: string | null;
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  endDate: string | null;
+  /** @maxItems 500 */
+  members: {
+    userId: number;
+    role: "ADMIN" | "MEMBER";
+  }[];
+}
+
+export interface CreationDraftFileSchema {
+  /**
+   * @min -2147483648
+   * @max 2147483647
+   */
+  id: number;
+  /** @maxLength 255 */
+  fileName: string;
+  /** @maxLength 255 */
+  mimeType: string;
+  /**
+   * @min -9007199254740991
+   * @max 9007199254740991
+   */
+  size: number;
+  status: "PENDING" | "TRANSCRIBING" | "READY" | "FAILED";
+  durationSeconds: number | null;
+  creationTimestamp: any;
+}
+
+export interface CreationDraftSchema {
+  id: number;
+  kind: "ORGANIZATION" | "PROJECT";
+  status: "OPEN" | "CONFIRMED";
+  organizationId: number | null;
+  departmentId: number | null;
+  messages: {
+    role: "user" | "assistant";
+    text: string;
+    fileIds: number[];
+    at: string;
+  }[];
+  organizationProposal: {
+    /** @maxLength 255 */
+    name: string | null;
+    /** @maxLength 5000 */
+    description: string;
+    /** @maxItems 50 */
+    departments: {
+      /** @maxLength 255 */
+      name: string;
+      /** @maxLength 2000 */
+      description: string;
+    }[];
+    /** @maxItems 200 */
+    people: {
+      /** @maxLength 255 */
+      name: string;
+      /** @maxLength 255 */
+      email: string | null;
+      role: "ADMIN" | "MEMBER";
+      departments: string[];
+    }[];
+    /** @maxItems 50 */
+    projects: {
+      /** @maxLength 255 */
+      name: string;
+      /** @maxLength 5000 */
+      description: string;
+      /** @maxLength 255 */
+      leadDepartment: string | null;
+      /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+      startDate: string | null;
+      /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+      endDate: string | null;
+      members: string[];
+    }[];
+  } | null;
+  projectProposal: {
+    /** @maxLength 255 */
+    name: string | null;
+    /** @maxLength 5000 */
+    description: string;
+    leadDepartmentId: number | null;
+    /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+    startDate: string | null;
+    /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+    endDate: string | null;
+    /** @maxItems 500 */
+    members: {
+      userId: number;
+      role: "ADMIN" | "MEMBER";
+    }[];
+  } | null;
+  missing: string[];
+  files: {
+    /**
+     * @min -2147483648
+     * @max 2147483647
+     */
+    id: number;
+    /** @maxLength 255 */
+    fileName: string;
+    /** @maxLength 255 */
+    mimeType: string;
+    /**
+     * @min -9007199254740991
+     * @max 9007199254740991
+     */
+    size: number;
+    status: "PENDING" | "TRANSCRIBING" | "READY" | "FAILED";
+    durationSeconds: number | null;
+    creationTimestamp: any;
+  }[];
+}
+
 import type {
   AxiosInstance,
   AxiosRequestConfig,
@@ -3624,7 +3784,8 @@ export class Api<
               | "ASSISTANT"
               | "REPLY_DRAFT"
               | "ARTICLE_DRAFT"
-              | "TRANSCRIPTION";
+              | "TRANSCRIPTION"
+              | "CREATION_DRAFT";
             calls: number;
             inputTokens: number;
           }[];
@@ -14569,6 +14730,922 @@ export class Api<
         }
       >({
         path: `/staff/audit-log/list`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+  };
+  creationDrafts = {
+    /**
+     * No description
+     *
+     * @tags creationDrafts
+     * @name CreateOrganizationDraft
+     * @summary Start creating an organization from files and a conversation, or pick up the one being created
+     * @request POST:/creation-drafts/organizations/create
+     */
+    createOrganizationDraft: (data: object, params: RequestParams = {}) =>
+      this.request<
+        {
+          id: number;
+          kind: "ORGANIZATION" | "PROJECT";
+          status: "OPEN" | "CONFIRMED";
+          organizationId: null | number;
+          departmentId: null | number;
+          messages: {
+            role: "user" | "assistant";
+            text: string;
+            fileIds: number[];
+            at: string;
+          }[];
+          organizationProposal: {
+            /** @maxLength 255 */
+            name: string | null;
+            /** @maxLength 5000 */
+            description: string;
+            /** @maxItems 50 */
+            departments: {
+              /** @maxLength 255 */
+              name: string;
+              /** @maxLength 2000 */
+              description: string;
+            }[];
+            /** @maxItems 200 */
+            people: {
+              /** @maxLength 255 */
+              name: string;
+              /** @maxLength 255 */
+              email: string | null;
+              role: "ADMIN" | "MEMBER";
+              departments: string[];
+            }[];
+            /** @maxItems 50 */
+            projects: {
+              /** @maxLength 255 */
+              name: string;
+              /** @maxLength 5000 */
+              description: string;
+              /** @maxLength 255 */
+              leadDepartment: string | null;
+              /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+              startDate: string | null;
+              /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+              endDate: string | null;
+              members: string[];
+            }[];
+          } | null;
+          projectProposal: {
+            /** @maxLength 255 */
+            name: string | null;
+            /** @maxLength 5000 */
+            description: string;
+            leadDepartmentId: number | null;
+            /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+            startDate: string | null;
+            /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+            endDate: string | null;
+            /** @maxItems 500 */
+            members: {
+              userId: number;
+              role: "ADMIN" | "MEMBER";
+            }[];
+          } | null;
+          missing: string[];
+          files: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            fileName: string;
+            /** @maxLength 255 */
+            mimeType: string;
+            /**
+             * @min -9007199254740991
+             * @max 9007199254740991
+             */
+            size: number;
+            status: "PENDING" | "TRANSCRIBING" | "READY" | "FAILED";
+            durationSeconds: number | null;
+            creationTimestamp: any;
+          }[];
+        },
+        any
+      >({
+        path: `/creation-drafts/organizations/create`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags creationDrafts
+     * @name CreateProjectDraft
+     * @summary Start creating a project from files and a conversation
+     * @request POST:/creation-drafts/projects/create
+     */
+    createProjectDraft: (
+      data: {
+        handler: {
+          targetDepartmentId: number;
+        };
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          id: number;
+          kind: "ORGANIZATION" | "PROJECT";
+          status: "OPEN" | "CONFIRMED";
+          organizationId: null | number;
+          departmentId: null | number;
+          messages: {
+            role: "user" | "assistant";
+            text: string;
+            fileIds: number[];
+            at: string;
+          }[];
+          organizationProposal: {
+            /** @maxLength 255 */
+            name: string | null;
+            /** @maxLength 5000 */
+            description: string;
+            /** @maxItems 50 */
+            departments: {
+              /** @maxLength 255 */
+              name: string;
+              /** @maxLength 2000 */
+              description: string;
+            }[];
+            /** @maxItems 200 */
+            people: {
+              /** @maxLength 255 */
+              name: string;
+              /** @maxLength 255 */
+              email: string | null;
+              role: "ADMIN" | "MEMBER";
+              departments: string[];
+            }[];
+            /** @maxItems 50 */
+            projects: {
+              /** @maxLength 255 */
+              name: string;
+              /** @maxLength 5000 */
+              description: string;
+              /** @maxLength 255 */
+              leadDepartment: string | null;
+              /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+              startDate: string | null;
+              /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+              endDate: string | null;
+              members: string[];
+            }[];
+          } | null;
+          projectProposal: {
+            /** @maxLength 255 */
+            name: string | null;
+            /** @maxLength 5000 */
+            description: string;
+            leadDepartmentId: number | null;
+            /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+            startDate: string | null;
+            /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+            endDate: string | null;
+            /** @maxItems 500 */
+            members: {
+              userId: number;
+              role: "ADMIN" | "MEMBER";
+            }[];
+          } | null;
+          missing: string[];
+          files: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            fileName: string;
+            /** @maxLength 255 */
+            mimeType: string;
+            /**
+             * @min -9007199254740991
+             * @max 9007199254740991
+             */
+            size: number;
+            status: "PENDING" | "TRANSCRIBING" | "READY" | "FAILED";
+            durationSeconds: number | null;
+            creationTimestamp: any;
+          }[];
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/creation-drafts/projects/create`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags creationDrafts
+     * @name GetCreationDraft
+     * @summary A creation draft: its conversation, files, proposal and what's still missing
+     * @request POST:/creation-drafts/get
+     */
+    getCreationDraft: (
+      data: {
+        draftId: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          id: number;
+          kind: "ORGANIZATION" | "PROJECT";
+          status: "OPEN" | "CONFIRMED";
+          organizationId: null | number;
+          departmentId: null | number;
+          messages: {
+            role: "user" | "assistant";
+            text: string;
+            fileIds: number[];
+            at: string;
+          }[];
+          organizationProposal: {
+            /** @maxLength 255 */
+            name: string | null;
+            /** @maxLength 5000 */
+            description: string;
+            /** @maxItems 50 */
+            departments: {
+              /** @maxLength 255 */
+              name: string;
+              /** @maxLength 2000 */
+              description: string;
+            }[];
+            /** @maxItems 200 */
+            people: {
+              /** @maxLength 255 */
+              name: string;
+              /** @maxLength 255 */
+              email: string | null;
+              role: "ADMIN" | "MEMBER";
+              departments: string[];
+            }[];
+            /** @maxItems 50 */
+            projects: {
+              /** @maxLength 255 */
+              name: string;
+              /** @maxLength 5000 */
+              description: string;
+              /** @maxLength 255 */
+              leadDepartment: string | null;
+              /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+              startDate: string | null;
+              /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+              endDate: string | null;
+              members: string[];
+            }[];
+          } | null;
+          projectProposal: {
+            /** @maxLength 255 */
+            name: string | null;
+            /** @maxLength 5000 */
+            description: string;
+            leadDepartmentId: number | null;
+            /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+            startDate: string | null;
+            /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+            endDate: string | null;
+            /** @maxItems 500 */
+            members: {
+              userId: number;
+              role: "ADMIN" | "MEMBER";
+            }[];
+          } | null;
+          missing: string[];
+          files: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            fileName: string;
+            /** @maxLength 255 */
+            mimeType: string;
+            /**
+             * @min -9007199254740991
+             * @max 9007199254740991
+             */
+            size: number;
+            status: "PENDING" | "TRANSCRIBING" | "READY" | "FAILED";
+            durationSeconds: number | null;
+            creationTimestamp: any;
+          }[];
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/creation-drafts/get`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags creationDrafts
+     * @name DiscardCreationDraft
+     * @summary Throw away a draft not yet confirmed, with its files
+     * @request POST:/creation-drafts/discard
+     */
+    discardCreationDraft: (
+      data: {
+        draftId: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        object,
+        {
+          message: string;
+        }
+      >({
+        path: `/creation-drafts/discard`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description PUT the file to `uploadUrl` with the same `Content-Type`, then call `confirmCreationDraftFileUpload`. A recording takes its `durationSeconds` and is transcribed in the background after the upload.
+     *
+     * @tags creationDrafts
+     * @name CreateCreationDraftFile
+     * @summary Add a pending file to a draft and get the URL to upload it to
+     * @request POST:/creation-drafts/files/create
+     */
+    createCreationDraftFile: (
+      data: {
+        draftId: number;
+        /**
+         * @maxLength 255
+         * @pattern \S
+         */
+        fileName: string;
+        mimeType:
+          | "application/pdf"
+          | "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+          | "text/plain"
+          | "text/markdown"
+          | "image/png"
+          | "image/jpeg"
+          | "image/gif"
+          | "image/webp"
+          | "audio/mpeg"
+          | "audio/mp4"
+          | "audio/wav"
+          | "video/mp4"
+          | "video/quicktime";
+        /**
+         * @min 1
+         * @max 2147483648
+         */
+        size: number;
+        /** @min 1 */
+        durationSeconds?: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          file: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            fileName: string;
+            /** @maxLength 255 */
+            mimeType: string;
+            /**
+             * @min -9007199254740991
+             * @max 9007199254740991
+             */
+            size: number;
+            status: "PENDING" | "TRANSCRIBING" | "READY" | "FAILED";
+            durationSeconds: number | null;
+            creationTimestamp: any;
+          };
+          uploadUrl: string;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/creation-drafts/files/create`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags creationDrafts
+     * @name ConfirmCreationDraftFileUpload
+     * @summary Mark a draft's file as ready once it has been uploaded (a recording: as being transcribed)
+     * @request POST:/creation-drafts/files/confirm-upload
+     */
+    confirmCreationDraftFileUpload: (
+      data: {
+        draftId: number;
+        fileId: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          id: number;
+          /** @maxLength 255 */
+          fileName: string;
+          /** @maxLength 255 */
+          mimeType: string;
+          /**
+           * @min -9007199254740991
+           * @max 9007199254740991
+           */
+          size: number;
+          status: "PENDING" | "TRANSCRIBING" | "READY" | "FAILED";
+          durationSeconds: number | null;
+          creationTimestamp: any;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/creation-drafts/files/confirm-upload`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags creationDrafts
+     * @name DeleteCreationDraftFile
+     * @summary Remove a file from a draft
+     * @request POST:/creation-drafts/files/delete
+     */
+    deleteCreationDraftFile: (
+      data: {
+        draftId: number;
+        fileId: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        object,
+        {
+          message: string;
+        }
+      >({
+        path: `/creation-drafts/files/delete`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Events: `delta` `{ text }` for each piece of the answer, `proposal` `{ organizationProposal, projectProposal, missing }` each time the proposal changes, then `done` (a `creationDraftSchema`) or `error` `{ reason }`. `fileIds`: files of the draft, uploaded, shared with this message (the model reads every file of the draft each time).
+     *
+     * @tags creationDrafts
+     * @name SendCreationDraftMessageStream
+     * @summary Send a message (and files) in a draft's conversation, with the answer streamed as Server-Sent Events
+     * @request POST:/creation-drafts/messages/stream
+     */
+    sendCreationDraftMessageStream: (
+      data: {
+        draftId: number;
+        /** @maxLength 10000 */
+        text: string;
+        /** @maxItems 10 */
+        fileIds: number[];
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        any,
+        {
+          message: string;
+        }
+      >({
+        path: `/creation-drafts/messages/stream`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags creationDrafts
+     * @name UpdateCreationDraftProposal
+     * @summary Save the proposal as the person edited it (the one matching the draft's kind)
+     * @request POST:/creation-drafts/proposal/update
+     */
+    updateCreationDraftProposal: (
+      data: {
+        draftId: number;
+        organizationProposal?: {
+          /** @maxLength 255 */
+          name: string | null;
+          /** @maxLength 5000 */
+          description: string;
+          /** @maxItems 50 */
+          departments: {
+            /** @maxLength 255 */
+            name: string;
+            /** @maxLength 2000 */
+            description: string;
+          }[];
+          /** @maxItems 200 */
+          people: {
+            /** @maxLength 255 */
+            name: string;
+            /** @maxLength 255 */
+            email: string | null;
+            role: "ADMIN" | "MEMBER";
+            departments: string[];
+          }[];
+          /** @maxItems 50 */
+          projects: {
+            /** @maxLength 255 */
+            name: string;
+            /** @maxLength 5000 */
+            description: string;
+            /** @maxLength 255 */
+            leadDepartment: string | null;
+            /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+            startDate: string | null;
+            /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+            endDate: string | null;
+            members: string[];
+          }[];
+        };
+        projectProposal?: {
+          /** @maxLength 255 */
+          name: string | null;
+          /** @maxLength 5000 */
+          description: string;
+          leadDepartmentId: number | null;
+          /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+          startDate: string | null;
+          /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+          endDate: string | null;
+          /** @maxItems 500 */
+          members: {
+            userId: number;
+            role: "ADMIN" | "MEMBER";
+          }[];
+        };
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          id: number;
+          kind: "ORGANIZATION" | "PROJECT";
+          status: "OPEN" | "CONFIRMED";
+          organizationId: null | number;
+          departmentId: null | number;
+          messages: {
+            role: "user" | "assistant";
+            text: string;
+            fileIds: number[];
+            at: string;
+          }[];
+          organizationProposal: {
+            /** @maxLength 255 */
+            name: string | null;
+            /** @maxLength 5000 */
+            description: string;
+            /** @maxItems 50 */
+            departments: {
+              /** @maxLength 255 */
+              name: string;
+              /** @maxLength 2000 */
+              description: string;
+            }[];
+            /** @maxItems 200 */
+            people: {
+              /** @maxLength 255 */
+              name: string;
+              /** @maxLength 255 */
+              email: string | null;
+              role: "ADMIN" | "MEMBER";
+              departments: string[];
+            }[];
+            /** @maxItems 50 */
+            projects: {
+              /** @maxLength 255 */
+              name: string;
+              /** @maxLength 5000 */
+              description: string;
+              /** @maxLength 255 */
+              leadDepartment: string | null;
+              /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+              startDate: string | null;
+              /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+              endDate: string | null;
+              members: string[];
+            }[];
+          } | null;
+          projectProposal: {
+            /** @maxLength 255 */
+            name: string | null;
+            /** @maxLength 5000 */
+            description: string;
+            leadDepartmentId: number | null;
+            /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+            startDate: string | null;
+            /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+            endDate: string | null;
+            /** @maxItems 500 */
+            members: {
+              userId: number;
+              role: "ADMIN" | "MEMBER";
+            }[];
+          } | null;
+          missing: string[];
+          files: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            fileName: string;
+            /** @maxLength 255 */
+            mimeType: string;
+            /**
+             * @min -9007199254740991
+             * @max 9007199254740991
+             */
+            size: number;
+            status: "PENDING" | "TRANSCRIBING" | "READY" | "FAILED";
+            durationSeconds: number | null;
+            creationTimestamp: any;
+          }[];
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/creation-drafts/proposal/update`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags creationDrafts
+     * @name ConfirmOrganizationDraft
+     * @summary Create the organization of a draft: departments, invites for the people ticked, projects, files and a summary in its knowledge base
+     * @request POST:/creation-drafts/organizations/confirm
+     */
+    confirmOrganizationDraft: (
+      data: {
+        draftId: number;
+        proposal: {
+          /** @maxLength 255 */
+          name: string | null;
+          /** @maxLength 5000 */
+          description: string;
+          /** @maxItems 50 */
+          departments: {
+            /** @maxLength 255 */
+            name: string;
+            /** @maxLength 2000 */
+            description: string;
+          }[];
+          /** @maxItems 200 */
+          people: {
+            /** @maxLength 255 */
+            name: string;
+            /** @maxLength 255 */
+            email: string | null;
+            role: "ADMIN" | "MEMBER";
+            departments: string[];
+          }[];
+          /** @maxItems 50 */
+          projects: {
+            /** @maxLength 255 */
+            name: string;
+            /** @maxLength 5000 */
+            description: string;
+            /** @maxLength 255 */
+            leadDepartment: string | null;
+            /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+            startDate: string | null;
+            /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+            endDate: string | null;
+            members: string[];
+          }[];
+        };
+        /** @maxItems 200 */
+        invite: string[];
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          organizationId: number;
+          invites: {
+            email: string;
+            status: "INVITED" | "ADDED" | "FAILED";
+          }[];
+          projects: number;
+          documents: number;
+          summaryArticleId: null | number;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/creation-drafts/organizations/confirm`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags creationDrafts
+     * @name ConfirmProjectDraft
+     * @summary Create the project of a draft, with its files and a summary in its knowledge space
+     * @request POST:/creation-drafts/projects/confirm
+     */
+    confirmProjectDraft: (
+      data: {
+        draftId: number;
+        proposal: {
+          /** @maxLength 255 */
+          name: string | null;
+          /** @maxLength 5000 */
+          description: string;
+          leadDepartmentId: number | null;
+          /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+          startDate: string | null;
+          /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+          endDate: string | null;
+          /** @maxItems 500 */
+          members: {
+            userId: number;
+            role: "ADMIN" | "MEMBER";
+          }[];
+        };
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          project: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            organizationId: number;
+            /** @maxLength 255 */
+            name: string;
+            description: string;
+            status: "ACTIVE" | "COMPLETED" | "ARCHIVED";
+            archivedAt: null;
+            startDate: null | string;
+            endDate: null | string;
+            manageMembers: "ADMINS" | "MEMBERS";
+            defaultRole: "ADMIN" | "MEMBER";
+            wholeDepartment: boolean;
+            shareIssues: "ADMINS" | "MEMBERS" | "EVERYONE";
+            showProjectName: boolean;
+            creationTimestamp: any;
+            updateTimestamp: any;
+            leadDepartment: {
+              /**
+               * @min -2147483648
+               * @max 2147483647
+               */
+              id: number;
+              /** @maxLength 255 */
+              name: string;
+            };
+            creator: {
+              /**
+               * @min -2147483648
+               * @max 2147483647
+               */
+              id: number;
+              /** @maxLength 255 */
+              name: string;
+              avatarColor:
+                | "BLUE"
+                | "CYAN"
+                | "VIOLET"
+                | "PINK"
+                | "EMERALD"
+                | "ORANGE"
+                | "SKY"
+                | "PURPLE";
+            } | null;
+            members: {
+              /**
+               * @min -2147483648
+               * @max 2147483647
+               */
+              id: number;
+              /** @maxLength 255 */
+              name: string;
+              avatarColor:
+                | "BLUE"
+                | "CYAN"
+                | "VIOLET"
+                | "PINK"
+                | "EMERALD"
+                | "ORANGE"
+                | "SKY"
+                | "PURPLE";
+              role: "ADMIN" | "MEMBER";
+            }[];
+            myRole: "ADMIN" | "MEMBER" | null;
+            departments: {
+              /**
+               * @min -2147483648
+               * @max 2147483647
+               */
+              id: number;
+              /** @maxLength 255 */
+              name: string;
+            }[];
+            issueCounts: {
+              OPEN: number;
+              WAITING: number;
+              DONE: number;
+            };
+            health: "AT_RISK" | "ON_TRACK" | "QUIET" | "EMPTY";
+          };
+          documents: number;
+          summaryArticleId: null | number;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/creation-drafts/projects/confirm`,
         method: "POST",
         body: data,
         type: ContentType.Json,

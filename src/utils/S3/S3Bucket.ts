@@ -1,5 +1,6 @@
 import { assertNotUndefined } from "$utils/common"
 import {
+  CopyObjectCommand,
   CreateBucketCommand,
   DeleteObjectCommand,
   GetObjectCommand,
@@ -149,6 +150,17 @@ export default class S3BucketClient {
       Bucket: this.bucketName,
       Key: key,
       ...commandOptions,
+    })
+
+    return this.s3Client.send(command)
+  }
+
+  /** Copies an object of another bucket (same S3) to `key` here, server side: nothing goes through the API. */
+  copyFrom = async(source: S3BucketClient, sourceKey: string, key: string) => {
+    const command = new CopyObjectCommand({
+      Bucket: this.bucketName,
+      Key: key,
+      CopySource: `${source.bucketName}/${encodeURIComponent(sourceKey)}`,
     })
 
     return this.s3Client.send(command)

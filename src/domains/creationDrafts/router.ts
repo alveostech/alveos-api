@@ -9,6 +9,8 @@ import registerConfirmCreationDraftFileUploadRoute from "./confirmCreationDraftF
 import registerDeleteCreationDraftFileRoute from "./deleteCreationDraftFile"
 import registerSendCreationDraftMessageStreamRoute from "./sendCreationDraftMessageStream"
 import registerUpdateCreationDraftProposalRoute from "./updateCreationDraftProposal"
+import registerConfirmOrganizationDraftRoute from "./confirmOrganizationDraft"
+import registerConfirmProjectDraftRoute from "./confirmProjectDraft"
 
 // Creating an organization or a project from files and a conversation with the language model
 const prefix = "/creation-drafts"
@@ -26,5 +28,7 @@ export default (server: JsonSchemaFastifyInstance) => {
     registerDeleteCreationDraftFileRoute(instance)
     registerSendCreationDraftMessageStreamRoute(instance)
     registerUpdateCreationDraftProposalRoute(instance)
+    registerConfirmOrganizationDraftRoute(instance)
+    registerConfirmProjectDraftRoute(instance)
   }, { prefix })
 }
