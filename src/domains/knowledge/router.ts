@@ -21,6 +21,7 @@ import registerMoveKnowledgeItemRoute from "./moveKnowledgeItem"
 import registerMoveKnowledgeFolderRoute from "./moveKnowledgeFolder"
 import registerRenameKnowledgeItemRoute from "./renameKnowledgeItem"
 import registerUpdateKnowledgeWebsiteRoute from "./updateKnowledgeWebsite"
+import registerGenerateKnowledgeDocumentDraftRoute from "./generateKnowledgeDocumentDraft"
 
 const prefix = "/knowledge"
 
@@ -49,5 +50,6 @@ export default (server: JsonSchemaFastifyInstance) => {
     registerMoveKnowledgeFolderRoute(instance)
     registerRenameKnowledgeItemRoute(instance)
     registerUpdateKnowledgeWebsiteRoute(instance)
+    registerGenerateKnowledgeDocumentDraftRoute(instance)
   }, { prefix })
 }

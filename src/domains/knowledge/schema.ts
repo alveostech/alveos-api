@@ -18,6 +18,7 @@ const knowledgeItemPublicSchema = knowledgeItemSelectSchema.omit({
   s3Key: true,
   authorId: true,
   content: true,
+  transcriptionId: true,
   indexPriority: true,
   indexedHash: true,
   indexAttempts: true,

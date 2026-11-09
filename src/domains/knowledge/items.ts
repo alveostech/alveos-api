@@ -1,7 +1,9 @@
 import type { KnowledgeItemSchema } from "$schemas/KnowledgeItemsTable"
 import { KNOWLEDGE_DOCUMENT_STATUS } from "$types/knowledge"
 import type { SortableField } from "$utils/drizzle/CrudMixin"
+import { MAX_MODEL_IMAGE_SIZE, MODEL_IMAGE_MIME_TYPES } from "$utils/fileForModel"
 import S3 from "$utils/S3"
+import { MAX_RECORDING_VIDEO_SIZE, RECORDING_MIME_TYPES, recordingRefusal } from "$utils/transcription"
 
 export const documentsBucket = S3("knowledgeDocuments")
 
@@ -14,6 +16,22 @@ export const DOCUMENT_MIME_TYPES = [
 ]
 
 export const MAX_DOCUMENT_SIZE = 25 * 1024 * 1024
+
+/** What the knowledge base stores as a document: text documents, images (not searchable) and recordings (searchable by their transcript). */
+export const KNOWLEDGE_DOCUMENT_MIME_TYPES = [...DOCUMENT_MIME_TYPES, ...MODEL_IMAGE_MIME_TYPES, ...RECORDING_MIME_TYPES]
+// the largest of all: each type's own limit is checked by `documentRefusal`
+export const MAX_KNOWLEDGE_DOCUMENT_SIZE = MAX_RECORDING_VIDEO_SIZE
+
+/** Why a document about to be uploaded is refused, or null: too large for its type, or a recording without its duration or too long. */
+export const documentRefusal = (file: { mimeType: string, size: number, durationSeconds?: number }) => {
+  if (MODEL_IMAGE_MIME_TYPES.includes(file.mimeType)) {
+    return file.size > MAX_MODEL_IMAGE_SIZE ? `Images can be at most ${MAX_MODEL_IMAGE_SIZE / 1024 / 1024} MB` : null
+  }
+  if (DOCUMENT_MIME_TYPES.includes(file.mimeType)) {
+    return file.size > MAX_DOCUMENT_SIZE ? `Documents can be at most ${MAX_DOCUMENT_SIZE / 1024 / 1024} MB` : null
+  }
+  return recordingRefusal(file)
+}
 
 /** Relational `where` leaving out documents whose upload was never confirmed. */
 export const listedItemsWhere = {
@@ -40,6 +58,7 @@ export const toKnowledgeItem = <T extends ItemWithAuthor>({
   s3Key: _s3Key,
   authorId: _authorId,
   content: _content,
+  transcriptionId: _transcriptionId,
   indexPriority: _indexPriority,
   indexedHash: _indexedHash,
   indexAttempts: _indexAttempts,

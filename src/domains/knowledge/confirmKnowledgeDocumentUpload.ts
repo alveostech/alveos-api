@@ -1,3 +1,4 @@
+import { confirmDocument } from "./documentDrafts"
 import { knowledgeItemSchema } from "./schema"
 import { documentsBucket, toKnowledgeItem, withAuthor } from "./items"
 import { isInSpace, resolveSpace, spaceHandlerSchema, writeSpaceSecurity } from "./space"
@@ -48,7 +49,7 @@ export default (server: JsonSchemaFastifyInstance) => {
       const { itemId } = req.body
 
       const item = await knowledgeItemsService.get(itemId, { with: withAuthor })
-      if (!item || !isInSpace(item, space) || item.type !== KNOWLEDGE_ITEM_TYPE.DOCUMENT || !item.s3Key) {
+      if (!item || !isInSpace(item, space) || item.type !== KNOWLEDGE_ITEM_TYPE.DOCUMENT || !item.s3Key || !item.mimeType) {
         return reply.status(404).send({ message: `Document ${itemId} not found` })
       }
 
@@ -62,7 +63,8 @@ export default (server: JsonSchemaFastifyInstance) => {
         return reply.status(409).send({ message: "The document's file has not been uploaded" })
       }
 
-      await knowledgeItemsService.update(itemId, { documentStatus: KNOWLEDGE_DOCUMENT_STATUS.READY })
+      // a recording starts its transcription, a draft asked of the file its job
+      await confirmDocument({ ...item, s3Key: item.s3Key, mimeType: item.mimeType })
       const confirmed = await knowledgeItemsService.getOrFail(itemId, { with: withAuthor })
 
       return reply.send(toKnowledgeItem(confirmed))

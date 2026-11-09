@@ -1,5 +1,6 @@
 import { assistantFileTranscribed } from "$domains/assistant/files"
 import { issueAttachmentTranscribed } from "$domains/issues/sourceRecordings"
+import { knowledgeDocumentTranscribed } from "$domains/knowledge/documentDrafts"
 import type { TranscriptionSchema } from "$schemas/TranscriptionsTable"
 import { AI_USAGE_OPERATION } from "$types/aiUsage"
 import { TRANSCRIPTION_FAILURE, TRANSCRIPTION_SOURCE, TRANSCRIPTION_STATUS } from "$types/transcriptions"
@@ -22,6 +23,7 @@ const MAX_PROCESSING_MS = 6 * 60 * 60 * 1000
 const OWNERS: Record<TRANSCRIPTION_SOURCE, (transcription: TranscriptionSchema) => Promise<void>> = {
   [TRANSCRIPTION_SOURCE.ASSISTANT_FILE]: assistantFileTranscribed,
   [TRANSCRIPTION_SOURCE.ISSUE_ATTACHMENT]: issueAttachmentTranscribed,
+  [TRANSCRIPTION_SOURCE.KNOWLEDGE_DOCUMENT]: knowledgeDocumentTranscribed,
 }
 
 /** Saves the transcription as over, then (once, since a retry finds it over) `afterSave`, the provider's cleanup and the owner. */

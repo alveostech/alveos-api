@@ -1,5 +1,5 @@
 import { and, eq, lt, notExists } from "drizzle-orm"
-import { assistantFilesTable, issueAttachmentsTable, transcriptionsTable } from "$schemas"
+import { assistantFilesTable, issueAttachmentsTable, knowledgeItemsTable, transcriptionsTable } from "$schemas"
 import { TRANSCRIPTION_STATUS } from "$types/transcriptions"
 import { drizzle } from "$utils/drizzle/instance"
 import service from "$utils/service"
@@ -12,7 +12,7 @@ const transcriptionsService = service("transcriptions")
 const ORPHAN_AFTER_MS = 60 * 60 * 1000
 
 /**
- * Deletes the transcriptions no file points to any more (their Alvy conversation or their issue deleted),
+ * Deletes the transcriptions no file points to any more (their Alvy conversation, their issue or their knowledge document deleted),
  * dropping first what a running one left at its provider. Resolves to how many were deleted.
  */
 export const deleteOrphanTranscriptions = async(now = new Date()) => {
@@ -20,6 +20,7 @@ export const deleteOrphanTranscriptions = async(now = new Date()) => {
     lt(transcriptionsTable.creationTimestamp, new Date(now.getTime() - ORPHAN_AFTER_MS)),
     notExists(drizzle.select().from(assistantFilesTable).where(eq(assistantFilesTable.transcriptionId, transcriptionsTable.id))),
     notExists(drizzle.select().from(issueAttachmentsTable).where(eq(issueAttachmentsTable.transcriptionId, transcriptionsTable.id))),
+    notExists(drizzle.select().from(knowledgeItemsTable).where(eq(knowledgeItemsTable.transcriptionId, transcriptionsTable.id))),
   ))
   for (const orphan of orphans) {
     // a finished one was cleaned up when it finished

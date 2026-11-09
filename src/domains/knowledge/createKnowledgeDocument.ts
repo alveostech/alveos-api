@@ -1,9 +1,10 @@
 import { randomUUID } from "crypto"
 import { knowledgeItemSchema } from "./schema"
-import { DOCUMENT_MIME_TYPES, MAX_DOCUMENT_SIZE, documentsBucket, toKnowledgeItem } from "./items"
+import { KNOWLEDGE_DOCUMENT_MIME_TYPES, MAX_KNOWLEDGE_DOCUMENT_SIZE, documentRefusal, documentsBucket, toKnowledgeItem } from "./items"
 import { isInSpace, resolveSpace, spaceHandlerSchema, writeSpaceSecurity } from "./space"
 import { JsonSchemaFastifyInstance } from "$types"
-import { KNOWLEDGE_DOCUMENT_STATUS, KNOWLEDGE_ITEM_TYPE } from "$types/knowledge"
+import { KNOWLEDGE_DOCUMENT_STATUS, KNOWLEDGE_DRAFT_STATUS, KNOWLEDGE_ITEM_TYPE } from "$types/knowledge"
+import { isRecording } from "$utils/transcription"
 import service from "$utils/service"
 
 const knowledgeFoldersService = service("knowledgeFolders")
@@ -20,7 +21,8 @@ export default (server: JsonSchemaFastifyInstance) => {
       tags: ["knowledge"],
       operationId: "createKnowledgeDocument",
       summary: "Create a pending document and get the URL to upload its file to",
-      description: "PUT the file to `uploadUrl` with the same `Content-Type`, then call `confirmKnowledgeDocumentUpload`. Until then the document is not listed.",
+      description: "PUT the file to `uploadUrl` with the same `Content-Type`, then call `confirmKnowledgeDocumentUpload`. Until then the document is not listed. "
+        + "With `generateDraft`, an article draft is written from the file in the background (`draftStatus`), next to the document.",
       body: {
         type: "object",
         properties: {
@@ -29,8 +31,12 @@ export default (server: JsonSchemaFastifyInstance) => {
           folderId: { type: ["number", "null"] },
           // the file name; at least one non-whitespace character
           title: { type: "string", maxLength: 255, pattern: "\\S" },
-          mimeType: { type: "string", enum: DOCUMENT_MIME_TYPES },
-          size: { type: "integer", minimum: 1, maximum: MAX_DOCUMENT_SIZE },
+          mimeType: { type: "string", enum: KNOWLEDGE_DOCUMENT_MIME_TYPES },
+          size: { type: "integer", minimum: 1, maximum: MAX_KNOWLEDGE_DOCUMENT_SIZE },
+          // recordings only, required for them: measured in the browser
+          durationSeconds: { type: "integer", minimum: 1 },
+          // the language model drafts an article from the file once it's uploaded (and transcribed)
+          generateDraft: { type: "boolean" },
         },
         required: ["handler", "title", "mimeType", "size"],
       },
@@ -42,6 +48,14 @@ export default (server: JsonSchemaFastifyInstance) => {
             uploadUrl: { type: "string" },
           },
           required: ["item", "uploadUrl"],
+        },
+        400: {
+          type: "object",
+          properties: {
+            message: { type: "string" },
+          },
+          required: ["message"],
+          additionalProperties: false,
         },
         404: {
           type: "object",
@@ -60,8 +74,13 @@ export default (server: JsonSchemaFastifyInstance) => {
       }
 
       const folderId = req.body.folderId ?? null
-      const { mimeType, size } = req.body
+      const { mimeType, size, durationSeconds, generateDraft = false } = req.body
       const title = req.body.title.trim()
+
+      const refusal = documentRefusal({ mimeType, size, durationSeconds })
+      if (refusal) {
+        return reply.status(400).send({ message: refusal })
+      }
 
       if (folderId !== null) {
         const folder = await knowledgeFoldersService.get(folderId)
@@ -87,6 +106,8 @@ export default (server: JsonSchemaFastifyInstance) => {
         mimeType,
         size,
         documentStatus: KNOWLEDGE_DOCUMENT_STATUS.PENDING,
+        durationSeconds: isRecording({ mimeType }) ? durationSeconds : null,
+        draftStatus: generateDraft ? KNOWLEDGE_DRAFT_STATUS.PROCESSING : null,
       })
 
       return reply.send({ item: toKnowledgeItem({ ...item, author }), uploadUrl })

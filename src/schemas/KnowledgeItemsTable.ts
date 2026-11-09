@@ -1,12 +1,13 @@
 import { sql } from "drizzle-orm"
-import { boolean, check, index, integer, pgEnum, pgTable, serial, text, timestamp, varchar } from "drizzle-orm/pg-core"
+import { type AnyPgColumn, bigint, boolean, check, index, integer, pgEnum, pgTable, serial, text, timestamp, varchar } from "drizzle-orm/pg-core"
 import { organizationsTable } from "./OrganizationsTable"
 import { departmentsTable } from "./DepartmentsTable"
 import { knowledgeFoldersTable } from "./KnowledgeFoldersTable"
 import { usersTable } from "./UsersTable"
 import { issuesTable } from "./IssuesTable"
 import { projectsTable } from "./ProjectsTable"
-import { KNOWLEDGE_DOCUMENT_STATUS, KNOWLEDGE_INDEX_PRIORITY, KNOWLEDGE_INDEX_STATUS, KNOWLEDGE_ITEM_TYPE } from "$types/knowledge"
+import { transcriptionsTable } from "./TranscriptionsTable"
+import { KNOWLEDGE_DOCUMENT_STATUS, KNOWLEDGE_DRAFT_FAILURE, KNOWLEDGE_DRAFT_STATUS, KNOWLEDGE_INDEX_PRIORITY, KNOWLEDGE_INDEX_STATUS, KNOWLEDGE_ITEM_TYPE } from "$types/knowledge"
 
 export const knowledgeItemTypeEnum = pgEnum("KNOWLEDGE_ITEM_TYPE", [
   KNOWLEDGE_ITEM_TYPE.ARTICLE,
@@ -23,6 +24,18 @@ export const knowledgeIndexStatusEnum = pgEnum("KNOWLEDGE_INDEX_STATUS", [
   KNOWLEDGE_INDEX_STATUS.PENDING,
   KNOWLEDGE_INDEX_STATUS.INDEXED,
   KNOWLEDGE_INDEX_STATUS.FAILED,
+])
+
+export const knowledgeDraftStatusEnum = pgEnum("KNOWLEDGE_DRAFT_STATUS", [
+  KNOWLEDGE_DRAFT_STATUS.PROCESSING,
+  KNOWLEDGE_DRAFT_STATUS.DONE,
+  KNOWLEDGE_DRAFT_STATUS.FAILED,
+])
+
+export const knowledgeDraftFailureEnum = pgEnum("KNOWLEDGE_DRAFT_FAILURE", [
+  KNOWLEDGE_DRAFT_FAILURE.UNSUPPORTED,
+  KNOWLEDGE_DRAFT_FAILURE.UNAVAILABLE,
+  KNOWLEDGE_DRAFT_FAILURE.FAILED,
 ])
 
 // Declaration order is the sort order: HIGH comes first
@@ -46,8 +59,15 @@ export const knowledgeItemsTable = pgTable("KnowledgeItems", {
   // DOCUMENT only — the file lives in the knowledgeDocuments bucket at s3Key
   s3Key: varchar({ length: 1024 }).unique(),
   mimeType: varchar({ length: 255 }),
-  size: integer(),
+  // bigint: a video can be up to 2 GB
+  size: bigint({ mode: "number" }),
   documentStatus: knowledgeDocumentStatusEnum(),
+  // DOCUMENT recordings only — measured in the browser, then as transcribed
+  durationSeconds: integer(),
+  transcriptionId: integer().references(() => transcriptionsTable.id, { onDelete: "set null" }),
+  // DOCUMENT only — an article draft asked of it: null when none was asked
+  draftStatus: knowledgeDraftStatusEnum(),
+  draftFailure: knowledgeDraftFailureEnum(),
   // ARTICLE only — Markdown source
   content: text(),
   // WEBSITE only — an http(s) URL
@@ -56,6 +76,8 @@ export const knowledgeItemsTable = pgTable("KnowledgeItems", {
   isDraft: boolean().notNull().default(false),
   // the resolved issue the article was written from, if any (one article per issue)
   sourceIssueId: integer().references(() => issuesTable.id, { onDelete: "set null" }),
+  // ARTICLE only — the document it was drafted from, if any (one draft per document)
+  sourceDocumentId: integer().references((): AnyPgColumn => knowledgeItemsTable.id, { onDelete: "set null" }),
   // Semantic search index (see src/knowledgeIndex/): a change sets PENDING in the same write, the worker does the rest
   indexStatus: knowledgeIndexStatusEnum().notNull().default(KNOWLEDGE_INDEX_STATUS.PENDING),
   indexPriority: knowledgeIndexPriorityEnum().notNull().default(KNOWLEDGE_INDEX_PRIORITY.HIGH),
@@ -74,6 +96,8 @@ export const knowledgeItemsTable = pgTable("KnowledgeItems", {
   index().on(table.organizationId, table.departmentId),
   index().on(table.folderId),
   index().on(table.sourceIssueId),
+  index().on(table.sourceDocumentId),
+  index().on(table.transcriptionId),
   index().on(table.projectId),
   check("KnowledgeItems_one_space", sql`${table.departmentId} IS NULL OR ${table.projectId} IS NULL`),
   // the worker's queue: only the PENDING rows, in claim order

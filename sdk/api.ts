@@ -2002,9 +2002,13 @@ export interface KnowledgeItemSchema {
   mimeType: string | null;
   size: number | null;
   documentStatus: "PENDING" | "READY" | null;
+  durationSeconds: number | null;
+  draftStatus: "PROCESSING" | "DONE" | "FAILED" | null;
+  draftFailure: "UNSUPPORTED" | "UNAVAILABLE" | "FAILED" | null;
   url: string | null;
   isDraft: boolean;
   sourceIssueId: number | null;
+  sourceDocumentId: number | null;
   indexStatus: "PENDING" | "INDEXED" | "FAILED";
   indexError: string | null;
   indexedTimestamp: null;
@@ -2041,9 +2045,13 @@ export interface KnowledgeArticleSchema {
   mimeType: string | null;
   size: number | null;
   documentStatus: "PENDING" | "READY" | null;
+  durationSeconds: number | null;
+  draftStatus: "PROCESSING" | "DONE" | "FAILED" | null;
+  draftFailure: "UNSUPPORTED" | "UNAVAILABLE" | "FAILED" | null;
   url: string | null;
   isDraft: boolean;
   sourceIssueId: number | null;
+  sourceDocumentId: number | null;
   indexStatus: "PENDING" | "INDEXED" | "FAILED";
   indexError: string | null;
   indexedTimestamp: null;
@@ -2081,9 +2089,13 @@ export interface KnowledgeItemSearchResultSchema {
   mimeType: string | null;
   size: number | null;
   documentStatus: "PENDING" | "READY" | null;
+  durationSeconds: number | null;
+  draftStatus: "PROCESSING" | "DONE" | "FAILED" | null;
+  draftFailure: "UNSUPPORTED" | "UNAVAILABLE" | "FAILED" | null;
   url: string | null;
   isDraft: boolean;
   sourceIssueId: number | null;
+  sourceDocumentId: number | null;
   indexStatus: "PENDING" | "INDEXED" | "FAILED";
   indexError: string | null;
   indexedTimestamp: null;
@@ -9728,9 +9740,13 @@ export class Api<
             mimeType: string | null;
             size: number | null;
             documentStatus: "PENDING" | "READY" | null;
+            durationSeconds: number | null;
+            draftStatus: "PROCESSING" | "DONE" | "FAILED" | null;
+            draftFailure: "UNSUPPORTED" | "UNAVAILABLE" | "FAILED" | null;
             url: string | null;
             isDraft: boolean;
             sourceIssueId: number | null;
+            sourceDocumentId: number | null;
             indexStatus: "PENDING" | "INDEXED" | "FAILED";
             indexError: null | string;
             indexedTimestamp: null;
@@ -9805,9 +9821,13 @@ export class Api<
             mimeType: string | null;
             size: number | null;
             documentStatus: "PENDING" | "READY" | null;
+            durationSeconds: number | null;
+            draftStatus: "PROCESSING" | "DONE" | "FAILED" | null;
+            draftFailure: "UNSUPPORTED" | "UNAVAILABLE" | "FAILED" | null;
             url: string | null;
             isDraft: boolean;
             sourceIssueId: number | null;
+            sourceDocumentId: number | null;
             indexStatus: "PENDING" | "INDEXED" | "FAILED";
             indexError: null | string;
             indexedTimestamp: null;
@@ -11825,9 +11845,13 @@ export class Api<
             mimeType: string | null;
             size: number | null;
             documentStatus: "PENDING" | "READY" | null;
+            durationSeconds: number | null;
+            draftStatus: "PROCESSING" | "DONE" | "FAILED" | null;
+            draftFailure: "UNSUPPORTED" | "UNAVAILABLE" | "FAILED" | null;
             url: string | null;
             isDraft: boolean;
             sourceIssueId: number | null;
+            sourceDocumentId: number | null;
             indexStatus: "PENDING" | "INDEXED" | "FAILED";
             indexError: null | string;
             indexedTimestamp: null;
@@ -11933,9 +11957,13 @@ export class Api<
             mimeType: string | null;
             size: number | null;
             documentStatus: "PENDING" | "READY" | null;
+            durationSeconds: number | null;
+            draftStatus: "PROCESSING" | "DONE" | "FAILED" | null;
+            draftFailure: "UNSUPPORTED" | "UNAVAILABLE" | "FAILED" | null;
             url: string | null;
             isDraft: boolean;
             sourceIssueId: number | null;
+            sourceDocumentId: number | null;
             indexStatus: "PENDING" | "INDEXED" | "FAILED";
             indexError: null | string;
             indexedTimestamp: null;
@@ -12006,7 +12034,7 @@ export class Api<
       }),
 
     /**
-     * @description PUT the file to `uploadUrl` with the same `Content-Type`, then call `confirmKnowledgeDocumentUpload`. Until then the document is not listed.
+     * @description PUT the file to `uploadUrl` with the same `Content-Type`, then call `confirmKnowledgeDocumentUpload`. Until then the document is not listed. With `generateDraft`, an article draft is written from the file in the background (`draftStatus`), next to the document.
      *
      * @tags knowledge
      * @name CreateKnowledgeDocument
@@ -12030,12 +12058,24 @@ export class Api<
           | "application/pdf"
           | "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
           | "text/plain"
-          | "text/markdown";
+          | "text/markdown"
+          | "image/png"
+          | "image/jpeg"
+          | "image/gif"
+          | "image/webp"
+          | "audio/mpeg"
+          | "audio/mp4"
+          | "audio/wav"
+          | "video/mp4"
+          | "video/quicktime";
         /**
          * @min 1
-         * @max 26214400
+         * @max 2147483648
          */
         size: number;
+        /** @min 1 */
+        durationSeconds?: number;
+        generateDraft?: boolean;
       },
       params: RequestParams = {},
     ) =>
@@ -12061,9 +12101,13 @@ export class Api<
             mimeType: string | null;
             size: number | null;
             documentStatus: "PENDING" | "READY" | null;
+            durationSeconds: number | null;
+            draftStatus: "PROCESSING" | "DONE" | "FAILED" | null;
+            draftFailure: "UNSUPPORTED" | "UNAVAILABLE" | "FAILED" | null;
             url: string | null;
             isDraft: boolean;
             sourceIssueId: number | null;
+            sourceDocumentId: number | null;
             indexStatus: "PENDING" | "INDEXED" | "FAILED";
             indexError: null | string;
             indexedTimestamp: null;
@@ -12133,9 +12177,13 @@ export class Api<
           mimeType: string | null;
           size: number | null;
           documentStatus: "PENDING" | "READY" | null;
+          durationSeconds: number | null;
+          draftStatus: "PROCESSING" | "DONE" | "FAILED" | null;
+          draftFailure: "UNSUPPORTED" | "UNAVAILABLE" | "FAILED" | null;
           url: string | null;
           isDraft: boolean;
           sourceIssueId: number | null;
+          sourceDocumentId: number | null;
           indexStatus: "PENDING" | "INDEXED" | "FAILED";
           indexError: null | string;
           indexedTimestamp: null;
@@ -12249,9 +12297,13 @@ export class Api<
           mimeType: string | null;
           size: number | null;
           documentStatus: "PENDING" | "READY" | null;
+          durationSeconds: number | null;
+          draftStatus: "PROCESSING" | "DONE" | "FAILED" | null;
+          draftFailure: "UNSUPPORTED" | "UNAVAILABLE" | "FAILED" | null;
           url: string | null;
           isDraft: boolean;
           sourceIssueId: number | null;
+          sourceDocumentId: number | null;
           indexStatus: "PENDING" | "INDEXED" | "FAILED";
           indexError: null | string;
           indexedTimestamp: null;
@@ -12320,9 +12372,13 @@ export class Api<
           mimeType: string | null;
           size: number | null;
           documentStatus: "PENDING" | "READY" | null;
+          durationSeconds: number | null;
+          draftStatus: "PROCESSING" | "DONE" | "FAILED" | null;
+          draftFailure: "UNSUPPORTED" | "UNAVAILABLE" | "FAILED" | null;
           url: string | null;
           isDraft: boolean;
           sourceIssueId: number | null;
+          sourceDocumentId: number | null;
           indexStatus: "PENDING" | "INDEXED" | "FAILED";
           indexError: null | string;
           indexedTimestamp: null;
@@ -12402,9 +12458,13 @@ export class Api<
           mimeType: string | null;
           size: number | null;
           documentStatus: "PENDING" | "READY" | null;
+          durationSeconds: number | null;
+          draftStatus: "PROCESSING" | "DONE" | "FAILED" | null;
+          draftFailure: "UNSUPPORTED" | "UNAVAILABLE" | "FAILED" | null;
           url: string | null;
           isDraft: boolean;
           sourceIssueId: number | null;
+          sourceDocumentId: number | null;
           indexStatus: "PENDING" | "INDEXED" | "FAILED";
           indexError: null | string;
           indexedTimestamp: null;
@@ -12483,9 +12543,13 @@ export class Api<
           mimeType: string | null;
           size: number | null;
           documentStatus: "PENDING" | "READY" | null;
+          durationSeconds: number | null;
+          draftStatus: "PROCESSING" | "DONE" | "FAILED" | null;
+          draftFailure: "UNSUPPORTED" | "UNAVAILABLE" | "FAILED" | null;
           url: string | null;
           isDraft: boolean;
           sourceIssueId: number | null;
+          sourceDocumentId: number | null;
           indexStatus: "PENDING" | "INDEXED" | "FAILED";
           indexError: null | string;
           indexedTimestamp: null;
@@ -12553,9 +12617,13 @@ export class Api<
           mimeType: string | null;
           size: number | null;
           documentStatus: "PENDING" | "READY" | null;
+          durationSeconds: number | null;
+          draftStatus: "PROCESSING" | "DONE" | "FAILED" | null;
+          draftFailure: "UNSUPPORTED" | "UNAVAILABLE" | "FAILED" | null;
           url: string | null;
           isDraft: boolean;
           sourceIssueId: number | null;
+          sourceDocumentId: number | null;
           indexStatus: "PENDING" | "INDEXED" | "FAILED";
           indexError: null | string;
           indexedTimestamp: null;
@@ -12654,9 +12722,13 @@ export class Api<
             mimeType: string | null;
             size: number | null;
             documentStatus: "PENDING" | "READY" | null;
+            durationSeconds: number | null;
+            draftStatus: "PROCESSING" | "DONE" | "FAILED" | null;
+            draftFailure: "UNSUPPORTED" | "UNAVAILABLE" | "FAILED" | null;
             url: string | null;
             isDraft: boolean;
             sourceIssueId: number | null;
+            sourceDocumentId: number | null;
             indexStatus: "PENDING" | "INDEXED" | "FAILED";
             indexError: null | string;
             indexedTimestamp: null;
@@ -12737,9 +12809,13 @@ export class Api<
           mimeType: string | null;
           size: number | null;
           documentStatus: "PENDING" | "READY" | null;
+          durationSeconds: number | null;
+          draftStatus: "PROCESSING" | "DONE" | "FAILED" | null;
+          draftFailure: "UNSUPPORTED" | "UNAVAILABLE" | "FAILED" | null;
           url: string | null;
           isDraft: boolean;
           sourceIssueId: number | null;
+          sourceDocumentId: number | null;
           indexStatus: "PENDING" | "INDEXED" | "FAILED";
           indexError: null | string;
           indexedTimestamp: null;
@@ -12864,9 +12940,13 @@ export class Api<
           mimeType: string | null;
           size: number | null;
           documentStatus: "PENDING" | "READY" | null;
+          durationSeconds: number | null;
+          draftStatus: "PROCESSING" | "DONE" | "FAILED" | null;
+          draftFailure: "UNSUPPORTED" | "UNAVAILABLE" | "FAILED" | null;
           url: string | null;
           isDraft: boolean;
           sourceIssueId: number | null;
+          sourceDocumentId: number | null;
           indexStatus: "PENDING" | "INDEXED" | "FAILED";
           indexError: null | string;
           indexedTimestamp: null;
@@ -12944,9 +13024,13 @@ export class Api<
           mimeType: string | null;
           size: number | null;
           documentStatus: "PENDING" | "READY" | null;
+          durationSeconds: number | null;
+          draftStatus: "PROCESSING" | "DONE" | "FAILED" | null;
+          draftFailure: "UNSUPPORTED" | "UNAVAILABLE" | "FAILED" | null;
           url: string | null;
           isDraft: boolean;
           sourceIssueId: number | null;
+          sourceDocumentId: number | null;
           indexStatus: "PENDING" | "INDEXED" | "FAILED";
           indexError: null | string;
           indexedTimestamp: null;
@@ -12967,6 +13051,80 @@ export class Api<
         }
       >({
         path: `/knowledge/websites/update`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description The draft is written in the background (`draftStatus`), next to the document. A recording whose transcription failed is transcribed again. Nothing changes while a draft is being written, or once it's written.
+     *
+     * @tags knowledge
+     * @name GenerateKnowledgeDocumentDraft
+     * @summary Have the language model draft an article from a document, or try again after it failed
+     * @request POST:/knowledge/documents/generate-draft
+     */
+    generateKnowledgeDocumentDraft: (
+      data: {
+        handler: {
+          targetOrganizationId?: number;
+          targetDepartmentId?: number;
+          targetProjectId?: number;
+        };
+        itemId: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          id: number;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          organizationId: number;
+          departmentId: number | null;
+          projectId: number | null;
+          folderId: number | null;
+          type: "ARTICLE" | "DOCUMENT" | "WEBSITE";
+          /** @maxLength 255 */
+          title: string;
+          mimeType: string | null;
+          size: number | null;
+          documentStatus: "PENDING" | "READY" | null;
+          durationSeconds: number | null;
+          draftStatus: "PROCESSING" | "DONE" | "FAILED" | null;
+          draftFailure: "UNSUPPORTED" | "UNAVAILABLE" | "FAILED" | null;
+          url: string | null;
+          isDraft: boolean;
+          sourceIssueId: number | null;
+          sourceDocumentId: number | null;
+          indexStatus: "PENDING" | "INDEXED" | "FAILED";
+          indexError: null | string;
+          indexedTimestamp: null;
+          creationTimestamp: any;
+          updateTimestamp: any;
+          author: {
+            /**
+             * @min -2147483648
+             * @max 2147483647
+             */
+            id: number;
+            /** @maxLength 255 */
+            name: string;
+          } | null;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/knowledge/documents/generate-draft`,
         method: "POST",
         body: data,
         type: ContentType.Json,

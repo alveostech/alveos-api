@@ -42,7 +42,8 @@ export const readKnowledgeItem = async({ userId, organizationId, itemId, offset 
       break
     case KNOWLEDGE_ITEM_TYPE.DOCUMENT:
       try {
-        text = (await extractText(item)).body
+        // an image has no text: like a website, only its title
+        text = (await extractText(item))?.body ?? null
       } catch (error) {
         if (error instanceof PermanentIndexError) {
           return fail(400, `The document's text can't be read: ${error.message}`)

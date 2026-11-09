@@ -14,7 +14,7 @@ export enum AI_USAGE_OPERATION {
   ASSISTANT = "ASSISTANT",
   // a reply drafted for an issue's requester
   REPLY_DRAFT = "REPLY_DRAFT",
-  // a knowledge article drafted from a solved issue
+  // a knowledge article drafted from a solved issue, or from a document of the knowledge base
   ARTICLE_DRAFT = "ARTICLE_DRAFT",
   // a recording transcribed (metered in audioSeconds), and the language model naming its speakers (in tokens)
   TRANSCRIPTION = "TRANSCRIPTION",

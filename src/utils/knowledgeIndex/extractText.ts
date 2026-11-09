@@ -3,10 +3,16 @@ import mammoth from "mammoth"
 import { parse, type HTMLElement } from "node-html-parser"
 import { extractText as extractPdfText, getDocumentProxy } from "unpdf"
 import { KNOWLEDGE_ITEM_TYPE } from "$types/knowledge"
+import { TRANSCRIPTION_STATUS } from "$types/transcriptions"
 import type { KnowledgeItemSchema } from "$schemas"
+import { MODEL_IMAGE_MIME_TYPES } from "$utils/fileForModel"
 import S3 from "$utils/S3"
+import service from "$utils/service"
+import { isRecording } from "$utils/transcription"
+import { transcriptText } from "$utils/transcription/speakers"
 
 const documentsBucket = S3("knowledgeDocuments")
+const transcriptionsService = service("transcriptions")
 
 // Past this, the rest of the text isn't indexed, so one huge file can't hold up the whole queue (~125k tokens)
 const MAX_INDEXED_TEXT_LENGTH = 500_000
@@ -65,9 +71,21 @@ const htmlToText = (html: string) => {
   return blocks.join("\n\n")
 }
 
+/** A recording's transcript; the worker only takes a recording once its transcription is over. */
+const extractRecordingText = async(item: KnowledgeItemSchema) => {
+  const transcription = item.transcriptionId ? await transcriptionsService.get(item.transcriptionId) : null
+  if (transcription?.status !== TRANSCRIPTION_STATUS.DONE) {
+    throw new PermanentIndexError("The recording couldn't be transcribed")
+  }
+  return transcriptText(transcription)
+}
+
 const extractDocumentText = async(item: KnowledgeItemSchema) => {
   if (!item.s3Key || !item.mimeType) {
     throw new PermanentIndexError("The document has no file")
+  }
+  if (isRecording({ mimeType: item.mimeType })) {
+    return extractRecordingText(item)
   }
 
   const object = await documentsBucket.bucket.getObject(item.s3Key).catch((error: unknown) => {
@@ -115,10 +133,14 @@ export const fileText = async(bytes: Uint8Array, mimeType: string) => {
 }
 
 /**
- * The normalized text of an article (its Markdown) or a document (its file's text). Throws
- * `PermanentIndexError` when the item can never produce text; any other error is worth retrying.
+ * The normalized text of an article (its Markdown) or a document (its file's text, or a recording's
+ * transcript); `null` for an image, which has nothing to index. Throws `PermanentIndexError` when the
+ * item can never produce text; any other error is worth retrying.
  */
-export const extractText = async(item: KnowledgeItemSchema): Promise<ExtractedText> => {
+export const extractText = async(item: KnowledgeItemSchema): Promise<ExtractedText | null> => {
+  if (item.mimeType && MODEL_IMAGE_MIME_TYPES.includes(item.mimeType)) {
+    return null
+  }
   let body: string
   switch (item.type) {
     case KNOWLEDGE_ITEM_TYPE.ARTICLE:

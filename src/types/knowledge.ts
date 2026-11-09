@@ -23,6 +23,21 @@ export enum KNOWLEDGE_INDEX_PRIORITY {
   LOW = "LOW",
 }
 
+// An article draft asked of a document: PROCESSING while the file is transcribed and read by the language model
+export enum KNOWLEDGE_DRAFT_STATUS {
+  PROCESSING = "PROCESSING",
+  DONE = "DONE",
+  FAILED = "FAILED",
+}
+
+export enum KNOWLEDGE_DRAFT_FAILURE {
+  /** A file it can't read: a scanned PDF, an empty file, a recording with nothing said. */
+  UNSUPPORTED = "UNSUPPORTED",
+  /** The language model (or the transcription) is off or didn't answer, every retry included. */
+  UNAVAILABLE = "UNAVAILABLE",
+  FAILED = "FAILED",
+}
+
 // The item types the indexing worker handles today; websites come later
 export const INDEXABLE_ITEM_TYPES = [KNOWLEDGE_ITEM_TYPE.ARTICLE, KNOWLEDGE_ITEM_TYPE.DOCUMENT]
 

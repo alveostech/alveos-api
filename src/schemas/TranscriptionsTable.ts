@@ -13,6 +13,7 @@ import {
 export const transcriptionSourceEnum = pgEnum("TRANSCRIPTION_SOURCE", [
   TRANSCRIPTION_SOURCE.ASSISTANT_FILE,
   TRANSCRIPTION_SOURCE.ISSUE_ATTACHMENT,
+  TRANSCRIPTION_SOURCE.KNOWLEDGE_DOCUMENT,
 ])
 
 export const transcriptionStatusEnum = pgEnum("TRANSCRIPTION_STATUS", [

@@ -4,6 +4,8 @@ export enum TRANSCRIPTION_SOURCE {
   ASSISTANT_FILE = "ASSISTANT_FILE",
   /** A recording attached to an issue as a source (IssueAttachments). */
   ISSUE_ATTACHMENT = "ISSUE_ATTACHMENT",
+  /** A recording uploaded to the knowledge base as a document (KnowledgeItems). */
+  KNOWLEDGE_DOCUMENT = "KNOWLEDGE_DOCUMENT",
 }
 
 export enum TRANSCRIPTION_STATUS {

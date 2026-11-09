@@ -1,5 +1,5 @@
-import { and, asc, eq, getColumns, inArray, isNull, lte, or, sql } from "drizzle-orm"
-import { knowledgeChunksTable, knowledgeItemsTable, type KnowledgeItemSchema } from "$schemas"
+import { and, asc, eq, exists, getColumns, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm"
+import { knowledgeChunksTable, knowledgeItemsTable, type KnowledgeItemSchema, transcriptionsTable } from "$schemas"
 import { db, transaction } from "$utils/drizzle"
 import { INDEXABLE_ITEM_TYPES, KNOWLEDGE_DOCUMENT_STATUS, KNOWLEDGE_INDEX_STATUS } from "$types/knowledge"
 import { AI_USAGE_OPERATION } from "$types/aiUsage"
@@ -41,6 +41,14 @@ const claimItems = async(limit: number): Promise<ClaimedItem[]> => {
       inArray(table.type, INDEXABLE_ITEM_TYPES),
       // documents only once their upload is confirmed
       or(isNull(table.documentStatus), eq(table.documentStatus, KNOWLEDGE_DOCUMENT_STATUS.READY)),
+      // recordings only once their transcription is over (a deleted one can't be waited for)
+      or(
+        isNull(table.transcriptionId),
+        exists(db().select({ id: transcriptionsTable.id }).from(transcriptionsTable).where(and(
+          eq(transcriptionsTable.id, table.transcriptionId),
+          isNotNull(transcriptionsTable.finishedTimestamp),
+        ))),
+      ),
       or(isNull(table.nextIndexAttemptTimestamp), lte(table.nextIndexAttemptTimestamp, now)),
     ))
     .orderBy(asc(table.indexPriority), asc(table.updateTimestamp))
@@ -62,7 +70,7 @@ const claimItems = async(limit: number): Promise<ClaimedItem[]> => {
 const unchangedSinceClaim = (item: ClaimedItem) =>
   and(eq(table.id, item.id), sql`${table.updateTimestamp} = ${item.claimedVersion}::timestamptz`)
 
-const markIndexed = async(item: ClaimedItem, hash: string, chunks: typeof knowledgeChunksTable.$inferInsert[] | null) =>
+const markIndexed = async(item: ClaimedItem, hash: string | null, chunks: typeof knowledgeChunksTable.$inferInsert[] | null) =>
   transaction(async() => {
     // locks the row: an edit committing now waits, then finds the new chunks and marks the item PENDING again
     const [current] = await db().select({ id: table.id }).from(table).where(unchangedSinceClaim(item)).for("update")
@@ -117,6 +125,11 @@ const markFailed = async(item: ClaimedItem, error: unknown) => {
 export const indexItem = async(item: ClaimedItem) => {
   try {
     const text = await extractText(item)
+    // nothing to index (an image): no chunks, found by its title only
+    if (!text) {
+      await markIndexed(item, null, [])
+      return
+    }
     const hash = hashText(text, `${embeddingProvider.modelId}:${CHUNKING_VERSION}`)
     if (hash === item.indexedHash) {
       await markIndexed(item, hash, null)

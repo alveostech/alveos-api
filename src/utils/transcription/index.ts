@@ -73,5 +73,7 @@ export const sourceBucket = (source: TRANSCRIPTION_SOURCE) => {
       return S3("assistantFiles")
     case TRANSCRIPTION_SOURCE.ISSUE_ATTACHMENT:
       return S3("issueAttachments")
+    case TRANSCRIPTION_SOURCE.KNOWLEDGE_DOCUMENT:
+      return S3("knowledgeDocuments")
   }
 }
