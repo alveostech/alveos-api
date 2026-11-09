@@ -3166,6 +3166,45 @@ export class Api<
         format: "json",
         ...params,
       }),
+
+    /**
+     * @description Always answers the same, account or not, so it can't be used to find out who has one. The link opens the complete-account page, as an invite's does.
+     *
+     * @tags auth
+     * @name SignUp
+     * @summary Sign up: email a link to finish creating the account (name and password)
+     * @request POST:/auth/sign-up
+     */
+    signUp: (
+      data: {
+        /**
+         * @maxLength 255
+         * @pattern \S
+         */
+        name: string;
+        /**
+         * @format email
+         * @maxLength 255
+         */
+        email: string;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          message: string;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/auth/sign-up`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
   };
   organizations = {
     /**

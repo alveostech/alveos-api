@@ -77,8 +77,8 @@ export const logout = () => {
 export const uniqueEmail = (label: string) => `${label}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`
 
 /**
- * A fresh, completed account (password `PASSWORD`), in no organization. Inserted directly:
- * there's no signup route, accounts normally come from an invite.
+ * A fresh, completed account (password `PASSWORD`), in no organization. Inserted directly,
+ * faster than going through the sign-up email.
  */
 export const createAccount = async(label: string) => {
   const email = uniqueEmail(label)

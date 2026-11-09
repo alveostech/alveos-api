@@ -39,6 +39,20 @@ export default {
       cta: "Neues Passwort wählen",
       disclaimer: "Der Link läuft in 24 Stunden ab und funktioniert nur einmal. Falls du ihn nicht angefordert hast, ignoriere diese E-Mail: Dein Passwort bleibt unverändert.",
     },
+    signUp: {
+      subject: "Richte dein Alveos-Konto fertig ein",
+      heading: "Willkommen bei Alveos",
+      body: "Bestätige, dass das deine E-Mail-Adresse ist, und wähle dann deinen Namen und dein Passwort, um dein Konto fertig einzurichten.",
+      cta: "Konto fertig einrichten",
+      disclaimer: "Der Link läuft in 24 Stunden ab und funktioniert nur einmal. Falls du dich nicht bei Alveos registriert hast, kannst du diese E-Mail ignorieren.",
+    },
+    alreadyHaveAccount: {
+      subject: "Du hast bereits ein Alveos-Konto",
+      heading: "Du hast bereits ein Konto",
+      body: "Jemand hat versucht, sich mit dieser E-Mail-Adresse bei Alveos zu registrieren, aber dafür gibt es bereits ein Konto. Nichts wurde geändert: Melde dich mit deinem Passwort an.",
+      cta: "Anmelden",
+      forgotPassword: "Passwort vergessen? Wähle hier ein neues: {{link}}",
+    },
     passwordChanged: {
       subject: "Dein Alveos-Passwort wurde geändert",
       heading: "Dein Passwort wurde geändert",

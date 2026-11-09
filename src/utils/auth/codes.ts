@@ -10,6 +10,7 @@ const DAY_MS = 24 * 60 * 60 * 1000
 const CODE_EXPIRATION_MS: Record<CODE_TYPE, number> = {
   [CODE_TYPE.INVITE]: 7 * DAY_MS,
   [CODE_TYPE.RESET_PASSWORD]: DAY_MS,
+  [CODE_TYPE.SIGN_UP]: DAY_MS,
 }
 
 export enum INVALID_CODE_REASON {
@@ -37,9 +38,9 @@ export const createCode = async(userId: number, type: CODE_TYPE) => {
   return code
 }
 
-/** The code's row if it can still be used, or why it can't. */
-export const findValidCode = async(code: string, type: CODE_TYPE) => {
-  const [row] = await codesService.list({ where: { codeHash: hashCode(code), type }, limit: 1 })
+/** The code's row if it can still be used, or why it can't; `type` can be several (e.g. an invite or a sign-up). */
+export const findValidCode = async(code: string, type: CODE_TYPE | CODE_TYPE[]) => {
+  const [row] = await codesService.list({ where: { codeHash: hashCode(code), type: Array.isArray(type) ? { in: type } : type }, limit: 1 })
 
   if (!row) {
     return { valid: false as const, reason: INVALID_CODE_REASON.NOT_FOUND }

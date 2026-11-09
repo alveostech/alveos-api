@@ -38,6 +38,20 @@ const en = {
       cta: "Choose a new password",
       disclaimer: "The link expires in 24 hours and works once. If you didn’t ask for it, ignore this email: your password stays the same.",
     },
+    signUp: {
+      subject: "Finish creating your Alveos account",
+      heading: "Welcome to Alveos",
+      body: "Confirm this is your email, then choose your name and password to finish creating your account.",
+      cta: "Finish creating my account",
+      disclaimer: "The link expires in 24 hours and works once. If you didn’t sign up for Alveos, you can ignore this email.",
+    },
+    alreadyHaveAccount: {
+      subject: "You already have an Alveos account",
+      heading: "You already have an account",
+      body: "Someone tried to sign up for Alveos with this email, but it already has an account. Nothing changed: log in with your password.",
+      cta: "Log in",
+      forgotPassword: "Forgot your password? Choose a new one here: {{link}}",
+    },
     passwordChanged: {
       subject: "Your Alveos password was changed",
       heading: "Your password was changed",

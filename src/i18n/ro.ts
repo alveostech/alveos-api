@@ -39,6 +39,20 @@ export default {
       cta: "Alege o parolă nouă",
       disclaimer: "Linkul expiră în 24 de ore și funcționează o singură dată. Dacă nu l-ai cerut, ignoră acest email: parola ta rămâne aceeași.",
     },
+    signUp: {
+      subject: "Finalizează-ți contul Alveos",
+      heading: "Bine ai venit pe Alveos",
+      body: "Confirmă că acesta este emailul tău, apoi alege-ți numele și parola pentru a-ți finaliza contul.",
+      cta: "Finalizează-mi contul",
+      disclaimer: "Linkul expiră în 24 de ore și funcționează o singură dată. Dacă nu te-ai înregistrat pe Alveos, poți ignora acest email.",
+    },
+    alreadyHaveAccount: {
+      subject: "Ai deja un cont Alveos",
+      heading: "Ai deja un cont",
+      body: "Cineva a încercat să se înregistreze pe Alveos cu acest email, dar există deja un cont. Nu s-a schimbat nimic: conectează-te cu parola ta.",
+      cta: "Conectează-te",
+      forgotPassword: "Ți-ai uitat parola? Alege una nouă aici: {{link}}",
+    },
     passwordChanged: {
       subject: "Parola ta Alveos a fost schimbată",
       heading: "Parola a fost schimbată",

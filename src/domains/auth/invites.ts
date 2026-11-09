@@ -14,9 +14,9 @@ export const invalidCodeSchema = {
   additionalProperties: false,
 } as const
 
-/** The invited user behind an invite code, if the link can still be used. */
+/** The invited (or signed-up) user behind an invite or sign-up code, if the link can still be used. */
 export const findInvite = async(code: string) => {
-  const found = await findValidCode(code, CODE_TYPE.INVITE)
+  const found = await findValidCode(code, [CODE_TYPE.INVITE, CODE_TYPE.SIGN_UP])
   if (!found.valid) {
     return { reason: found.reason }
   }
