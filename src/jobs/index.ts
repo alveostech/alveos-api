@@ -1,4 +1,5 @@
 import { archivedProjectsJob } from "./archivedProjects"
+import { staleCreationDraftsJob } from "./staleCreationDrafts"
 import { startJobs } from "./boss"
 import { checklistRemindersJob } from "./checklistReminders"
 import { issueSourceReviewsQueue } from "./issueSourceReviews"
@@ -8,7 +9,7 @@ import { slaBreachesJob } from "./slaBreaches"
 import { transcriptionsQueue } from "./transcriptions"
 
 // Every scheduled job: one file each, exporting its logic (for the tests) and its `ScheduledJob`
-const JOBS = [checklistRemindersJob, archivedProjectsJob, slaBreachesJob, orphanTranscriptionsJob]
+const JOBS = [checklistRemindersJob, archivedProjectsJob, slaBreachesJob, orphanTranscriptionsJob, staleCreationDraftsJob]
 // Every queue of one-off jobs, sent with `enqueue`
 const QUEUES = [issueSourceReviewsQueue, transcriptionsQueue, knowledgeDocumentDraftsQueue]
 
