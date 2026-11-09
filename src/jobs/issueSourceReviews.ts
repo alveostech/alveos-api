@@ -1,4 +1,5 @@
-import { UnreadableSourceError, failureOf, reviewSource } from "$domains/issues/sources"
+import { failureOf, reviewSource } from "$domains/issues/sources"
+import { UnreadableFileError } from "$utils/fileForModel"
 import { ISSUE_SOURCE_FAILURE, ISSUE_SOURCE_STATUS } from "$types/issueSources"
 import { LlmUnavailableError } from "$utils/llm"
 import service from "$utils/service"
@@ -31,7 +32,7 @@ export const reviewIssueSource = async({ sourceId }: { sourceId: number }, { las
       // pg-boss tries again later
       throw error
     }
-    if (!(error instanceof UnreadableSourceError) && !(error instanceof LlmUnavailableError)) {
+    if (!(error instanceof UnreadableFileError) && !(error instanceof LlmUnavailableError)) {
       console.error(`Review of issue source ${sourceId} failed`, error)
     }
     const failure = error instanceof LlmUnavailableError ? ISSUE_SOURCE_FAILURE.UNAVAILABLE : failureOf(error)

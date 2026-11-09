@@ -5,24 +5,11 @@ import type { IssueSourceSchema } from "$schemas/IssueSourcesTable"
 import { AI_USAGE_OPERATION } from "$types/aiUsage"
 import { CUSTOM_FIELD_KIND, ISSUE_PRIORITY, ISSUE_STATUS_KIND } from "$types/issues"
 import { ISSUE_SOURCE_FAILURE, type SourceChange, type SourceReview } from "$types/issueSources"
-import { TRANSCRIPTION_PROVIDER, TRANSCRIPTION_STATUS } from "$types/transcriptions"
-import { PermanentIndexError, fileText, normalizeText } from "$utils/knowledgeIndex/extractText"
-import { type LlmImage, generateJson } from "$utils/llm"
+import { MAX_MODEL_TEXT_LENGTH, UnreadableFileError, readFileForModel } from "$utils/fileForModel"
+import { generateJson } from "$utils/llm"
 import service from "$utils/service"
-import { isRecording } from "$utils/transcription"
-import { formatTimestamp, transcriptText } from "$utils/transcription/speakers"
 
 const issueAttachmentsService = service("issueAttachments")
-const transcriptionsService = service("transcriptions")
-
-// ~40k tokens: enough for a long call transcript or a few dozen pages
-const MAX_SOURCE_LENGTH = 160_000
-
-/** What a source can be: the documents the knowledge base reads, as text, and screenshots or photos, as images. */
-export const SOURCE_DOCUMENT_MIME_TYPES = ["application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "text/plain", "text/markdown"]
-export const SOURCE_IMAGE_MIME_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp"]
-// the model refuses larger images
-export const MAX_SOURCE_IMAGE_SIZE = 5 * 1024 * 1024
 
 export const CHANGE_KINDS = ["note", "field", "checklistItem", "status", "assignee", "priority", "newIssue"] as const
 
@@ -92,9 +79,6 @@ Use only the ids listed in the prompt. Write in the language of the issue's conv
 /** A change before it's numbered: `Omit` applied to each kind of the union, so the kinds stay apart. */
 type UnnumberedChange = SourceChange extends infer Change ? Change extends SourceChange ? Omit<Change, "id"> : never : never
 
-/** Why a source's review can't be made, for good: retrying won't help. */
-export class UnreadableSourceError extends Error {}
-
 /** What a review of a recording says while its transcript is only placeholder lines (mock): nothing to propose. */
 const PLACEHOLDER_REVIEW: SourceReview = {
   summary: "Example transcript: real transcription isn't available yet, so this recording wasn't reviewed.",
@@ -102,53 +86,9 @@ const PLACEHOLDER_REVIEW: SourceReview = {
   changes: [],
 }
 
-type SourceFile = { s3Key: string, mimeType: string, fileName: string, durationSeconds: number | null, transcriptionId: number | null }
-
-/**
- * The source's file as the model reads it: its text, the image itself, or a recording's transcript
- * (never downloaded); `placeholder` for a mock transcript, which isn't sent to the model.
- */
-const readSource = async(attachment: SourceFile): Promise<{ text: string } | { image: LlmImage } | { placeholder: true }> => {
-  if (isRecording(attachment)) {
-    const transcription = attachment.transcriptionId ? await transcriptionsService.get(attachment.transcriptionId) : null
-    if (transcription?.status !== TRANSCRIPTION_STATUS.DONE) {
-      throw new UnreadableSourceError("The recording hasn't been transcribed")
-    }
-    if (transcription.provider === TRANSCRIPTION_PROVIDER.MOCK) {
-      return { placeholder: true }
-    }
-    const text = transcriptText(transcription)
-    if (!text) {
-      throw new UnreadableSourceError("Nothing is said in the recording")
-    }
-    return { text: `(a recording, ${formatTimestamp(attachment.durationSeconds ?? 0)} long: a line per \`[mm:ss] Speaker: text\`)\n\n${text}` }
-  }
-  const object = await attachmentsBucket.bucket.getObject(attachment.s3Key)
-  const bytes = await object.Body?.transformToByteArray()
-  if (!bytes || bytes.length === 0) {
-    throw new UnreadableSourceError("The file is empty")
-  }
-  if (SOURCE_IMAGE_MIME_TYPES.includes(attachment.mimeType)) {
-    if (bytes.length > MAX_SOURCE_IMAGE_SIZE) {
-      throw new UnreadableSourceError("The image is too large")
-    }
-    return { image: { mediaType: attachment.mimeType as LlmImage["mediaType"], data: Buffer.from(bytes).toString("base64") } }
-  }
-  let text: string
-  try {
-    text = normalizeText(await fileText(bytes, attachment.mimeType))
-  } catch (error) {
-    throw error instanceof PermanentIndexError ? new UnreadableSourceError(error.message) : error
-  }
-  if (!text) {
-    throw new UnreadableSourceError("The file has no text")
-  }
-  return { text }
-}
-
 /**
  * What the language model makes of a source: a summary, quotes and the changes it proposes, checked
- * against what the issue can take now. Throws `UnreadableSourceError` for a file it can never read and
+ * against what the issue can take now. Throws `UnreadableFileError` for a file it can never read and
  * `LlmUnavailableError` when the model doesn't answer (worth retrying); `null` when the issue is gone.
  */
 export const reviewSource = async(source: Pick<IssueSourceSchema, "issueId" | "attachmentId" | "uploaderId">, departmentId: number): Promise<SourceReview | null> => {
@@ -161,7 +101,7 @@ export const reviewSource = async(source: Pick<IssueSourceSchema, "issueId" | "a
   if (!brief || options.error || !attachment) {
     return null
   }
-  const read = await readSource(attachment)
+  const read = await readFileForModel(attachment, attachmentsBucket.bucket)
   if ("placeholder" in read) {
     return PLACEHOLDER_REVIEW
   }
@@ -180,7 +120,7 @@ export const reviewSource = async(source: Pick<IssueSourceSchema, "issueId" | "a
       return `- ${field.id}: ${field.name} (${field.kind}${choices}), now: ${field.value ?? "empty"}`
     }).join("\n") || "(none)"}`,
     "text" in read
-      ? `# The source: ${attachment.fileName}\n\n${read.text.slice(0, MAX_SOURCE_LENGTH)}`
+      ? `# The source: ${attachment.fileName}\n\n${read.text.slice(0, MAX_MODEL_TEXT_LENGTH)}`
       : `# The source: ${attachment.fileName}\n\nThe image above.`,
   ].join("\n\n")
 
@@ -257,4 +197,4 @@ export const reviewSource = async(source: Pick<IssueSourceSchema, "issueId" | "a
 
 /** Why a failed review failed, for the app: a file it can't read, the model off, or anything else. */
 export const failureOf = (error: unknown) =>
-  error instanceof UnreadableSourceError ? ISSUE_SOURCE_FAILURE.UNSUPPORTED : ISSUE_SOURCE_FAILURE.FAILED
+  error instanceof UnreadableFileError ? ISSUE_SOURCE_FAILURE.UNSUPPORTED : ISSUE_SOURCE_FAILURE.FAILED

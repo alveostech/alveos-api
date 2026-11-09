@@ -1,5 +1,5 @@
 import { findIssueInDepartment, issueHandlerSchema } from "./issues"
-import { MAX_SOURCE_IMAGE_SIZE, SOURCE_DOCUMENT_MIME_TYPES, SOURCE_IMAGE_MIME_TYPES } from "./sources"
+import { MAX_MODEL_IMAGE_SIZE, MODEL_DOCUMENT_MIME_TYPES, MODEL_IMAGE_MIME_TYPES } from "$utils/fileForModel"
 import { SOURCE_SECURITY, findSourceView, issueSourceSchema } from "./sourceViews"
 import { queueSourceReview } from "./sourceRecordings"
 import { messageSchema } from "$domains/issueStatuses/statuses"
@@ -66,13 +66,13 @@ export const createIssueSource = async({ uploaderId, departmentId, issueId, atta
   if (!attachment) {
     return fail(404, `Attachment ${attachmentId} not found`)
   }
-  const image = SOURCE_IMAGE_MIME_TYPES.includes(attachment.mimeType)
+  const image = MODEL_IMAGE_MIME_TYPES.includes(attachment.mimeType)
   const recording = isRecording(attachment)
-  if (!image && !recording && !SOURCE_DOCUMENT_MIME_TYPES.includes(attachment.mimeType)) {
+  if (!image && !recording && !MODEL_DOCUMENT_MIME_TYPES.includes(attachment.mimeType)) {
     return fail(400, "Only documents (PDF, Word, text, Markdown), images and recordings can be sources")
   }
-  if (image && attachment.size > MAX_SOURCE_IMAGE_SIZE) {
-    return fail(400, `Images can be at most ${MAX_SOURCE_IMAGE_SIZE / 1024 / 1024} MB`)
+  if (image && attachment.size > MAX_MODEL_IMAGE_SIZE) {
+    return fail(400, `Images can be at most ${MAX_MODEL_IMAGE_SIZE / 1024 / 1024} MB`)
   }
   const [existing] = await issueSourcesService.list({ where: { attachmentId }, limit: 1 })
   if (existing) {
