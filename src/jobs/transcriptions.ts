@@ -1,4 +1,5 @@
 import { assistantFileTranscribed } from "$domains/assistant/files"
+import { creationDraftFileTranscribed } from "$domains/creationDrafts/files"
 import { issueAttachmentTranscribed } from "$domains/issues/sourceRecordings"
 import { knowledgeDocumentTranscribed } from "$domains/knowledge/documentDrafts"
 import type { TranscriptionSchema } from "$schemas/TranscriptionsTable"
@@ -24,6 +25,7 @@ const OWNERS: Record<TRANSCRIPTION_SOURCE, (transcription: TranscriptionSchema) 
   [TRANSCRIPTION_SOURCE.ASSISTANT_FILE]: assistantFileTranscribed,
   [TRANSCRIPTION_SOURCE.ISSUE_ATTACHMENT]: issueAttachmentTranscribed,
   [TRANSCRIPTION_SOURCE.KNOWLEDGE_DOCUMENT]: knowledgeDocumentTranscribed,
+  [TRANSCRIPTION_SOURCE.CREATION_DRAFT_FILE]: creationDraftFileTranscribed,
 }
 
 /** Saves the transcription as over, then (once, since a retry finds it over) `afterSave`, the provider's cleanup and the owner. */
@@ -79,7 +81,7 @@ export const runTranscription = async({ transcriptionId }: { transcriptionId: nu
         const { language, durationSeconds, lines } = check.result
         const speakers = await suggestSpeakers(transcription, lines)
         await finish(transcription, provider, { status: TRANSCRIPTION_STATUS.DONE, language, durationSeconds, lines, speakers }, () => recordAiUsage(
-          { organizationId: transcription.organizationId, userId: transcription.uploaderId, operation: AI_USAGE_OPERATION.TRANSCRIPTION },
+          { organizationId: transcription.organizationId, creationDraftId: transcription.creationDraftId, userId: transcription.uploaderId, operation: AI_USAGE_OPERATION.TRANSCRIPTION },
           { modelId: provider.modelId, inputTokens: 0, audioSeconds: durationSeconds },
         ))
         return null
@@ -118,7 +120,9 @@ export const transcriptionsQueue: QueueJob<{ transcriptionId: number }> = {
  * `durationSeconds` is the one measured in the browser. The owner links it, then `queueTranscription`.
  */
 export const createTranscription = async(input: {
-  organizationId: number
+  /** null for a recording of an organization being created, with its `creationDraftId` */
+  organizationId: number | null
+  creationDraftId?: number
   uploaderId: number | null
   source: TRANSCRIPTION_SOURCE
   s3Key: string

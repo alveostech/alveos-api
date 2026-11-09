@@ -1,4 +1,5 @@
 import { index, integer, pgEnum, pgTable, serial, timestamp, varchar } from "drizzle-orm/pg-core"
+import { creationDraftsTable } from "./CreationDraftsTable"
 import { organizationsTable } from "./OrganizationsTable"
 import { usersTable } from "./UsersTable"
 import { AI_USAGE_OPERATION } from "$types/aiUsage"
@@ -13,12 +14,16 @@ export const aiUsageOperationEnum = pgEnum("AI_USAGE_OPERATION", [
   AI_USAGE_OPERATION.REPLY_DRAFT,
   AI_USAGE_OPERATION.ARTICLE_DRAFT,
   AI_USAGE_OPERATION.TRANSCRIPTION,
+  AI_USAGE_OPERATION.CREATION_DRAFT,
 ])
 
 // One row per call to an AI model: what an organization (and who in it) used, for cost and future AI credits
 export const aiUsageTable = pgTable("AiUsage", {
   id: serial().primaryKey(),
-  organizationId: integer().notNull().references(() => organizationsTable.id, { onDelete: "cascade" }),
+  // null while an organization is being created (creationDraftId): moved to it once it's confirmed
+  organizationId: integer().references(() => organizationsTable.id, { onDelete: "cascade" }),
+  // the creation draft the call was made for, if any
+  creationDraftId: integer().references(() => creationDraftsTable.id, { onDelete: "set null" }),
   // null for background work (indexing), or once the account is deleted
   userId: integer().references(() => usersTable.id, { onDelete: "set null" }),
   operation: aiUsageOperationEnum().notNull(),

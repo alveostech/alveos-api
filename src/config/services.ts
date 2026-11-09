@@ -155,6 +155,16 @@ const serviceConfigs = {
     pk: (id: number) => ({ id }),
     defaultOrder: ["creationTimestamp", "id"],
   }),
+  creationDrafts: CrudMixin({
+    target: "creationDraftsTable",
+    pk: (id: number) => ({ id }),
+    defaultOrder: ["-creationTimestamp", "-id"],
+  }),
+  creationDraftFiles: CrudMixin({
+    target: "creationDraftFilesTable",
+    pk: (id: number) => ({ id }),
+    defaultOrder: ["creationTimestamp", "id"],
+  }),
   staffAuditLog: CrudMixin({
     target: "staffAuditLogTable",
     pk: (id: number) => ({ id }),

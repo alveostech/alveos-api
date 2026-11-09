@@ -6,6 +6,8 @@ export enum TRANSCRIPTION_SOURCE {
   ISSUE_ATTACHMENT = "ISSUE_ATTACHMENT",
   /** A recording uploaded to the knowledge base as a document (KnowledgeItems). */
   KNOWLEDGE_DOCUMENT = "KNOWLEDGE_DOCUMENT",
+  /** A recording shared to create an organization or a project (CreationDraftFiles). */
+  CREATION_DRAFT_FILE = "CREATION_DRAFT_FILE",
 }
 
 export enum TRANSCRIPTION_STATUS {

@@ -507,6 +507,36 @@ const relations = defineRelations(schemas, r => ({
       to: r.organizationsTable.id,
     }),
   },
+  creationDraftsTable: {
+    creator: r.one.usersTable({
+      from: r.creationDraftsTable.creatorId,
+      to: r.usersTable.id,
+      optional: false,
+    }),
+    organization: r.one.organizationsTable({
+      from: r.creationDraftsTable.organizationId,
+      to: r.organizationsTable.id,
+    }),
+    department: r.one.departmentsTable({
+      from: r.creationDraftsTable.departmentId,
+      to: r.departmentsTable.id,
+    }),
+    files: r.many.creationDraftFilesTable({
+      from: r.creationDraftsTable.id,
+      to: r.creationDraftFilesTable.draftId,
+    }),
+  },
+  creationDraftFilesTable: {
+    draft: r.one.creationDraftsTable({
+      from: r.creationDraftFilesTable.draftId,
+      to: r.creationDraftsTable.id,
+      optional: false,
+    }),
+    transcription: r.one.transcriptionsTable({
+      from: r.creationDraftFilesTable.transcriptionId,
+      to: r.transcriptionsTable.id,
+    }),
+  },
 }))
 
 export default relations

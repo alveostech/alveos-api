@@ -18,4 +18,6 @@ export enum AI_USAGE_OPERATION {
   ARTICLE_DRAFT = "ARTICLE_DRAFT",
   // a recording transcribed (metered in audioSeconds), and the language model naming its speakers (in tokens)
   TRANSCRIPTION = "TRANSCRIPTION",
+  // creating an organization or a project from files: the conversation, and the summary article written on confirm
+  CREATION_DRAFT = "CREATION_DRAFT",
 }

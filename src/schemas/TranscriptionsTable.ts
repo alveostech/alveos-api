@@ -1,4 +1,5 @@
 import { index, integer, jsonb, pgEnum, pgTable, serial, timestamp, varchar } from "drizzle-orm/pg-core"
+import { creationDraftsTable } from "./CreationDraftsTable"
 import { organizationsTable } from "./OrganizationsTable"
 import { usersTable } from "./UsersTable"
 import {
@@ -14,6 +15,7 @@ export const transcriptionSourceEnum = pgEnum("TRANSCRIPTION_SOURCE", [
   TRANSCRIPTION_SOURCE.ASSISTANT_FILE,
   TRANSCRIPTION_SOURCE.ISSUE_ATTACHMENT,
   TRANSCRIPTION_SOURCE.KNOWLEDGE_DOCUMENT,
+  TRANSCRIPTION_SOURCE.CREATION_DRAFT_FILE,
 ])
 
 export const transcriptionStatusEnum = pgEnum("TRANSCRIPTION_STATUS", [
@@ -38,8 +40,9 @@ export const transcriptionProviderEnum = pgEnum("TRANSCRIPTION_PROVIDER", [
 // attachment): its media is the object at s3Key in the source's bucket. Owners delete it with themselves
 export const transcriptionsTable = pgTable("Transcriptions", {
   id: serial().primaryKey(),
-  // whose usage it is
-  organizationId: integer().notNull().references(() => organizationsTable.id, { onDelete: "cascade" }),
+  // whose usage it is; null for a recording of an organization being created (creationDraftId), until it's confirmed
+  organizationId: integer().references(() => organizationsTable.id, { onDelete: "cascade" }),
+  creationDraftId: integer().references(() => creationDraftsTable.id, { onDelete: "cascade" }),
   // null for no one in particular, or once the account is deleted
   uploaderId: integer().references(() => usersTable.id, { onDelete: "set null" }),
   source: transcriptionSourceEnum().notNull(),

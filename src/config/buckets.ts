@@ -20,6 +20,13 @@ const bucketConfigs = {
     key: (organizationId: number, uploaderId: number, fileId: string) => `${organizationId}/${uploaderId}/${fileId}`,
     prefix: "files",
   },
+  creationDraftFiles: {
+    // with Alvy's files: same kind of short-lived uploads for the model to read
+    bucketName: env.ASSISTANT_FILES_BUCKET_NAME,
+    // fileId is a fresh UUID per upload; the resolved key is stored in CreationDraftFiles.s3Key
+    key: (draftId: number, fileId: string) => `${draftId}/${fileId}`,
+    prefix: "drafts",
+  },
 } satisfies Record<string, BucketConfigEntry>
 
 export default bucketConfigs

@@ -3,7 +3,9 @@ import type { AI_USAGE_OPERATION } from "$types/aiUsage"
 import { drizzle } from "$utils/drizzle/instance"
 
 export type AiUsageContext = {
-  organizationId: number
+  /** null while an organization is being created: then `creationDraftId` says for which draft */
+  organizationId: number | null
+  creationDraftId?: number | null
   /** null for background work */
   userId: number | null
   operation: AI_USAGE_OPERATION

@@ -69,7 +69,7 @@ const MODEL_SCHEMA = {
  * and names, falling back to quotes when it's off or doesn't answer (never failing the transcription).
  * A mock transcript says nothing, so it gets quotes without asking the model.
  */
-export const suggestSpeakers = async(transcription: Pick<TranscriptionSchema, "organizationId" | "uploaderId" | "provider">, lines: TranscriptLine[]) => {
+export const suggestSpeakers = async(transcription: Pick<TranscriptionSchema, "organizationId" | "creationDraftId" | "uploaderId" | "provider">, lines: TranscriptLine[]) => {
   const fallback = quotedSpeakers(lines)
   if (transcription.provider === TRANSCRIPTION_PROVIDER.MOCK || fallback.length === 0) {
     return fallback
@@ -80,7 +80,7 @@ export const suggestSpeakers = async(transcription: Pick<TranscriptionSchema, "o
     const answer = await generateJson<{ speakers: { label: string, hint: string, suggestedName: string | null }[] }>({
       system: SYSTEM_PROMPT,
       prompt: `# Transcript\n\n${transcript}\n\n# Speakers to describe\n${fallback.map(({ label }) => `- ${label}`).join("\n")}`,
-      usage: { organizationId: transcription.organizationId, userId: transcription.uploaderId, operation: AI_USAGE_OPERATION.TRANSCRIPTION },
+      usage: { organizationId: transcription.organizationId, creationDraftId: transcription.creationDraftId, userId: transcription.uploaderId, operation: AI_USAGE_OPERATION.TRANSCRIPTION },
       maxTokens: 2000,
     }, MODEL_SCHEMA)
     // only the labels on the lines, each once; a speaker the model skipped keeps its quote
