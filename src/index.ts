@@ -33,6 +33,7 @@ import registerKnowledgeDomain from "$domains/knowledge/router"
 import registerOauthDomain from "$domains/oauth/router"
 import registerAssistantDomain from "$domains/assistant/router"
 import registerStaffDomain from "$domains/staff/router"
+import registerCreationDraftsDomain from "$domains/creationDrafts/router"
 
 import env from "$env"
 import service from "$utils/service"
@@ -159,6 +160,7 @@ void (async() => {
   registerOauthDomain(server)
   registerAssistantDomain(server)
   registerStaffDomain(server)
+  registerCreationDraftsDomain(server)
 
   if (env.ENVIRONMENT === "local") {
     registerInternalDomain(server)
