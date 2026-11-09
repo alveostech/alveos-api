@@ -3,6 +3,7 @@ import assert from "node:assert"
 import client from "$sdk/client"
 // first, as the server loads them: the knowledge documents and the transcriptions job import each other
 import "$jobs/transcriptions"
+import { readOrganizationProposal, readProjectProposal } from "$domains/creationDrafts/proposals"
 import { draftFilesToKnowledge } from "$domains/creationDrafts/toKnowledge"
 import { postgresInstance } from "$utils/drizzle/instance"
 import service from "$utils/service"
@@ -97,6 +98,20 @@ void describe("creation drafts", () => {
     await signUpSomeone("draft-messages-other")
     assert.strictEqual((await client.creationDrafts.sendCreationDraftMessageStream({ draftId: draft.id, text: "Hi", fileIds: [] })).status, 404)
     await loginAs(owner.email)
+  })
+
+  void it("the model's proposal: a field left out keeps its value, a wrong one is dropped", () => {
+    const current = { ...EMPTY_ORGANIZATION, name: "Acme", departments: [{ name: "Sales", description: "" }] }
+    // what broke it: only some of the fields
+    assert.deepStrictEqual(readOrganizationProposal({ name: "Acme Rockets" }, current), { ...current, name: "Acme Rockets" })
+    assert.deepStrictEqual(readOrganizationProposal({ people: [{ name: "Ivy", email: 3, role: "BOSS" }, "nobody"] }, null), {
+      ...EMPTY_ORGANIZATION,
+      people: [{ name: "Ivy", email: null, role: "MEMBER", departments: [] }],
+    })
+    assert.strictEqual(readOrganizationProposal("not an object", current), null)
+    assert.deepStrictEqual(readProjectProposal({ leadDepartmentId: "7", members: [{ userId: 4 }, { userId: "x" }] }, null), {
+      name: null, description: "", leadDepartmentId: null, startDate: null, endDate: null, members: [{ userId: 4, role: "MEMBER" }],
+    })
   })
 
   void it("an edited proposal is made consistent", async() => {

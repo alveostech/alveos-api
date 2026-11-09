@@ -20,6 +20,67 @@ const distinct = <T>(items: T[], keyOf: (item: T) => string) => {
   })
 }
 
+// The model's tool input follows the schema only loosely: a field can be missing (it sent only what changed) or of
+// another type. These read it as unknown: a missing field keeps the current proposal's value, a wrong one is dropped.
+
+type Loose = Record<string, unknown>
+
+const isObject = (value: unknown): value is Loose => typeof value === "object" && value !== null && !Array.isArray(value)
+const text = (value: unknown, fallback = "") => (typeof value === "string" ? value : fallback)
+const textOrNull = (value: unknown) => (typeof value === "string" && value.trim() ? value : null)
+const texts = (value: unknown) => (Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [])
+const objects = (value: unknown) => (Array.isArray(value) ? value.filter(isObject) : [])
+const role = (value: unknown) => (value === "ADMIN" ? "ADMIN" as const : "MEMBER" as const)
+const date = (value: unknown) => (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null)
+/** The input's value when it has the field, the current one otherwise. */
+const field = <T>(input: Loose, name: string, read: (value: unknown) => T, current: T) => (name in input ? read(input[name]) : current)
+
+/** An organization proposal from the model's tool input, over `current`; null when it isn't an object at all. */
+export const readOrganizationProposal = (input: unknown, current: OrganizationProposal | null): OrganizationProposal | null => {
+  if (!isObject(input)) {
+    return null
+  }
+  return {
+    name: field(input, "name", textOrNull, current?.name ?? null),
+    description: field(input, "description", value => text(value), current?.description ?? ""),
+    departments: field(input, "departments", value => objects(value).map(department => ({
+      name: text(department.name),
+      description: text(department.description),
+    })), current?.departments ?? []),
+    people: field(input, "people", value => objects(value).map(person => ({
+      name: text(person.name),
+      email: textOrNull(person.email),
+      role: role(person.role),
+      departments: texts(person.departments),
+    })), current?.people ?? []),
+    projects: field(input, "projects", value => objects(value).map(project => ({
+      name: text(project.name),
+      description: text(project.description),
+      leadDepartment: textOrNull(project.leadDepartment),
+      startDate: date(project.startDate),
+      endDate: date(project.endDate),
+      members: texts(project.members),
+    })), current?.projects ?? []),
+  }
+}
+
+/** A project proposal from the model's tool input, over `current`; null when it isn't an object at all. */
+export const readProjectProposal = (input: unknown, current: ProjectProposal | null): ProjectProposal | null => {
+  if (!isObject(input)) {
+    return null
+  }
+  return {
+    name: field(input, "name", textOrNull, current?.name ?? null),
+    description: field(input, "description", value => text(value), current?.description ?? ""),
+    leadDepartmentId: field(input, "leadDepartmentId", value => (typeof value === "number" ? value : null), current?.leadDepartmentId ?? null),
+    startDate: field(input, "startDate", date, current?.startDate ?? null),
+    endDate: field(input, "endDate", date, current?.endDate ?? null),
+    members: field(input, "members", value => objects(value).flatMap(member => (
+      typeof member.userId === "number" ? [{ userId: member.userId, role: role(member.role) }] : []
+    )), current?.members ?? []),
+  }
+}
+
 /** Ends before it starts: the end is dropped, as createProject would refuse it. */
 const datesInOrder = <T extends { startDate: string | null, endDate: string | null }>(item: T): T =>
   item.startDate && item.endDate && item.endDate < item.startDate ? { ...item, endDate: null } : item

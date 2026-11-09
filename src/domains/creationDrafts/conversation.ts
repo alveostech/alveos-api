@@ -1,6 +1,6 @@
 import { MAX_DRAFT_MESSAGES, findDraft, missingFields, toCreationDraft } from "./drafts"
 import { draftFilesForModel } from "./files"
-import { normalizeOrganizationProposal, normalizeProjectProposal } from "./proposals"
+import { normalizeOrganizationProposal, normalizeProjectProposal, readOrganizationProposal, readProjectProposal } from "./proposals"
 import { ORGANIZATION_SYSTEM_PROMPT, PROJECT_SYSTEM_PROMPT, conversationText, systemPrompt } from "./prompts"
 import { ORGANIZATION_PROPOSAL_SCHEMA, PROJECT_PROPOSAL_SCHEMA } from "./schema"
 import type { CreationDraftSchema } from "$schemas/CreationDraftsTable"
@@ -75,20 +75,32 @@ const organizationContext = async(organizationId: number) => {
   return `# The organization's departments\n${departments.map(({ id, name }) => `- id ${id}: ${name}`).join("\n") || "(none)"}\n\n# The organization's people\n${people.join("\n") || "(none)"}`
 }
 
-/** The proposal tool: each call replaces the proposal (made consistent first), saved at once and streamed. */
+/**
+ * The proposal tool: each call updates the proposal (a field left out keeps its value), made consistent,
+ * saved at once and streamed. An input that isn't an object goes back to the model as an error, to call again.
+ */
 const proposalTool = (draft: CreationDraftSchema, listeners: DraftMessageListeners): LlmTool => {
   const organization = draft.kind === CREATION_DRAFT_KIND.ORGANIZATION
+  // the proposal as the last call left it: a later call in the same answer builds on it
+  let current = draft.proposal
   return {
     definition: {
       name: "update_proposal",
-      description: `Replace the whole proposal of the ${organization ? "organization" : "project"} being created with what you know now.`,
+      description: `Update the proposal of the ${organization ? "organization" : "project"} being created with what you know now. Fields left out keep their value; a list replaces the whole list.`,
       // as written: the SDK's type wants mutable arrays
       input_schema: (organization ? ORGANIZATION_PROPOSAL_SCHEMA : PROJECT_PROPOSAL_SCHEMA) as unknown as LlmTool["definition"]["input_schema"],
     },
     run: async input => {
+      const read = organization
+        ? readOrganizationProposal(input, current as OrganizationProposal | null)
+        : readProjectProposal(input, current as ProjectProposal | null)
+      if (!read) {
+        return { content: "The proposal must be an object with the schema's fields. Call update_proposal again.", isError: true }
+      }
       const proposal: CreationDraftProposal = organization
-        ? normalizeOrganizationProposal(input as OrganizationProposal)
-        : await normalizeProjectProposal(input as ProjectProposal, draft.organizationId ?? 0)
+        ? normalizeOrganizationProposal(read as OrganizationProposal)
+        : await normalizeProjectProposal(read as ProjectProposal, draft.organizationId ?? 0)
+      current = proposal
       await creationDraftsService.update(draft.id, { proposal })
       const missing = missingFields({ kind: draft.kind, proposal })
       listeners.onProposal({

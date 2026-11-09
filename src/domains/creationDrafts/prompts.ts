@@ -6,7 +6,7 @@ const LANGUAGES: Record<Locale, string> = { en: "English", it: "Italian", de: "G
 const COMMON_RULES = `
 How you work:
 - Read every file. Take from them only what they say: never invent names, emails, dates or people. When a file can't be read, say so.
-- Every time you learn something new (from the files or from the person), call update_proposal with the WHOLE proposal (everything kept, plus what changed). Then answer.
+- Every time you learn something new (from the files or from the person), call update_proposal. Fields you leave out keep their value; a list you send replaces the whole list, so send every item of it. Then answer.
 - The person also edits the proposal in the app: the "Current proposal" is the truth, start from it.
 - Ask only for what's still missing and required, at most two questions at a time, and say what you understood in a few lines. Don't ask for anything optional the person hasn't brought up.
 - Never say it's created: the person creates it in the app, with the "Create" button, once nothing required is missing.
