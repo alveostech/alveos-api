@@ -2332,6 +2332,7 @@ export interface OrganizationProposalSchema {
     name: string;
     /** @maxLength 5000 */
     description: string;
+    completed: boolean;
     /** @maxLength 255 */
     leadDepartment: string | null;
     /** @pattern ^\d{4}-\d{2}-\d{2}$ */
@@ -2439,6 +2440,7 @@ export interface CreationDraftSchema {
       name: string;
       /** @maxLength 5000 */
       description: string;
+      completed: boolean;
       /** @maxLength 255 */
       leadDepartment: string | null;
       /** @pattern ^\d{4}-\d{2}-\d{2}$ */
@@ -14831,6 +14833,7 @@ export class Api<
               name: string;
               /** @maxLength 5000 */
               description: string;
+              completed: boolean;
               /** @maxLength 255 */
               leadDepartment: string | null;
               /** @pattern ^\d{4}-\d{2}-\d{2}$ */
@@ -14963,6 +14966,7 @@ export class Api<
               name: string;
               /** @maxLength 5000 */
               description: string;
+              completed: boolean;
               /** @maxLength 255 */
               leadDepartment: string | null;
               /** @pattern ^\d{4}-\d{2}-\d{2}$ */
@@ -15095,6 +15099,7 @@ export class Api<
               name: string;
               /** @maxLength 5000 */
               description: string;
+              completed: boolean;
               /** @maxLength 255 */
               leadDepartment: string | null;
               /** @pattern ^\d{4}-\d{2}-\d{2}$ */
@@ -15421,6 +15426,7 @@ export class Api<
             name: string;
             /** @maxLength 5000 */
             description: string;
+            completed: boolean;
             /** @maxLength 255 */
             leadDepartment: string | null;
             /** @pattern ^\d{4}-\d{2}-\d{2}$ */
@@ -15489,6 +15495,7 @@ export class Api<
               name: string;
               /** @maxLength 5000 */
               description: string;
+              completed: boolean;
               /** @maxLength 255 */
               leadDepartment: string | null;
               /** @pattern ^\d{4}-\d{2}-\d{2}$ */
@@ -15605,6 +15612,7 @@ export class Api<
             name: string;
             /** @maxLength 5000 */
             description: string;
+            completed: boolean;
             /** @maxLength 255 */
             leadDepartment: string | null;
             /** @pattern ^\d{4}-\d{2}-\d{2}$ */
@@ -15833,6 +15841,7 @@ export class Api<
               name: string;
               /** @maxLength 5000 */
               description: string;
+              completed: boolean;
               /** @maxLength 255 */
               leadDepartment: string | null;
               /** @pattern ^\d{4}-\d{2}-\d{2}$ */

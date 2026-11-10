@@ -128,7 +128,7 @@ void describe("creation drafts", () => {
           { name: "Ann again", email: "ann@acme.test", role: "MEMBER", departments: [] },
           { name: "Bob", email: "not an email", role: "MEMBER", departments: [] },
         ],
-        projects: [{ name: "Launch", description: "", leadDepartment: "Marketing", startDate: "2026-12-01", endDate: "2026-11-01", members: ["ann@acme.test", "who@acme.test"] }],
+        projects: [{ name: "Launch", description: "", completed: false, leadDepartment: "Marketing", startDate: "2026-12-01", endDate: "2026-11-01", members: ["ann@acme.test", "who@acme.test"] }],
       },
     })
     assert.strictEqual(status, 200)
@@ -140,7 +140,7 @@ void describe("creation drafts", () => {
       { email: "ann@acme.test", departments: ["Sales"] },
       { email: null, departments: [] },
     ])
-    assert.deepStrictEqual(proposal.projects[0], { name: "Launch", description: "", leadDepartment: null, startDate: "2026-12-01", endDate: null, members: ["ann@acme.test"] })
+    assert.deepStrictEqual(proposal.projects[0], { name: "Launch", description: "", completed: false, leadDepartment: null, startDate: "2026-12-01", endDate: null, members: ["ann@acme.test"] })
     assert.deepStrictEqual(data.missing, [])
 
     // the proposal of the other kind is refused
@@ -171,8 +171,9 @@ void describe("creation drafts", () => {
           { name: "Nat", email: notTicked, role: "MEMBER", departments: ["Support"] },
         ],
         projects: [
-          { name: "Launch", description: "First rocket", leadDepartment: "Sales", startDate: null, endDate: null, members: [invited, notTicked] },
-          { name: "Leaderless", description: "", leadDepartment: null, startDate: null, endDate: null, members: [] },
+          { name: "Launch", description: "First rocket", completed: false, leadDepartment: "Sales", startDate: null, endDate: null, members: [invited, notTicked] },
+          { name: "Prototype", description: "Done last year", completed: true, leadDepartment: "Support", startDate: "2025-01-01", endDate: "2025-12-31", members: [] },
+          { name: "Leaderless", description: "", completed: false, leadDepartment: null, startDate: null, endDate: null, members: [] },
         ],
       },
     })
@@ -180,7 +181,7 @@ void describe("creation drafts", () => {
     const { organizationId } = confirmed.data
     createdOrganizations.push(organizationId)
     assert.deepStrictEqual(confirmed.data.invites, [{ email: invited, status: "INVITED" }])
-    assert.strictEqual(confirmed.data.projects, 1)
+    assert.strictEqual(confirmed.data.projects, 2)
     assert.strictEqual(confirmed.data.summaryArticleId, null)
 
     const me = await client.auth.me({})
@@ -192,7 +193,8 @@ void describe("creation drafts", () => {
     const departments = await client.departments.listOrganizationDepartments({ handler })
     assert.deepStrictEqual(departments.data.items.map(({ name }) => name).sort(), ["Sales", "Support"])
     const projects = await client.projects.listOrganizationProjects({ handler })
-    assert.deepStrictEqual(projects.data.items.map(({ name }) => name), ["Launch"])
+    // a finished one is kept as history: COMPLETED, not archived (archived projects are deleted after a while)
+    assert.deepStrictEqual(projects.data.items.map(({ name, status }) => [name, status]).sort(), [["Launch", "ACTIVE"], ["Prototype", "COMPLETED"]])
 
     const twice = await client.creationDrafts.confirmOrganizationDraft({ draftId: draft.id, proposal: { ...EMPTY_ORGANIZATION, name: "Acme" }, invite: [] })
     assert.strictEqual(twice.status, 409)

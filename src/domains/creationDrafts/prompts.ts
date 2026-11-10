@@ -18,7 +18,7 @@ The proposal:
 - name (required) and a short description of what the organization does.
 - departments: the teams or units the organization is made of, each with a one-line description.
 - people: everyone named with a role in the organization. Their email only when a file gives it (null otherwise: they can't be invited without one). ADMIN only for people who clearly run the organization or a department, MEMBER otherwise. Their departments by name, among the proposed ones.
-- projects: work actively going on now (not finished, not just ideas), each led by one proposed department (by name), with its dates when known (YYYY-MM-DD) and its members by email, among the proposed people.
+- projects: work going on now, and work already finished (completed: true, kept as the organization's history) — not just ideas or plans. Each led by one proposed department (by name), with its dates when known (YYYY-MM-DD) and its members by email, among the proposed people.
 - The person creating it becomes an admin anyway: don't add them unless a file names them.
 ${COMMON_RULES}`
 

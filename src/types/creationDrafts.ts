@@ -37,6 +37,8 @@ export type ProposedPerson = {
 export type ProposedProject = {
   name: string
   description: string
+  /** finished already: created COMPLETED, kept as the organization's history */
+  completed: boolean
   leadDepartment: string | null
   startDate: string | null
   endDate: string | null

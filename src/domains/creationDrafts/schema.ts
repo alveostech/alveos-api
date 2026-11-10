@@ -50,12 +50,14 @@ export const ORGANIZATION_PROPOSAL_SCHEMA = {
         properties: {
           name: { type: "string", maxLength: 255 },
           description: { type: "string", maxLength: 5000 },
+          // finished already: created COMPLETED
+          completed: { type: "boolean" },
           leadDepartment: { type: ["string", "null"], maxLength: 255 },
           startDate: DATE,
           endDate: DATE,
           members: { type: "array", items: { type: "string", maxLength: 255 } },
         },
-        required: ["name", "description", "leadDepartment", "startDate", "endDate", "members"],
+        required: ["name", "description", "completed", "leadDepartment", "startDate", "endDate", "members"],
         additionalProperties: false,
       },
     },
