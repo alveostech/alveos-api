@@ -1,16 +1,10 @@
-import { type Column, type SQL, and, count, desc, eq, getColumnTable, getTableName, gte, isNull, lt, sql, sum } from "drizzle-orm"
+import { type SQL, and, count, desc, eq, gte, isNull, lt, sql, sum } from "drizzle-orm"
 import { aiUsageTable, usersTable } from "$schemas"
 import { AI_USAGE_OPERATION } from "$types/aiUsage"
 import { fromMicroUsd } from "$utils/aiPrices"
 import { db } from "$utils/drizzle"
 
 const usage = aiUsageTable
-
-/**
- * A column as "Table"."column". Inside a correlated subquery of a single-table select, drizzle writes columns
- * unqualified, so "id" would name the subquery's own table: subqueries spell every column with this.
- */
-export const qualified = (column: Column) => sql.raw(`"${getTableName(getColumnTable(column))}"."${column.name}"`)
 
 const DAY_MS = 24 * 60 * 60 * 1000
 

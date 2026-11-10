@@ -107,6 +107,8 @@ export const runTranscription = async({ transcriptionId }: { transcriptionId: nu
 export const transcriptionsQueue: QueueJob<{ transcriptionId: number }> = {
   name: "transcriptions",
   retryLimit: 3,
+  // null while its organization is being created
+  organizationOf: async({ transcriptionId }) => (await transcriptionsService.get(transcriptionId))?.organizationId,
   run: async(data, attempt) => {
     const next = await runTranscription(data, attempt)
     if (next) {

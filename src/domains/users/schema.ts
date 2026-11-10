@@ -8,7 +8,8 @@ import { z } from "zod"
 
 const userSelectSchema = selectSchema(usersTable)
 const organizationUserSelectSchema = selectSchema(organizationUsersTable)
-const organizationSelectSchema = selectSchema(organizationsTable)
+// why and by whom it was blocked are for the staff only: members just see that it is (blockedAt)
+const organizationSelectSchema = selectSchema(organizationsTable).omit({ blockedReason: true, blockedById: true })
 const departmentUserSelectSchema = selectSchema(departmentUsersTable)
 const departmentSelectSchema = selectSchema(departmentsTable)
 

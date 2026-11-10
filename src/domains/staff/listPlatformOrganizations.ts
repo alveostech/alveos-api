@@ -1,5 +1,6 @@
-import { type SQL, asc, count, desc, ilike, sql } from "drizzle-orm"
-import { daysAgo, monthStart, qualified } from "./platformUsage"
+import { type SQL, and, asc, count, desc, ilike, isNotNull, isNull, sql } from "drizzle-orm"
+import { daysAgo, monthStart } from "./platformUsage"
+import { qualified } from "$utils/drizzle/qualified"
 import { paginationSchema } from "./schema"
 import {
   aiUsageTable,
@@ -68,6 +69,7 @@ type ListPlatformOrganizationsInput = {
   sorter?: PlatformOrganizationsSorter
   /** Part of the name. */
   q?: string
+  blocked?: boolean
 }
 
 /**
@@ -75,9 +77,12 @@ type ListPlatformOrganizationsInput = {
  * 30 days), departments, issues and Alvy conversations of the last 30 days, last activity and AI cost this
  * month. Sorted by an aggregate, so built by hand rather than with `paginatedList`; same response shape.
  */
-export const listPlatformOrganizations = async({ page = 1, nItems = DEFAULT_ITEMS, sorter = "name", q }: ListPlatformOrganizationsInput, now = new Date()) => {
+export const listPlatformOrganizations = async({ page = 1, nItems = DEFAULT_ITEMS, sorter = "name", q, blocked }: ListPlatformOrganizationsInput, now = new Date()) => {
   const stats = organizationStats(now)
-  const where = q?.trim() ? ilike(organizations.name, containsPattern(q.trim())) : undefined
+  const where = and(
+    q?.trim() ? ilike(organizations.name, containsPattern(q.trim())) : undefined,
+    blocked === undefined ? undefined : blocked ? isNotNull(organizations.blockedAt) : isNull(organizations.blockedAt),
+  )
 
   const sortColumn: Record<string, SQL | typeof organizations.name | typeof organizations.creationTimestamp> = {
     name: organizations.name,
@@ -92,7 +97,14 @@ export const listPlatformOrganizations = async({ page = 1, nItems = DEFAULT_ITEM
 
   const [rows, [total]] = await Promise.all([
     db()
-      .select({ id: organizations.id, name: organizations.name, creationTimestamp: organizations.creationTimestamp, ...stats })
+      .select({
+        id: organizations.id,
+        name: organizations.name,
+        creationTimestamp: organizations.creationTimestamp,
+        blockedAt: organizations.blockedAt,
+        blockedReason: organizations.blockedReason,
+        ...stats,
+      })
       .from(organizations)
       .where(where)
       .orderBy(...orderBy)
@@ -103,9 +115,10 @@ export const listPlatformOrganizations = async({ page = 1, nItems = DEFAULT_ITEM
 
   const totalItems = total?.total ?? 0
   return {
-    items: rows.map(({ aiCost, lastActivityAt, creationTimestamp, ...row }) => ({
+    items: rows.map(({ aiCost, lastActivityAt, creationTimestamp, blockedAt, ...row }) => ({
       ...row,
       creationTimestamp: creationTimestamp.toISOString(),
+      blockedAt: blockedAt?.toISOString() ?? null,
       lastActivityAt: lastActivityAt ? new Date(lastActivityAt).toISOString() : null,
       aiCostThisMonthUsd: fromMicroUsd(aiCost),
     })),
@@ -129,6 +142,7 @@ export default (server: JsonSchemaFastifyInstance) => {
           nItems: { type: "number", minimum: 1, maximum: 100 },
           sorter: { type: "string", enum: SORTER_ENUM },
           q: { type: "string", maxLength: 255 },
+          blocked: { type: "boolean" },
         },
         additionalProperties: false,
       },
@@ -144,6 +158,9 @@ export default (server: JsonSchemaFastifyInstance) => {
                   id: { type: "number" },
                   name: { type: "string" },
                   creationTimestamp: { type: "string", format: "date-time" },
+                  // blocked by the staff, and why; both null when it isn't
+                  blockedAt: { type: ["string", "null"], format: "date-time" },
+                  blockedReason: { type: ["string", "null"] },
                   members: { type: "number" },
                   // members who used the app in the last 30 days
                   activeMembers: { type: "number" },
@@ -156,7 +173,7 @@ export default (server: JsonSchemaFastifyInstance) => {
                   assistantConversations: { type: "number" },
                   aiCostThisMonthUsd: { type: "number" },
                 },
-                required: ["id", "name", "creationTimestamp", "members", "activeMembers", "lastActivityAt", "departments", "issuesOpened", "assistantConversations", "aiCostThisMonthUsd"],
+                required: ["id", "name", "creationTimestamp", "blockedAt", "blockedReason", "members", "activeMembers", "lastActivityAt", "departments", "issuesOpened", "assistantConversations", "aiCostThisMonthUsd"],
                 additionalProperties: false,
               },
             },

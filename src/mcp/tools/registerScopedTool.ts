@@ -3,6 +3,7 @@ import type { SecurityNode } from "$types"
 import type { OAUTH_SCOPE } from "$types/oauth"
 import type { ActionResult } from "$utils/actionResult"
 import { type HandlerTarget, archivedDepartmentError, isAuthorized, isInArchivedDepartment, isReadOperation } from "$utils/auth/securityHook"
+import { isInSuspendedOrganization, suspendedOrganizationError } from "$utils/organizationSuspension"
 import type { McpContext } from "../context"
 
 type ScopedTool<Input extends StandardSchemaWithJSON | undefined> = {
@@ -56,9 +57,14 @@ export const registerSecuredTool = <Input extends StandardSchemaWithJSON>(
     if (!await isAuthorized(ctx.user, security, target(args))) {
       return errorResult("Forbidden: you don't have the permissions for this action")
     }
-    // as on the routes: an archived department is read-only
-    if (!isReadOperation(tool.name) && await isInArchivedDepartment(target(args))) {
-      return errorResult(archivedDepartmentError)
+    // as on the routes: a blocked organization and an archived department are read-only
+    if (!isReadOperation(tool.name)) {
+      if (await isInSuspendedOrganization(target(args))) {
+        return errorResult(suspendedOrganizationError)
+      }
+      if (await isInArchivedDepartment(target(args))) {
+        return errorResult(archivedDepartmentError)
+      }
     }
     return handler(args, extra)
   }

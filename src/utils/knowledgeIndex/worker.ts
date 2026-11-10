@@ -4,6 +4,7 @@ import { db, transaction } from "$utils/drizzle"
 import { INDEXABLE_ITEM_TYPES, KNOWLEDGE_DOCUMENT_STATUS, KNOWLEDGE_INDEX_STATUS } from "$types/knowledge"
 import { AI_USAGE_OPERATION } from "$types/aiUsage"
 import { recordAiUsage } from "$utils/aiUsage"
+import { notInSuspendedOrganization } from "$utils/organizationSuspension"
 import { CHUNKING_VERSION, chunkText } from "./chunk"
 import { embeddingProvider } from "./embeddings"
 import { PermanentIndexError, extractText, hashText } from "./extractText"
@@ -50,6 +51,8 @@ const claimItems = async(limit: number): Promise<ClaimedItem[]> => {
         ))),
       ),
       or(isNull(table.nextIndexAttemptTimestamp), lte(table.nextIndexAttemptTimestamp, now)),
+      // a blocked organization spends no AI: its items wait, still pending, until it's unblocked
+      notInSuspendedOrganization(table.organizationId),
     ))
     .orderBy(asc(table.indexPriority), asc(table.updateTimestamp))
     .limit(limit)

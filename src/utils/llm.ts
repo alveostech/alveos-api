@@ -1,9 +1,20 @@
 import Anthropic from "@anthropic-ai/sdk"
 import env from "$env"
 import { type AiUsageContext, recordAiUsage } from "$utils/aiUsage"
+import { isOrganizationSuspended } from "$utils/organizationSuspension"
 
 /** The language model is turned off (LLM_PROVIDER=none) or didn't answer usably: routes answer 503. */
 export class LlmUnavailableError extends Error {}
+
+/** The organization is blocked by the staff: it spends no AI. Handled like the model being off. */
+export class OrganizationSuspendedError extends LlmUnavailableError {}
+
+/** A blocked organization never reaches the model, whatever asks (a route, a job, Alvy). */
+const refuseSuspended = async({ organizationId }: AiUsageContext) => {
+  if (organizationId !== null && await isOrganizationSuspended(organizationId)) {
+    throw new OrganizationSuspendedError(`Organization ${organizationId} is suspended`)
+  }
+}
 
 export const llmEnabled = env.LLM_PROVIDER === "anthropic"
 
@@ -42,6 +53,7 @@ const complete = async(request: LlmRequest, schema?: Record<string, unknown>) =>
   if (!client) {
     throw new LlmUnavailableError("The language model is turned off")
   }
+  await refuseSuspended(request.usage)
   const { system, usage, maxTokens = 16000 } = request
   let response: Anthropic.Message
   try {
@@ -138,6 +150,7 @@ export const streamTextWithTools = async(
   if (!client) {
     throw new LlmUnavailableError("The language model is turned off")
   }
+  await refuseSuspended(request.usage)
   const { system, usage, tools, maxTokens = 16000, maxRounds = DEFAULT_MAX_TOOL_ROUNDS } = request
   const messages: Anthropic.MessageParam[] = [{ role: "user", content: userContent(request) }]
   const texts: string[] = []

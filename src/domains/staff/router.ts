@@ -12,6 +12,10 @@ import registerListPlatformOrganizationsRoute from "./listPlatformOrganizations"
 import registerGetPlatformOrganizationUsageRoute from "./getPlatformOrganizationUsage"
 import registerListPlatformUsersRoute from "./listPlatformUsers"
 import registerGetPlatformAiUsageRoute from "./getPlatformAiUsage"
+import registerStaffBlockUserRoute from "./staffBlockUser"
+import registerStaffUnblockUserRoute from "./staffUnblockUser"
+import registerStaffBlockOrganizationRoute from "./staffBlockOrganization"
+import registerStaffUnblockOrganizationRoute from "./staffUnblockOrganization"
 
 // The staff dashboard's routes: Alveos staff only, across every organization
 const prefix = "/staff"
@@ -32,5 +36,9 @@ export default (server: JsonSchemaFastifyInstance) => {
     registerGetPlatformOrganizationUsageRoute(instance)
     registerListPlatformUsersRoute(instance)
     registerGetPlatformAiUsageRoute(instance)
+    registerStaffBlockUserRoute(instance)
+    registerStaffUnblockUserRoute(instance)
+    registerStaffBlockOrganizationRoute(instance)
+    registerStaffUnblockOrganizationRoute(instance)
   }, { prefix })
 }

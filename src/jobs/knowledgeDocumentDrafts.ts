@@ -33,4 +33,5 @@ export const knowledgeDocumentDraftsQueue: QueueJob<{ itemId: number }> = {
   name: "knowledge-document-drafts",
   retryLimit: 3,
   run: draftKnowledgeDocument,
+  organizationOf: async({ itemId }) => (await knowledgeItemsService.get(itemId))?.organizationId,
 }

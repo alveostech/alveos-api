@@ -7,6 +7,7 @@ import { ORGANIZATION_USER_ROLE } from "$types/organizations"
 import { DEPARTMENT_USER_ROLE } from "$types/departments"
 import { PROJECT_STATUS, PROJECT_USER_ROLE } from "$types/projects"
 import { issueVisibleTo } from "$utils/auth/issueVisibility"
+import { SUSPENDED_REASON, SUSPENDED_STATUS, isInSuspendedOrganization, suspendedOrganizationError } from "$utils/organizationSuspension"
 import service from "$utils/service"
 
 /** Body shape expected on routes that require a dynamic (`ORGANIZATION_ADMIN`/`DEPARTMENT_ADMIN`) role. */
@@ -259,9 +260,18 @@ export async function securityHook(req: FastifyRequest, reply: FastifyReply): Pr
     return reply.status(403).send({ message: "Forbidden" })
   }
 
-  // an archived department is read-only: anything else it's the target of is refused, whoever asks
   const { operationId } = req.routeOptions.schema as { operationId?: string } | undefined ?? {}
-  if (!isReadOperation(operationId) && await isInArchivedDepartment(target)) {
+  if (isReadOperation(operationId)) {
+    return
+  }
+
+  // an organization blocked by the staff is read-only: anything else acting in it is refused, whoever asks
+  if (await isInSuspendedOrganization(target)) {
+    return reply.status(SUSPENDED_STATUS).send({ message: suspendedOrganizationError, reason: SUSPENDED_REASON })
+  }
+
+  // an archived department is read-only: anything else it's the target of is refused, whoever asks
+  if (await isInArchivedDepartment(target)) {
     return reply.status(409).send({ message: archivedDepartmentError })
   }
 }

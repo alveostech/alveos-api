@@ -42,7 +42,13 @@ export const getPlatformOrganizationUsage = async({ organizationId, from, to }: 
   const [breakdown, byUser] = await Promise.all([usageBreakdown(scope, range), topUsersByCost(scope, range, TOP_USERS)])
 
   return ok({
-    organization: { id: organization.id, name: organization.name, creationTimestamp: organization.creationTimestamp.toISOString() },
+    organization: {
+      id: organization.id,
+      name: organization.name,
+      creationTimestamp: organization.creationTimestamp.toISOString(),
+      blockedAt: organization.blockedAt?.toISOString() ?? null,
+      blockedReason: organization.blockedReason,
+    },
     ...breakdown,
     byUser,
   })
@@ -73,8 +79,15 @@ export default (server: JsonSchemaFastifyInstance) => {
           properties: {
             organization: {
               type: "object",
-              properties: { id: { type: "number" }, name: { type: "string" }, creationTimestamp: { type: "string", format: "date-time" } },
-              required: ["id", "name", "creationTimestamp"],
+              properties: {
+                id: { type: "number" },
+                name: { type: "string" },
+                creationTimestamp: { type: "string", format: "date-time" },
+                // blocked by the staff, and why; both null when it isn't
+                blockedAt: { type: ["string", "null"], format: "date-time" },
+                blockedReason: { type: ["string", "null"] },
+              },
+              required: ["id", "name", "creationTimestamp", "blockedAt", "blockedReason"],
               additionalProperties: false,
             },
             ...usageBreakdownProperties,

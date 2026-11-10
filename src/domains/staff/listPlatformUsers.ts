@@ -1,5 +1,6 @@
 import { type SQL, and, asc, count, desc, eq, exists, ilike, inArray, or, sql } from "drizzle-orm"
-import { monthStart, qualified } from "./platformUsage"
+import { monthStart } from "./platformUsage"
+import { qualified } from "$utils/drizzle/qualified"
 import { paginationSchema } from "./schema"
 import { aiUsageTable, organizationUsersTable, organizationsTable, usersTable } from "$schemas"
 import { JsonSchemaFastifyInstance } from "$types"

@@ -1,5 +1,6 @@
 import { PgBoss } from "pg-boss"
 import env from "$env"
+import { isOrganizationSuspended } from "$utils/organizationSuspension"
 
 /** A scheduled job: its queue, when it runs (cron, in `JOBS_TIMEZONE`), and what it does. */
 export type ScheduledJob = {
@@ -28,7 +29,12 @@ export type QueueJob<Data extends object> = {
   name: string
   retryLimit: number
   run: (data: Data, attempt: { last: boolean }) => Promise<void>
+  /** The organization the job works for, if any: a blocked one's jobs wait (see SUSPENDED_DEFER_SECONDS). */
+  organizationOf?: (data: Data) => Promise<number | null | undefined>
 }
+
+// A job of a blocked organization is sent again this much later, without using up a retry: it runs once unblocked
+const SUSPENDED_DEFER_SECONDS = 15 * 60
 
 boss.on("error", (error: unknown) => console.error("Scheduled jobs error", error))
 
@@ -44,6 +50,11 @@ export const startJobs = async(jobs: ScheduledJob[], queues: QueueJob<never>[]) 
     }
     await boss.work<never>(queue.name, async jobs => {
       for (const job of jobs) {
+        const organizationId = await queue.organizationOf?.(job.data)
+        if (organizationId && await isOrganizationSuspended(organizationId)) {
+          await enqueue(queue, job.data, { startAfterSeconds: SUSPENDED_DEFER_SECONDS })
+          continue
+        }
         await queue.run(job.data, { last: job.retryCount >= queue.retryLimit })
       }
     })

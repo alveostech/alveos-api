@@ -4,6 +4,7 @@ import { db, transaction } from "$utils/drizzle"
 import { embeddingProvider } from "$utils/knowledgeIndex/embeddings"
 import { AI_USAGE_OPERATION } from "$types/aiUsage"
 import { recordAiUsage } from "$utils/aiUsage"
+import { isOrganizationSuspended } from "$utils/organizationSuspension"
 
 const embeddings = issueEmbeddingsTable
 
@@ -24,6 +25,10 @@ export const issueVector = async(issueId: number) => {
 
 /** The vector of a text, e.g. an issue being written, metered as the user's issue search. */
 export const textVector = async(text: string, { organizationId, userId }: { organizationId: number, userId: number }) => {
+  // a blocked organization spends no AI: no vector, so no similar issues
+  if (await isOrganizationSuspended(organizationId)) {
+    return null
+  }
   const { vectors: [vector], tokens } = await embeddingProvider.embed([text])
   recordAiUsage({ organizationId, userId, operation: AI_USAGE_OPERATION.ISSUE_SEARCH }, { modelId: embeddingProvider.modelId, inputTokens: tokens })
   return vector ?? null

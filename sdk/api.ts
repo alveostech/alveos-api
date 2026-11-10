@@ -125,6 +125,7 @@ export interface UserWithOrganizationsSchema {
       name: string;
       archivedProjectsRetentionDays: number | null;
       archivedDepartmentsRetentionDays: number | null;
+      blockedAt: null;
       creationTimestamp: any;
     };
     departmentUsers: {
@@ -184,6 +185,7 @@ export interface OrganizationSchema {
   name: string;
   archivedProjectsRetentionDays: number | null;
   archivedDepartmentsRetentionDays: number | null;
+  blockedAt: null;
   creationTimestamp: any;
 }
 
@@ -2290,7 +2292,11 @@ export interface StaffAuditEntrySchema {
     | "STAFF_INVITED"
     | "STAFF_INVITE_RESENT"
     | "STAFF_REVOKED"
-    | "AI_MODEL_PRICE_SET";
+    | "AI_MODEL_PRICE_SET"
+    | "USER_BLOCKED"
+    | "USER_UNBLOCKED"
+    | "ORGANIZATION_BLOCKED"
+    | "ORGANIZATION_UNBLOCKED";
   details: Partial<Record<string, any>>;
   creationTimestamp: any;
   actor: {
@@ -3146,6 +3152,7 @@ export class Api<
               name: string;
               archivedProjectsRetentionDays: number | null;
               archivedDepartmentsRetentionDays: number | null;
+              blockedAt: null;
               creationTimestamp: any;
             };
             departmentUsers: {
@@ -3460,6 +3467,7 @@ export class Api<
           name: string;
           archivedProjectsRetentionDays: number | null;
           archivedDepartmentsRetentionDays: number | null;
+          blockedAt: null;
           creationTimestamp: any;
         }[],
         any
@@ -3499,6 +3507,7 @@ export class Api<
           name: string;
           archivedProjectsRetentionDays: number | null;
           archivedDepartmentsRetentionDays: number | null;
+          blockedAt: null;
           creationTimestamp: any;
         },
         {
@@ -3926,6 +3935,7 @@ export class Api<
           name: string;
           archivedProjectsRetentionDays: number | null;
           archivedDepartmentsRetentionDays: number | null;
+          blockedAt: null;
           creationTimestamp: any;
         },
         {
@@ -14955,7 +14965,11 @@ export class Api<
               | "STAFF_INVITED"
               | "STAFF_INVITE_RESENT"
               | "STAFF_REVOKED"
-              | "AI_MODEL_PRICE_SET";
+              | "AI_MODEL_PRICE_SET"
+              | "USER_BLOCKED"
+              | "USER_UNBLOCKED"
+              | "ORGANIZATION_BLOCKED"
+              | "ORGANIZATION_UNBLOCKED";
             details: Partial<Record<string, any>>;
             creationTimestamp: any;
             actor: {
@@ -15130,6 +15144,7 @@ export class Api<
       this.request<
         {
           organizations: number;
+          blockedOrganizations: number;
           users: {
             total: number;
             staff: number;
@@ -15185,6 +15200,7 @@ export class Api<
           | "-lastActivity";
         /** @maxLength 255 */
         q?: string;
+        blocked?: boolean;
       },
       params: RequestParams = {},
     ) =>
@@ -15195,6 +15211,9 @@ export class Api<
             name: string;
             /** @format date-time */
             creationTimestamp: string;
+            /** @format date-time */
+            blockedAt: null | string;
+            blockedReason: null | string;
             members: number;
             activeMembers: number;
             /** @format date-time */
@@ -15246,6 +15265,9 @@ export class Api<
             name: string;
             /** @format date-time */
             creationTimestamp: string;
+            /** @format date-time */
+            blockedAt: null | string;
+            blockedReason: null | string;
           };
           /** @format date-time */
           from: string;
@@ -15445,6 +15467,136 @@ export class Api<
         }
       >({
         path: `/staff/platform/ai-usage`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags staff
+     * @name StaffBlockUser
+     * @summary Block an account platform-wide: signed out everywhere, no sign-in until unblocked
+     * @request POST:/staff/users/block
+     */
+    staffBlockUser: (
+      data: {
+        userId: number;
+        /**
+         * @minLength 1
+         * @maxLength 1000
+         */
+        reason: string;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          userId: number;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/staff/users/block`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags staff
+     * @name StaffUnblockUser
+     * @summary Unblock an account blocked platform-wide
+     * @request POST:/staff/users/unblock
+     */
+    staffUnblockUser: (
+      data: {
+        userId: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          userId: number;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/staff/users/unblock`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags staff
+     * @name StaffBlockOrganization
+     * @summary Block an organization: read-only for its members, no AI, background work on hold
+     * @request POST:/staff/organizations/block
+     */
+    staffBlockOrganization: (
+      data: {
+        organizationId: number;
+        /**
+         * @minLength 1
+         * @maxLength 1000
+         */
+        reason: string;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          organizationId: number;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/staff/organizations/block`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags staff
+     * @name StaffUnblockOrganization
+     * @summary Unblock an organization: writes, AI and background work resume
+     * @request POST:/staff/organizations/unblock
+     */
+    staffUnblockOrganization: (
+      data: {
+        organizationId: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          organizationId: number;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/staff/organizations/unblock`,
         method: "POST",
         body: data,
         type: ContentType.Json,
@@ -16706,6 +16858,7 @@ export class Api<
                 name: string;
                 archivedProjectsRetentionDays: number | null;
                 archivedDepartmentsRetentionDays: number | null;
+                blockedAt: null;
                 creationTimestamp: any;
               };
               departmentUsers: {
@@ -16791,6 +16944,7 @@ export class Api<
           name: string;
           archivedProjectsRetentionDays: number | null;
           archivedDepartmentsRetentionDays: number | null;
+          blockedAt: null;
           creationTimestamp: any;
         }[],
         any

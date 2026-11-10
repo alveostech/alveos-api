@@ -6,7 +6,8 @@ import { departmentUsersTable } from "$schemas/DepartmentUsersTable"
 import { selectSchema, zodToJsonSchema } from "$utils/drizzle/jsonSchema"
 import { z } from "zod"
 
-const organizationSelectSchema = selectSchema(organizationsTable)
+// why and by whom it was blocked are for the staff only: members just see that it is (blockedAt)
+const organizationSelectSchema = selectSchema(organizationsTable).omit({ blockedReason: true, blockedById: true })
 const userSelectSchema = selectSchema(usersTable)
 const organizationUserSelectSchema = selectSchema(organizationUsersTable)
 const departmentSelectSchema = selectSchema(departmentsTable)

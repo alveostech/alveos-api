@@ -3,6 +3,7 @@ import { knowledgeChunksTable } from "$schemas"
 import { db, transaction } from "$utils/drizzle"
 import { AI_USAGE_OPERATION } from "$types/aiUsage"
 import { recordAiUsage } from "$utils/aiUsage"
+import { isOrganizationSuspended } from "$utils/organizationSuspension"
 import { embeddingProvider } from "./embeddings"
 import type { ReadableSpaces } from "$domains/knowledge/space"
 
@@ -15,6 +16,10 @@ export const MIN_SEMANTIC_SCORE = 0.3
 
 /** Embeds a search's question, metered as the user's knowledge search. */
 const embedQuery = async(query: string, { organizationId, userId }: { organizationId: number, userId: number | null }) => {
+  // a blocked organization spends no AI: no vector, so no matches
+  if (await isOrganizationSuspended(organizationId)) {
+    return undefined
+  }
   const { vectors: [vector], tokens } = await embeddingProvider.embed([query])
   recordAiUsage({ organizationId, userId, operation: AI_USAGE_OPERATION.KNOWLEDGE_SEARCH }, { modelId: embeddingProvider.modelId, inputTokens: tokens })
   return vector

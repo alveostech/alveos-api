@@ -1,11 +1,13 @@
 import { createHash } from "crypto"
 import { and, desc, eq, isNull, lte, ne, or, sql } from "drizzle-orm"
-import { issueEmbeddingsTable, issuesTable } from "$schemas"
+import { departmentsTable, issueEmbeddingsTable, issuesTable } from "$schemas"
 import { db } from "$utils/drizzle"
+import { qualified } from "$utils/drizzle/qualified"
 import { embeddingProvider } from "$utils/knowledgeIndex/embeddings"
 import { normalizeText } from "$utils/knowledgeIndex/extractText"
 import { AI_USAGE_OPERATION } from "$types/aiUsage"
 import { recordAiUsage } from "$utils/aiUsage"
+import { notInSuspendedOrganization } from "$utils/organizationSuspension"
 import service from "$utils/service"
 
 const POLL_INTERVAL_MS = 5_000
@@ -54,6 +56,8 @@ const dueIssues = (limit: number) => db()
       sql`${embeddings.modelId} IS DISTINCT FROM ${embeddingProvider.modelId}`,
     ),
     or(isNull(embeddings.nextAttemptTimestamp), lte(embeddings.nextAttemptTimestamp, new Date())),
+    // a blocked organization spends no AI: its issues wait until it's unblocked
+    notInSuspendedOrganization(sql`(select ${qualified(departmentsTable.organizationId)} from ${departmentsTable} where ${qualified(departmentsTable.id)} = ${qualified(issues.departmentId)})`),
   ))
   .orderBy(desc(issues.updateTimestamp))
   .limit(limit)

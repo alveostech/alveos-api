@@ -7,6 +7,7 @@ import type { QueueJob } from "./boss"
 
 const issueSourcesService = service("issueSources")
 const issuesService = service("issues")
+const departmentsService = service("departments")
 
 /**
  * Has the language model review a source still PROCESSING: TO_REVIEW with its review, or FAILED.
@@ -44,4 +45,9 @@ export const issueSourceReviewsQueue: QueueJob<{ sourceId: number }> = {
   name: "issue-source-reviews",
   retryLimit: 3,
   run: reviewIssueSource,
+  organizationOf: async({ sourceId }) => {
+    const source = await issueSourcesService.get(sourceId)
+    const issue = source && await issuesService.get(source.issueId)
+    return issue ? (await departmentsService.get(issue.departmentId))?.organizationId : undefined
+  },
 }

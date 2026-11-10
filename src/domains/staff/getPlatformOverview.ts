@@ -23,7 +23,9 @@ export const getPlatformOverview = async(now = new Date()) => {
   const lastMonth = monthStart(now, 1)
 
   const [[organizations], [people], [thisMonthUsage], [lastMonthUsage]] = await Promise.all([
-    db().select({ total: count() }).from(organizationsTable),
+    db()
+      .select({ total: count(), blocked: sql<number>`count(*) filter (where ${organizationsTable.blockedAt} is not null)`.mapWith(Number) })
+      .from(organizationsTable),
     db()
       .select({
         total: count(),
@@ -40,6 +42,7 @@ export const getPlatformOverview = async(now = new Date()) => {
 
   return {
     organizations: organizations?.total ?? 0,
+    blockedOrganizations: organizations?.blocked ?? 0,
     users: {
       total: people?.total ?? 0,
       staff: people?.staff ?? 0,
@@ -74,6 +77,7 @@ export default (server: JsonSchemaFastifyInstance) => {
           type: "object",
           properties: {
             organizations: { type: "number" },
+            blockedOrganizations: { type: "number" },
             users: {
               type: "object",
               properties: {
@@ -103,7 +107,7 @@ export default (server: JsonSchemaFastifyInstance) => {
               additionalProperties: false,
             },
           },
-          required: ["organizations", "users", "aiCost"],
+          required: ["organizations", "blockedOrganizations", "users", "aiCost"],
           additionalProperties: false,
         },
       },
