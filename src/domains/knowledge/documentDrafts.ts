@@ -13,6 +13,8 @@ import { markForIndexing } from "$utils/knowledgeIndex/status"
 import { generateJson } from "$utils/llm"
 import service from "$utils/service"
 import { isRecording } from "$utils/transcription"
+import { AI_PROMPT_KEY } from "$types/aiPrompts"
+import { promptFor } from "$utils/prompts"
 
 const knowledgeItemsService = service("knowledgeItems")
 const transcriptionsService = service("transcriptions")
@@ -130,7 +132,8 @@ export const knowledgeDocumentTranscribed = async(transcription: TranscriptionSc
   }
 }
 
-const DRAFT_SYSTEM_PROMPT = `You turn a file uploaded to a team's knowledge base into a knowledge base article: a document, an image, or a recording's transcript.
+/** The system prompt of an article drafted from a document, in the code: the default the staff can replace (see `promptFor`). */
+export const DRAFT_SYSTEM_PROMPT = `You turn a file uploaded to a team's knowledge base into a knowledge base article: a document, an image, or a recording's transcript.
 Write the article the file is good for, in Markdown with ## headings: a procedure as numbered steps, a meeting or call as its decisions and facts, a reference as organized sections.
 Keep only what's worth knowing later: no small talk, no filler, nothing the file doesn't say. Leave out personal details that don't belong in a team article.
 Write in the language of the file. The title names the topic or the task, as someone would search for it. Don't repeat the title as a heading.`
@@ -149,13 +152,13 @@ const PLACEHOLDER_CONTENT = "_Example transcript: real transcription isn't avail
  * Title and Markdown of the article drafted from a document. Throws `UnreadableFileError` for a file the
  * model can never read and `LlmUnavailableError` when it doesn't answer (worth retrying).
  */
-const draftOf = async(document: DocumentFile) => {
+export const draftOf = async(document: DocumentFile) => {
   const read = await readFileForModel(document, documentsBucket.bucket)
   if ("placeholder" in read) {
     return { title: document.title, content: PLACEHOLDER_CONTENT }
   }
   const draft = await generateJson<{ title: string, content: string }>({
-    system: DRAFT_SYSTEM_PROMPT,
+    system: await promptFor(AI_PROMPT_KEY.DOCUMENT_ARTICLE_DRAFT, document.organizationId, DRAFT_SYSTEM_PROMPT),
     prompt: "text" in read
       ? `# The file: ${document.title}\n\n${read.text.slice(0, MAX_MODEL_TEXT_LENGTH)}\n\nWrite the article.`
       : `# The file: ${document.title}\n\nThe image above.\n\nWrite the article.`,

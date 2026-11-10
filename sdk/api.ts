@@ -2296,7 +2296,10 @@ export interface StaffAuditEntrySchema {
     | "USER_BLOCKED"
     | "USER_UNBLOCKED"
     | "ORGANIZATION_BLOCKED"
-    | "ORGANIZATION_UNBLOCKED";
+    | "ORGANIZATION_UNBLOCKED"
+    | "AI_PROMPT_DRAFT_SAVED"
+    | "AI_PROMPT_ACTIVATED"
+    | "AI_PROMPT_RESET";
   details: Partial<Record<string, any>>;
   creationTimestamp: any;
   actor: {
@@ -3873,7 +3876,8 @@ export class Api<
               | "REPLY_DRAFT"
               | "ARTICLE_DRAFT"
               | "TRANSCRIPTION"
-              | "CREATION_DRAFT";
+              | "CREATION_DRAFT"
+              | "PROMPT_PREVIEW";
             calls: number;
             inputTokens: number;
             outputTokens: number;
@@ -14969,7 +14973,10 @@ export class Api<
               | "USER_BLOCKED"
               | "USER_UNBLOCKED"
               | "ORGANIZATION_BLOCKED"
-              | "ORGANIZATION_UNBLOCKED";
+              | "ORGANIZATION_UNBLOCKED"
+              | "AI_PROMPT_DRAFT_SAVED"
+              | "AI_PROMPT_ACTIVATED"
+              | "AI_PROMPT_RESET";
             details: Partial<Record<string, any>>;
             creationTimestamp: any;
             actor: {
@@ -15287,7 +15294,8 @@ export class Api<
               | "REPLY_DRAFT"
               | "ARTICLE_DRAFT"
               | "TRANSCRIPTION"
-              | "CREATION_DRAFT";
+              | "CREATION_DRAFT"
+              | "PROMPT_PREVIEW";
             calls: number;
             unpricedCalls: number;
             inputTokens: number;
@@ -15441,7 +15449,8 @@ export class Api<
               | "REPLY_DRAFT"
               | "ARTICLE_DRAFT"
               | "TRANSCRIPTION"
-              | "CREATION_DRAFT";
+              | "CREATION_DRAFT"
+              | "PROMPT_PREVIEW";
             calls: number;
             unpricedCalls: number;
             inputTokens: number;
@@ -15597,6 +15606,435 @@ export class Api<
         }
       >({
         path: `/staff/organizations/unblock`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags staff
+     * @name ListAiPrompts
+     * @summary Get every system prompt: the default, the global version in use and an organization's own
+     * @request POST:/staff/ai-prompts/list
+     */
+    listAiPrompts: (
+      data: {
+        organizationId?: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          items: {
+            promptKey:
+              | "ASSISTANT"
+              | "REPLY_DRAFT"
+              | "ISSUE_ARTICLE_DRAFT"
+              | "DOCUMENT_ARTICLE_DRAFT"
+              | "SOURCE_REVIEW"
+              | "TRANSCRIPTION_SPEAKERS"
+              | "ORGANIZATION_CREATION"
+              | "PROJECT_CREATION"
+              | "ISSUE_FROM_FILE"
+              | "CREATION_SUMMARY";
+            defaultContent: string;
+            placeholders: string[];
+            json: boolean;
+            preview:
+              | "ASSISTANT_QUESTION"
+              | "ISSUE"
+              | "ISSUE_SOURCE"
+              | "TRANSCRIPTION"
+              | "KNOWLEDGE_DOCUMENT"
+              | "CREATION_DRAFT"
+              | "ISSUE_DRAFT";
+            global: {
+              id: number;
+              promptKey:
+                | "ASSISTANT"
+                | "REPLY_DRAFT"
+                | "ISSUE_ARTICLE_DRAFT"
+                | "DOCUMENT_ARTICLE_DRAFT"
+                | "SOURCE_REVIEW"
+                | "TRANSCRIPTION_SPEAKERS"
+                | "ORGANIZATION_CREATION"
+                | "PROJECT_CREATION"
+                | "ISSUE_FROM_FILE"
+                | "CREATION_SUMMARY";
+              organizationId: null | number;
+              content: string;
+              author: {
+                id: number;
+                name: string;
+              } | null;
+              basedOnVersionId: null | number;
+              active: boolean;
+              /** @format date-time */
+              activatedAt: null | string;
+              /** @format date-time */
+              previewedAt: null | string;
+              /** @format date-time */
+              creationTimestamp: string;
+            } | null;
+            organization: {
+              id: number;
+              promptKey:
+                | "ASSISTANT"
+                | "REPLY_DRAFT"
+                | "ISSUE_ARTICLE_DRAFT"
+                | "DOCUMENT_ARTICLE_DRAFT"
+                | "SOURCE_REVIEW"
+                | "TRANSCRIPTION_SPEAKERS"
+                | "ORGANIZATION_CREATION"
+                | "PROJECT_CREATION"
+                | "ISSUE_FROM_FILE"
+                | "CREATION_SUMMARY";
+              organizationId: null | number;
+              content: string;
+              author: {
+                id: number;
+                name: string;
+              } | null;
+              basedOnVersionId: null | number;
+              active: boolean;
+              /** @format date-time */
+              activatedAt: null | string;
+              /** @format date-time */
+              previewedAt: null | string;
+              /** @format date-time */
+              creationTimestamp: string;
+            } | null;
+            source: "ORGANIZATION" | "GLOBAL" | "DEFAULT";
+            globalChanged: boolean;
+          }[];
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/staff/ai-prompts/list`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags staff
+     * @name GetAiPromptHistory
+     * @summary Get a system prompt's versions in a scope, newest first
+     * @request POST:/staff/ai-prompts/history
+     */
+    getAiPromptHistory: (
+      data: {
+        promptKey:
+          | "ASSISTANT"
+          | "REPLY_DRAFT"
+          | "ISSUE_ARTICLE_DRAFT"
+          | "DOCUMENT_ARTICLE_DRAFT"
+          | "SOURCE_REVIEW"
+          | "TRANSCRIPTION_SPEAKERS"
+          | "ORGANIZATION_CREATION"
+          | "PROJECT_CREATION"
+          | "ISSUE_FROM_FILE"
+          | "CREATION_SUMMARY";
+        organizationId?: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          items: {
+            id: number;
+            promptKey:
+              | "ASSISTANT"
+              | "REPLY_DRAFT"
+              | "ISSUE_ARTICLE_DRAFT"
+              | "DOCUMENT_ARTICLE_DRAFT"
+              | "SOURCE_REVIEW"
+              | "TRANSCRIPTION_SPEAKERS"
+              | "ORGANIZATION_CREATION"
+              | "PROJECT_CREATION"
+              | "ISSUE_FROM_FILE"
+              | "CREATION_SUMMARY";
+            organizationId: null | number;
+            content: string;
+            author: {
+              id: number;
+              name: string;
+            } | null;
+            basedOnVersionId: null | number;
+            active: boolean;
+            /** @format date-time */
+            activatedAt: null | string;
+            /** @format date-time */
+            previewedAt: null | string;
+            /** @format date-time */
+            creationTimestamp: string;
+          }[];
+        },
+        any
+      >({
+        path: `/staff/ai-prompts/history`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Nothing changes until it's previewed and activated. The warnings don't stop the save.
+     *
+     * @tags staff
+     * @name SaveAiPromptDraft
+     * @summary Save a new version of a system prompt, as a draft
+     * @request POST:/staff/ai-prompts/save-draft
+     */
+    saveAiPromptDraft: (
+      data: {
+        promptKey:
+          | "ASSISTANT"
+          | "REPLY_DRAFT"
+          | "ISSUE_ARTICLE_DRAFT"
+          | "DOCUMENT_ARTICLE_DRAFT"
+          | "SOURCE_REVIEW"
+          | "TRANSCRIPTION_SPEAKERS"
+          | "ORGANIZATION_CREATION"
+          | "PROJECT_CREATION"
+          | "ISSUE_FROM_FILE"
+          | "CREATION_SUMMARY";
+        organizationId?: number;
+        /**
+         * @minLength 1
+         * @maxLength 50000
+         */
+        content: string;
+        basedOnVersionId?: number | null;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          version: {
+            id: number;
+            promptKey:
+              | "ASSISTANT"
+              | "REPLY_DRAFT"
+              | "ISSUE_ARTICLE_DRAFT"
+              | "DOCUMENT_ARTICLE_DRAFT"
+              | "SOURCE_REVIEW"
+              | "TRANSCRIPTION_SPEAKERS"
+              | "ORGANIZATION_CREATION"
+              | "PROJECT_CREATION"
+              | "ISSUE_FROM_FILE"
+              | "CREATION_SUMMARY";
+            organizationId: null | number;
+            content: string;
+            author: {
+              id: number;
+              name: string;
+            } | null;
+            basedOnVersionId: null | number;
+            active: boolean;
+            /** @format date-time */
+            activatedAt: null | string;
+            /** @format date-time */
+            previewedAt: null | string;
+            /** @format date-time */
+            creationTimestamp: string;
+          };
+          warnings: {
+            code:
+              | "MISSING_PLACEHOLDER"
+              | "UNKNOWN_PLACEHOLDER"
+              | "MISSING_TOOL"
+              | "UNKNOWN_TOOL"
+              | "MISSING_CITATIONS"
+              | "MISSING_ISSUE_KEYS";
+            value: null | string;
+          }[];
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/staff/ai-prompts/save-draft`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Marks the version previewed: it can then be activated. `target` holds what the prompt's preview runs on (see listAiPrompts' `preview`).
+     *
+     * @tags staff
+     * @name PreviewAiPrompt
+     * @summary Try a version of a system prompt on real data, nothing saved
+     * @request POST:/staff/ai-prompts/preview
+     */
+    previewAiPrompt: (
+      data: {
+        versionId: number;
+        target: {
+          organizationId?: number;
+          userId?: number;
+          /** @maxLength 4000 */
+          question?: string;
+          departmentId?: number;
+          issueId?: number;
+          sourceId?: number;
+          transcriptionId?: number;
+          itemId?: number;
+          draftId?: number;
+          /** @maxLength 4000 */
+          message?: string;
+          locale?: "en" | "it" | "de" | "ro";
+          typeId?: number;
+        };
+        compare?: boolean;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          draft: {
+            format: "markdown" | "json";
+            text: string;
+            toolCalls: {
+              name: string;
+              input: any;
+            }[];
+          };
+          current: {
+            format: "markdown" | "json";
+            text: string;
+            toolCalls: {
+              name: string;
+              input: any;
+            }[];
+          } | null;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/staff/ai-prompts/preview`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags staff
+     * @name ActivateAiPromptVersion
+     * @summary Make a previewed version of a system prompt the one in use
+     * @request POST:/staff/ai-prompts/activate
+     */
+    activateAiPromptVersion: (
+      data: {
+        versionId: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          id: number;
+          promptKey:
+            | "ASSISTANT"
+            | "REPLY_DRAFT"
+            | "ISSUE_ARTICLE_DRAFT"
+            | "DOCUMENT_ARTICLE_DRAFT"
+            | "SOURCE_REVIEW"
+            | "TRANSCRIPTION_SPEAKERS"
+            | "ORGANIZATION_CREATION"
+            | "PROJECT_CREATION"
+            | "ISSUE_FROM_FILE"
+            | "CREATION_SUMMARY";
+          organizationId: null | number;
+          content: string;
+          author: {
+            id: number;
+            name: string;
+          } | null;
+          basedOnVersionId: null | number;
+          active: boolean;
+          /** @format date-time */
+          activatedAt: null | string;
+          /** @format date-time */
+          previewedAt: null | string;
+          /** @format date-time */
+          creationTimestamp: string;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/staff/ai-prompts/activate`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description An organization's falls back to the global prompt, the global one to the code's default.
+     *
+     * @tags staff
+     * @name ResetAiPromptToDefault
+     * @summary Stop using a scope's version of a system prompt
+     * @request POST:/staff/ai-prompts/reset
+     */
+    resetAiPromptToDefault: (
+      data: {
+        promptKey:
+          | "ASSISTANT"
+          | "REPLY_DRAFT"
+          | "ISSUE_ARTICLE_DRAFT"
+          | "DOCUMENT_ARTICLE_DRAFT"
+          | "SOURCE_REVIEW"
+          | "TRANSCRIPTION_SPEAKERS"
+          | "ORGANIZATION_CREATION"
+          | "PROJECT_CREATION"
+          | "ISSUE_FROM_FILE"
+          | "CREATION_SUMMARY";
+        organizationId?: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          promptKey:
+            | "ASSISTANT"
+            | "REPLY_DRAFT"
+            | "ISSUE_ARTICLE_DRAFT"
+            | "DOCUMENT_ARTICLE_DRAFT"
+            | "SOURCE_REVIEW"
+            | "TRANSCRIPTION_SPEAKERS"
+            | "ORGANIZATION_CREATION"
+            | "PROJECT_CREATION"
+            | "ISSUE_FROM_FILE"
+            | "CREATION_SUMMARY";
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/staff/ai-prompts/reset`,
         method: "POST",
         body: data,
         type: ContentType.Json,

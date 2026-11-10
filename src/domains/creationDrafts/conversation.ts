@@ -12,6 +12,8 @@ import { fail, ok } from "$utils/actionResult"
 import type { Locale } from "$utils/i18n"
 import { type LlmTool, streamTextWithTools } from "$utils/llm"
 import service from "$utils/service"
+import { AI_PROMPT_KEY } from "$types/aiPrompts"
+import { currentPromptPreview, promptFor } from "$utils/prompts"
 
 const creationDraftsService = service("creationDrafts")
 const creationDraftFilesService = service("creationDraftFiles")
@@ -82,7 +84,7 @@ const organizationContext = async(organizationId: number) => {
  * The proposal tool: each call updates the proposal (a field left out keeps its value), made consistent,
  * saved at once and streamed. An input that isn't an object goes back to the model as an error, to call again.
  */
-const proposalTool = (draft: CreationDraftSchema, listeners: DraftMessageListeners): LlmTool => {
+export const proposalTool = (draft: CreationDraftSchema, listeners: DraftMessageListeners): LlmTool => {
   const organization = draft.kind === CREATION_DRAFT_KIND.ORGANIZATION
   // the proposal as the last call left it: a later call in the same answer builds on it
   let current = draft.proposal
@@ -104,6 +106,12 @@ const proposalTool = (draft: CreationDraftSchema, listeners: DraftMessageListene
         ? normalizeOrganizationProposal(read as OrganizationProposal)
         : await normalizeProjectProposal(read as ProjectProposal, draft.organizationId ?? 0)
       current = proposal
+      // a staff preview saves nothing: the proposal is only listed with the preview's answer
+      const preview = currentPromptPreview()
+      if (preview) {
+        preview.toolCalls.push({ name: "update_proposal", input: proposal })
+        return { content: "Saved." }
+      }
       await creationDraftsService.update(draft.id, { proposal })
       const missing = missingFields({ kind: draft.kind, proposal })
       listeners.onProposal({
@@ -127,18 +135,9 @@ export const answerDraftMessage = async(
   listeners: DraftMessageListeners,
   signal?: AbortSignal,
 ) => {
-  const organization = draft.kind === CREATION_DRAFT_KIND.ORGANIZATION
-  const message = draft.messages.at(-1)
-  const files = await draftFilesForModel(draft.id)
-  const context = organization ? "" : `${await organizationContext(draft.organizationId ?? 0)}\n\n`
-
   const answer = await streamTextWithTools({
-    system: systemPrompt(organization ? ORGANIZATION_SYSTEM_PROMPT : PROJECT_SYSTEM_PROMPT, locale),
-    prompt: `# Files\n\n${files.text || "(none yet)"}\n\n${context}# Current proposal\n\n${JSON.stringify(draft.proposal)}\n\n`
-      + `# Conversation so far\n\n${conversationText(previous)}\n\n# The person's new message${message?.fileIds.length ? ` (shared files ${message.fileIds.join(", ")})` : ""}\n\n${message?.text || "(no text: only files)"}`,
-    images: files.images,
+    ...await draftMessageRequest({ draft, previous }, { locale }),
     tools: [proposalTool(draft, listeners)],
-    usage: { organizationId: draft.organizationId, creationDraftId: draft.id, userId: draft.creatorId, operation: AI_USAGE_OPERATION.CREATION_DRAFT },
   }, { onText: listeners.onText }, signal)
 
   // read again: the tool may have changed the proposal meanwhile
@@ -146,4 +145,28 @@ export const answerDraftMessage = async(
   const reply: CreationDraftMessage = { role: "assistant", text: answer.trim(), fileIds: [], at: new Date().toISOString() }
   await creationDraftsService.update(draft.id, { messages: [...current.messages, reply] })
   return toCreationDraft({ ...current, messages: [...current.messages, reply] })
+}
+
+/** The model's request for the draft's last message, without its tool: what it reads, nothing saved. */
+export const draftMessageRequest = async(
+  { draft, previous }: { draft: CreationDraftSchema, previous: CreationDraftMessage[] },
+  { locale }: Pick<DraftMessageInput, "locale">,
+) => {
+  const organization = draft.kind === CREATION_DRAFT_KIND.ORGANIZATION
+  const message = draft.messages.at(-1)
+  const files = await draftFilesForModel(draft.id)
+  const context = organization ? "" : `${await organizationContext(draft.organizationId ?? 0)}\n\n`
+
+  return {
+    system: systemPrompt(
+      organization
+        ? await promptFor(AI_PROMPT_KEY.ORGANIZATION_CREATION, null, ORGANIZATION_SYSTEM_PROMPT)
+        : await promptFor(AI_PROMPT_KEY.PROJECT_CREATION, draft.organizationId, PROJECT_SYSTEM_PROMPT),
+      locale,
+    ),
+    prompt: `# Files\n\n${files.text || "(none yet)"}\n\n${context}# Current proposal\n\n${JSON.stringify(draft.proposal)}\n\n`
+      + `# Conversation so far\n\n${conversationText(previous)}\n\n# The person's new message${message?.fileIds.length ? ` (shared files ${message.fileIds.join(", ")})` : ""}\n\n${message?.text || "(no text: only files)"}`,
+    images: files.images,
+    usage: { organizationId: draft.organizationId, creationDraftId: draft.id, userId: draft.creatorId, operation: AI_USAGE_OPERATION.CREATION_DRAFT },
+  }
 }

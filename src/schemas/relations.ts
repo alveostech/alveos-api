@@ -373,6 +373,16 @@ const relations = defineRelations(schemas, r => ({
     }),
   },
   aiUsageTable: {},
+  aiPromptVersionsTable: {
+    author: r.one.usersTable({
+      from: r.aiPromptVersionsTable.authorId,
+      to: r.usersTable.id,
+    }),
+    organization: r.one.organizationsTable({
+      from: r.aiPromptVersionsTable.organizationId,
+      to: r.organizationsTable.id,
+    }),
+  },
   aiModelPricesTable: {
     author: r.one.usersTable({
       from: r.aiModelPricesTable.authorId,

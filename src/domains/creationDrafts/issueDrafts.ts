@@ -18,6 +18,8 @@ import { MAX_MODEL_TEXT_LENGTH, UnreadableFileError, readFileForModel } from "$u
 import { generateJson } from "$utils/llm"
 import service from "$utils/service"
 import { isRecording } from "$utils/transcription"
+import { AI_PROMPT_KEY } from "$types/aiPrompts"
+import { promptFor } from "$utils/prompts"
 
 const creationDraftsService = service("creationDrafts")
 const creationDraftFilesService = service("creationDraftFiles")
@@ -69,7 +71,8 @@ const MODEL_SCHEMA = {
   additionalProperties: false,
 }
 
-const SYSTEM_PROMPT = `You help a support team open a new issue from a file: a call transcript, an email, a document, a screenshot or a photo.
+/** The system prompt of an issue read from a file, in the code: the default the staff can replace (see `promptFor`). */
+export const ISSUE_FROM_FILE_SYSTEM_PROMPT = `You help a support team open a new issue from a file: a call transcript, an email, a document, a screenshot or a photo.
 Read the file and fill in the issue's fields with what it says. Fill in only what the file supports; leave the rest null or empty — a wrong value costs more than an empty one.
 
 - "title": a short summary of the problem or request, under 100 characters.
@@ -97,10 +100,10 @@ const draftFile = async(draftId: number) => {
 
 /**
  * What the language model reads in an issue draft's file for an issue of `typeId`, checked against what the
- * department and the type can take, and saved as the draft's proposal. 409 while the file isn't uploaded or
+ * department and the type can take, not saved (`analyzeIssueDraftFile` saves it). 409 while the file isn't uploaded or
  * still being transcribed; 400 for a file it can't read. Throws `LlmUnavailableError` when the model doesn't answer (worth retrying).
  */
-export const analyzeIssueDraftFile = async({ draft, typeId }: { draft: CreationDraftSchema, typeId: number }) => {
+export const proposeIssueFromDraftFile = async({ draft, typeId }: { draft: CreationDraftSchema, typeId: number }) => {
   if (draft.kind !== CREATION_DRAFT_KIND.ISSUE || !draft.departmentId) {
     return fail(404, `Draft ${draft.id} not found`)
   }
@@ -128,7 +131,6 @@ export const analyzeIssueDraftFile = async({ draft, typeId }: { draft: CreationD
   }
   if ("placeholder" in read) {
     // a mock transcript: nothing real to read
-    await creationDraftsService.update(draft.id, { proposal: EMPTY_ISSUE_PROPOSAL })
     return ok(EMPTY_ISSUE_PROPOSAL)
   }
 
@@ -158,7 +160,7 @@ export const analyzeIssueDraftFile = async({ draft, typeId }: { draft: CreationD
   ].join("\n\n")
 
   const answer = await generateJson<ModelProposal>({
-    system: SYSTEM_PROMPT,
+    system: await promptFor(AI_PROMPT_KEY.ISSUE_FROM_FILE, draft.organizationId, ISSUE_FROM_FILE_SYSTEM_PROMPT),
     prompt,
     images: "image" in read ? [read.image] : [],
     usage: { organizationId: draft.organizationId, userId: draft.creatorId, operation: AI_USAGE_OPERATION.CREATION_DRAFT },
@@ -196,8 +198,17 @@ export const analyzeIssueDraftFile = async({ draft, typeId }: { draft: CreationD
     assigneeId: answer.assigneeId !== null && personIds.has(answer.assigneeId) ? answer.assigneeId : null,
     fields: proposedFields,
   }
-  await creationDraftsService.update(draft.id, { proposal })
   return ok(proposal)
+}
+
+/** The proposal of `proposeIssueFromDraftFile`, saved as the draft's. */
+export const analyzeIssueDraftFile = async(input: { draft: CreationDraftSchema, typeId: number }) => {
+  const proposed = await proposeIssueFromDraftFile(input)
+  if (proposed.error) {
+    return proposed
+  }
+  await creationDraftsService.update(input.draft.id, { proposal: proposed.data })
+  return proposed
 }
 
 /**

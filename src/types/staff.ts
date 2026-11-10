@@ -13,6 +13,10 @@ export enum STAFF_AUDIT_ACTION {
   // an organization made read-only, or given back
   ORGANIZATION_BLOCKED = "ORGANIZATION_BLOCKED",
   ORGANIZATION_UNBLOCKED = "ORGANIZATION_UNBLOCKED",
+  // a system prompt's draft saved, a version made the one in use, or the prompt put back to its default
+  AI_PROMPT_DRAFT_SAVED = "AI_PROMPT_DRAFT_SAVED",
+  AI_PROMPT_ACTIVATED = "AI_PROMPT_ACTIVATED",
+  AI_PROMPT_RESET = "AI_PROMPT_RESET",
 }
 
 /**
@@ -30,6 +34,10 @@ export type StaffAuditDetails = {
   [STAFF_AUDIT_ACTION.ORGANIZATION_BLOCKED]: { name: string, reason: string }
   // the reason it had been blocked for
   [STAFF_AUDIT_ACTION.ORGANIZATION_UNBLOCKED]: { name: string, reason: string | null }
+  // the organization, when it's the organization's own prompt (null: the global one)
+  [STAFF_AUDIT_ACTION.AI_PROMPT_DRAFT_SAVED]: { promptKey: string, versionId: number }
+  [STAFF_AUDIT_ACTION.AI_PROMPT_ACTIVATED]: { promptKey: string, versionId: number, previousVersionId: number | null }
+  [STAFF_AUDIT_ACTION.AI_PROMPT_RESET]: { promptKey: string, previousVersionId: number | null }
 }
 
 type AiModelPriceDetails = { inputMicroUsdPerMTok: number, outputMicroUsdPerMTok: number, audioMicroUsdPerMinute: number | null }

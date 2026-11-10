@@ -14,6 +14,8 @@ import { fail, ok } from "$utils/actionResult"
 import { appLinks } from "$utils/appLinks"
 import { LlmUnavailableError, generateJson, llmEnabled } from "$utils/llm"
 import service from "$utils/service"
+import { AI_PROMPT_KEY } from "$types/aiPrompts"
+import { promptFor } from "$utils/prompts"
 
 const issuesService = service("issues")
 const knowledgeItemsService = service("knowledgeItems")
@@ -53,7 +55,8 @@ const articleContent = (issue: {
   return sections.join("\n\n")
 }
 
-const ARTICLE_SYSTEM_PROMPT = `You turn a solved support issue into a knowledge base article, so the next person with the same problem solves it alone.
+/** The system prompt of an article drafted from an issue, in the code: the default the staff can replace (see `promptFor`). */
+export const ARTICLE_SYSTEM_PROMPT = `You turn a solved support issue into a knowledge base article, so the next person with the same problem solves it alone.
 Write a how-to in Markdown: a short intro on the problem and its symptoms, then "## Cause" (if known), "## Solution" with numbered steps, and "## Notes" for caveats.
 Generalize: no customer names, no dates, no personal details, nothing from internal notes that shouldn't be shared with the whole team.
 Write in the language of the issue. The title names the problem or the task, as someone would search for it. Don't add a link to the issue: it is added after.`
@@ -66,14 +69,14 @@ const ARTICLE_SCHEMA = {
 }
 
 /** Title and Markdown written by the language model; `null` when it's off or doesn't answer (the template is used). */
-const writtenArticle = async(departmentId: number, issueId: number, organizationId: number, authorId: number) => {
+export const writtenArticle = async(departmentId: number, issueId: number, organizationId: number, authorId: number) => {
   const brief = llmEnabled ? await issueBrief({ departmentId, issueId }) : null
   if (!brief) {
     return null
   }
   try {
     const article = await generateJson<{ title: string, content: string }>({
-      system: ARTICLE_SYSTEM_PROMPT,
+      system: await promptFor(AI_PROMPT_KEY.ISSUE_ARTICLE_DRAFT, organizationId, ARTICLE_SYSTEM_PROMPT),
       prompt: `${brief.text}
 
 Write the article.`,

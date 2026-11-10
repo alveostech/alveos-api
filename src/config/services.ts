@@ -171,6 +171,12 @@ const serviceConfigs = {
     // newest first: the dashboard reads the latest actions
     defaultOrder: ["-creationTimestamp", "-id"],
   }),
+  aiPromptVersions: CrudMixin({
+    target: "aiPromptVersionsTable",
+    pk: (id: number) => ({ id }),
+    // newest first: the history reads the latest versions
+    defaultOrder: ["-creationTimestamp", "-id"],
+  }),
   aiModelPrices: CrudMixin({
     target: "aiModelPricesTable",
     pk: (id: number) => ({ id }),

@@ -3,6 +3,7 @@ import { ASSISTANT_ACTION_TYPE, type AssistantActionEvidence } from "$types/assi
 import { DEPARTMENT_USER_ROLE } from "$types/departments"
 import { isOrganizationAdmin } from "$utils/auth/securityHook"
 import type { LlmTool } from "$utils/llm"
+import { currentPromptPreview } from "$utils/prompts"
 import service from "$utils/service"
 import { ACTIONS, proposeAction } from "../actions"
 import { type AssistantToolContext, defineTool } from "./defineTool"
@@ -47,6 +48,12 @@ const proposeTool = (ctx: AssistantToolContext, type: ASSISTANT_ACTION_TYPE) => 
     ...tool,
     input: WITH_EVIDENCE.includes(type) ? input.extend({ evidence: evidenceInput }) : input,
     run: async({ evidence, ...validated }: { evidence?: z.infer<typeof evidenceInput> }) => {
+      // a staff preview proposes nothing: the proposal is only listed with the preview's answer
+      const preview = currentPromptPreview()
+      if (preview) {
+        preview.toolCalls.push({ name: tool.name, input: validated })
+        return { data: { status: "PROPOSED", next: "The person sees it in the app and confirms or dismisses it" } }
+      }
       const result = await proposeAction(ctx, type, validated, evidenceOf(ctx, evidence))
       if (result.error) {
         return { error: result.error.message }
@@ -62,4 +69,14 @@ export const assistantTools = async(ctx: AssistantToolContext): Promise<LlmTool[
   const writesKnowledge = await writesSomeSpace(ctx.user.id, ctx.organizationId)
   const actions = Object.values(ASSISTANT_ACTION_TYPE).filter(type => writesKnowledge || !KNOWLEDGE_ACTIONS.includes(type))
   return [...readTools(ctx), ...contextTools(ctx), ...actions.map(type => proposeTool(ctx, type))]
+}
+
+/** The names of every tool Alvy can get, from their definitions: what a replaced system prompt may mention. */
+export const assistantToolNames = () => {
+  // the definitions don't use the context until a tool runs
+  const ctx = {} as AssistantToolContext
+  return [
+    ...[...readTools(ctx), ...contextTools(ctx)].map(tool => tool.definition.name),
+    ...Object.values(ACTIONS).map(action => action.tool.name),
+  ]
 }

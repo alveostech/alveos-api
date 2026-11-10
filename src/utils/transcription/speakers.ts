@@ -4,6 +4,8 @@ import { TRANSCRIPTION_PROVIDER, TRANSCRIPTION_STATUS, type TranscriptLine, type
 import { fail, ok } from "$utils/actionResult"
 import { LlmUnavailableError, generateJson } from "$utils/llm"
 import service from "$utils/service"
+import { AI_PROMPT_KEY } from "$types/aiPrompts"
+import { promptFor } from "$utils/prompts"
 
 const transcriptionsService = service("transcriptions")
 
@@ -38,7 +40,8 @@ export const quotedSpeakers = (lines: TranscriptLine[]): TranscriptSpeaker[] => 
   return { label, hint: `“${text.length > MAX_HINT_LENGTH ? `${text.slice(0, MAX_HINT_LENGTH - 1)}…` : text}”`, suggestedName: null, name: null }
 })
 
-const SYSTEM_PROMPT = `You help someone who uploaded a recording (a call, a meeting) tell its speakers apart, so they can name them.
+/** The speakers' system prompt in the code: the default the staff can replace (see `promptFor`). */
+export const SPEAKERS_SYSTEM_PROMPT = `You help someone who uploaded a recording (a call, a meeting) tell its speakers apart, so they can name them.
 The transcript labels each speaker (spk_0, spk_1, ...). For every label, write:
 - "hint": a few words on who this speaker seems to be, by what they say, e.g. "the customer reporting the printer jam", "the support agent". At most 12 words, in the language of the transcript.
 - "suggestedName": their name only if the transcript makes it clear (they introduce themselves, or are called by name); otherwise null. Never guess.`
@@ -78,7 +81,7 @@ export const suggestSpeakers = async(transcription: Pick<TranscriptionSchema, "o
   const transcript = lines.map(({ at, speaker, text }) => `[${formatTimestamp(at)}] ${speaker}: ${text}`).join("\n").slice(0, MAX_TRANSCRIPT_LENGTH)
   try {
     const answer = await generateJson<{ speakers: { label: string, hint: string, suggestedName: string | null }[] }>({
-      system: SYSTEM_PROMPT,
+      system: await promptFor(AI_PROMPT_KEY.TRANSCRIPTION_SPEAKERS, transcription.organizationId, SPEAKERS_SYSTEM_PROMPT),
       prompt: `# Transcript\n\n${transcript}\n\n# Speakers to describe\n${fallback.map(({ label }) => `- ${label}`).join("\n")}`,
       usage: { organizationId: transcription.organizationId, creationDraftId: transcription.creationDraftId, userId: transcription.uploaderId, operation: AI_USAGE_OPERATION.TRANSCRIPTION },
       maxTokens: 2000,

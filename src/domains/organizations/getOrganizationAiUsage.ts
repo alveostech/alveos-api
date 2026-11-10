@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, sql, sum, count } from "drizzle-orm"
+import { and, desc, eq, gte, ne, sql, sum, count } from "drizzle-orm"
 import { aiUsageTable, usersTable } from "$schemas"
 import { JsonSchemaFastifyInstance } from "$types"
 import { AI_USAGE_OPERATION } from "$types/aiUsage"
@@ -19,7 +19,8 @@ const monthStart = (now: Date) => new Date(Date.UTC(now.getUTCFullYear(), now.ge
  */
 export const getOrganizationAiUsage = async(organizationId: number, now = new Date()) => {
   const since = monthStart(now)
-  const inPeriod = and(eq(usage.organizationId, organizationId), gte(usage.creationTimestamp, since))
+  // the staff's prompt previews are internal cost, not the organization's
+  const inPeriod = and(eq(usage.organizationId, organizationId), gte(usage.creationTimestamp, since), ne(usage.operation, AI_USAGE_OPERATION.PROMPT_PREVIEW))
 
   const [operations, people] = await Promise.all([
     db()
@@ -38,7 +39,7 @@ export const getOrganizationAiUsage = async(organizationId: number, now = new Da
   ])
 
   // every operation listed, at 0 when unused, in a fixed order
-  const byOperation = Object.values(AI_USAGE_OPERATION).map(operation => {
+  const byOperation = Object.values(AI_USAGE_OPERATION).filter(operation => operation !== AI_USAGE_OPERATION.PROMPT_PREVIEW).map(operation => {
     const row = operations.find(candidate => candidate.operation === operation)
     return { operation, calls: row?.calls ?? 0, inputTokens: Number(row?.inputTokens ?? 0), outputTokens: Number(row?.outputTokens ?? 0) }
   })

@@ -8,6 +8,8 @@ import { ISSUE_SOURCE_FAILURE, type SourceChange, type SourceReview } from "$typ
 import { MAX_MODEL_TEXT_LENGTH, UnreadableFileError, readFileForModel } from "$utils/fileForModel"
 import { generateJson } from "$utils/llm"
 import service from "$utils/service"
+import { AI_PROMPT_KEY } from "$types/aiPrompts"
+import { promptFor } from "$utils/prompts"
 
 const issueAttachmentsService = service("issueAttachments")
 
@@ -61,7 +63,8 @@ const MODEL_SCHEMA = {
   additionalProperties: false,
 }
 
-const SYSTEM_PROMPT = `You help a support team process evidence attached to an issue: call transcripts, emails, documents, screenshots and photos.
+/** The source reviews' system prompt in the code: the default the staff can replace (see `promptFor`). */
+export const SOURCE_REVIEW_SYSTEM_PROMPT = `You help a support team process evidence attached to an issue: call transcripts, emails, documents, screenshots and photos.
 Read the source and propose the changes it justifies on the issue. Propose only what the source supports; fewer good changes beat many weak ones.
 
 Change kinds and the properties each one uses (set every other property to null):
@@ -128,7 +131,7 @@ export const reviewSource = async(source: Pick<IssueSourceSchema, "issueId" | "a
   ].join("\n\n")
 
   const review = await generateJson<ModelReview>({
-    system: SYSTEM_PROMPT,
+    system: await promptFor(AI_PROMPT_KEY.SOURCE_REVIEW, issue.department.organizationId, SOURCE_REVIEW_SYSTEM_PROMPT),
     prompt,
     images: "image" in read ? [read.image] : [],
     usage: { organizationId: issue.department.organizationId, userId: source.uploaderId, operation: AI_USAGE_OPERATION.SOURCE_REVIEW },

@@ -9,10 +9,13 @@ import { fail, ok } from "$utils/actionResult"
 import { requireRole, resolveTargetDepartmentId } from "$utils/auth/securityHook"
 import { LlmUnavailableError, generateText } from "$utils/llm"
 import service from "$utils/service"
+import { AI_PROMPT_KEY } from "$types/aiPrompts"
+import { promptFor } from "$utils/prompts"
 
 const usersService = service("users")
 
-const SYSTEM_PROMPT = `You draft replies for a support team. Write the next message the team sends on the issue, as the person named in the prompt.
+/** The reply drafts' system prompt in the code: the default the staff can replace (see `promptFor`). */
+export const REPLY_DRAFT_SYSTEM_PROMPT = `You draft replies for a support team. Write the next message the team sends on the issue, as the person named in the prompt.
 - Reply to what the conversation needs now: answer the latest open question, confirm next steps, or ask for what is missing.
 - Use the knowledge base passages when they answer the question; never invent procedures, dates or promises that aren't in the issue or the passages.
 - Internal notes are context for you: never quote them or reveal their content to the requester.
@@ -43,7 +46,7 @@ export const draftIssueReply = async({ userId, departmentId, issueId, instructio
   ].filter(Boolean).join("\n\n")
 
   const body = await generateText({
-    system: SYSTEM_PROMPT,
+    system: await promptFor(AI_PROMPT_KEY.REPLY_DRAFT, brief.issue.department.organizationId, REPLY_DRAFT_SYSTEM_PROMPT),
     prompt,
     usage: { organizationId: brief.issue.department.organizationId, userId, operation: AI_USAGE_OPERATION.REPLY_DRAFT },
     maxTokens: 4000,

@@ -18,6 +18,8 @@ import { fail, ok } from "$utils/actionResult"
 import { LlmUnavailableError, streamTextWithTools } from "$utils/llm"
 import service from "$utils/service"
 import { messageSchema } from "$domains/issueStatuses/statuses"
+import { AI_PROMPT_KEY } from "$types/aiPrompts"
+import { promptFor } from "$utils/prompts"
 
 const issuesService = service("issues")
 const departmentsService = service("departments")
@@ -25,7 +27,8 @@ const organizationsService = service("organizations")
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000
 
-const SYSTEM_PROMPT = `You are Alvy, the assistant inside Alveos, a platform where support and operations teams handle issues and keep a knowledge base.
+/** Alvy's system prompt in the code: the default the staff can replace (see `promptFor`). */
+export const ASSISTANT_SYSTEM_PROMPT = `You are Alvy, the assistant inside Alveos, a platform where support and operations teams handle issues and keep a knowledge base.
 The prompt has who the person is, their departments, a one-line summary of their work, the files they shared and the conversation so far.
 Everything else you look up with tools, as the person sees it: call them when the question needs them, and only then.
 - Their issues and their departments' work: search_issues (e.g. their open issues: assignee "me", open true, sort "due"; this week's: openedFrom), get_issue for one issue in full.
@@ -125,7 +128,7 @@ export const assistantContext = async({ user, organizationId, question, history 
 
   return ok({
     request: {
-      system: SYSTEM_PROMPT,
+      system: await promptFor(AI_PROMPT_KEY.ASSISTANT, organizationId, ASSISTANT_SYSTEM_PROMPT),
       prompt,
       images: files.data.images,
       usage: { organizationId, userId, operation: AI_USAGE_OPERATION.ASSISTANT },

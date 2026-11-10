@@ -15,6 +15,7 @@ export const aiUsageOperationEnum = pgEnum("AI_USAGE_OPERATION", [
   AI_USAGE_OPERATION.ARTICLE_DRAFT,
   AI_USAGE_OPERATION.TRANSCRIPTION,
   AI_USAGE_OPERATION.CREATION_DRAFT,
+  AI_USAGE_OPERATION.PROMPT_PREVIEW,
 ])
 
 // One row per call to an AI model: what an organization (and who in it) used, for cost and future AI credits

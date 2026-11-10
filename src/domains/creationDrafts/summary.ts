@@ -8,10 +8,13 @@ import { AI_USAGE_OPERATION } from "$types/aiUsage"
 import { CREATION_DRAFT_KIND } from "$types/creationDrafts"
 import type { Locale } from "$utils/i18n"
 import { LlmUnavailableError, generateJson } from "$utils/llm"
+import { AI_PROMPT_KEY } from "$types/aiPrompts"
+import { promptFor } from "$utils/prompts"
 
 const LANGUAGES: Record<Locale, string> = { en: "English", it: "Italian", de: "German", ro: "Romanian" }
 
-const SYSTEM_PROMPT = `You write the first article of a knowledge base in Alveos, a ticketing and knowledge platform: an overview of {{subject}}, for the people who'll work in it.
+/** The creation summary's system prompt in the code: the default the staff can replace (see `promptFor`). */
+export const CREATION_SUMMARY_SYSTEM_PROMPT = `You write the first article of a knowledge base in Alveos, a ticketing and knowledge platform: an overview of {{subject}}, for the people who'll work in it.
 
 From the files, the conversation and the final proposal, write in Markdown:
 - what it is and what it does, in a short opening paragraph;
@@ -31,28 +34,30 @@ const MODEL_SCHEMA = {
   additionalProperties: false,
 } as const
 
-/**
- * The overview article written once the draft is confirmed, at the root of `space` (the new organization's,
- * or the project's): published, its author the creator. Null when the model isn't there or didn't answer:
- * creating isn't held up by it.
- */
-export const writeDraftSummary = async({ draft, space, author, name, locale }: {
+type DraftSummaryInput = {
   draft: CreationDraftSchema
-  space: KnowledgeSpace
-  author: { id: number, name: string }
+  /** The organization it's written for: the new one, or the project's; null for a preview before the organization exists. */
+  organizationId: number | null
+  authorId: number
   name: string
   locale: Locale
-}) => {
+}
+
+/**
+ * Title and Markdown of the overview article of a draft, written by the model; nothing is saved. Null when
+ * there's nothing to write it from, or the model isn't there or didn't answer.
+ */
+export const draftSummaryArticle = async({ draft, organizationId, authorId, name, locale }: DraftSummaryInput) => {
   const organization = draft.kind === CREATION_DRAFT_KIND.ORGANIZATION
   const files = await draftFilesForModel(draft.id)
   if (!files.text && draft.messages.length === 0) {
     return null
   }
-  const system = SYSTEM_PROMPT
-    .replace("{{subject}}", organization ? "an organization" : "a project")
-    .replace("{{parts}}", organization ? "departments and active projects" : "people and their roles, and its milestones")
-    .replace("{{language}}", LANGUAGES[locale])
-    .replace("{{titleHint}}", name)
+  const system = (await promptFor(AI_PROMPT_KEY.CREATION_SUMMARY, organizationId, CREATION_SUMMARY_SYSTEM_PROMPT))
+    .replaceAll("{{subject}}", organization ? "an organization" : "a project")
+    .replaceAll("{{parts}}", organization ? "departments and active projects" : "people and their roles, and its milestones")
+    .replaceAll("{{language}}", LANGUAGES[locale])
+    .replaceAll("{{titleHint}}", name)
 
   let article: { title: string, content: string }
   try {
@@ -60,7 +65,7 @@ export const writeDraftSummary = async({ draft, space, author, name, locale }: {
       system,
       prompt: `# Files\n\n${files.text || "(none)"}\n\n# Conversation\n\n${conversationText(draft.messages)}\n\n# Final proposal\n\n${JSON.stringify(draft.proposal)}`,
       images: files.images,
-      usage: { organizationId: space.organizationId, creationDraftId: draft.id, userId: author.id, operation: AI_USAGE_OPERATION.CREATION_DRAFT },
+      usage: { organizationId, creationDraftId: draft.id, userId: authorId, operation: AI_USAGE_OPERATION.CREATION_DRAFT },
       maxTokens: 8000,
     }, MODEL_SCHEMA)
   } catch (error) {
@@ -72,9 +77,22 @@ export const writeDraftSummary = async({ draft, space, author, name, locale }: {
   }
   const title = article.title.trim().slice(0, 255) || name
   const content = article.content.trim().slice(0, MAX_ARTICLE_CONTENT_LENGTH)
-  if (!content) {
+  return content ? { title, content } : null
+}
+
+/**
+ * The overview article written once the draft is confirmed, at the root of `space` (the new organization's,
+ * or the project's): published, its author the creator. Null when the model isn't there or didn't answer:
+ * creating isn't held up by it.
+ */
+export const writeDraftSummary = async({ draft, space, author, name, locale }: Omit<DraftSummaryInput, "organizationId" | "authorId"> & {
+  space: KnowledgeSpace
+  author: { id: number, name: string }
+}) => {
+  const article = await draftSummaryArticle({ draft, organizationId: space.organizationId, authorId: author.id, name, locale })
+  if (!article) {
     return null
   }
-  const created = await createKnowledgeArticle({ space, folderId: null, title, content, isDraft: false, author })
+  const created = await createKnowledgeArticle({ space, folderId: null, title: article.title, content: article.content, isDraft: false, author })
   return created.error ? null : created.data.id
 }

@@ -12,6 +12,9 @@ export const staffAuditActionEnum = pgEnum("STAFF_AUDIT_ACTION", [
   STAFF_AUDIT_ACTION.USER_UNBLOCKED,
   STAFF_AUDIT_ACTION.ORGANIZATION_BLOCKED,
   STAFF_AUDIT_ACTION.ORGANIZATION_UNBLOCKED,
+  STAFF_AUDIT_ACTION.AI_PROMPT_DRAFT_SAVED,
+  STAFF_AUDIT_ACTION.AI_PROMPT_ACTIVATED,
+  STAFF_AUDIT_ACTION.AI_PROMPT_RESET,
 ])
 
 // Who on the staff did what, from the staff dashboard: written in the same transaction as the action.

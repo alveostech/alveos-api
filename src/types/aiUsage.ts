@@ -21,4 +21,6 @@ export enum AI_USAGE_OPERATION {
   // creating an organization or a project from files: the conversation, and the summary article written on confirm;
   // and a new issue's fields read from a file
   CREATION_DRAFT = "CREATION_DRAFT",
+  // a system prompt tried by the staff from the dashboard: internal cost, never the organization's
+  PROMPT_PREVIEW = "PROMPT_PREVIEW",
 }

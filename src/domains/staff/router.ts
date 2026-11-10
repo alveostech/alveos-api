@@ -16,6 +16,12 @@ import registerStaffBlockUserRoute from "./staffBlockUser"
 import registerStaffUnblockUserRoute from "./staffUnblockUser"
 import registerStaffBlockOrganizationRoute from "./staffBlockOrganization"
 import registerStaffUnblockOrganizationRoute from "./staffUnblockOrganization"
+import registerListAiPromptsRoute from "./listAiPrompts"
+import registerGetAiPromptHistoryRoute from "./getAiPromptHistory"
+import registerSaveAiPromptDraftRoute from "./saveAiPromptDraft"
+import registerPreviewAiPromptRoute from "./previewAiPrompt"
+import registerActivateAiPromptVersionRoute from "./activateAiPromptVersion"
+import registerResetAiPromptToDefaultRoute from "./resetAiPromptToDefault"
 
 // The staff dashboard's routes: Alveos staff only, across every organization
 const prefix = "/staff"
@@ -40,5 +46,11 @@ export default (server: JsonSchemaFastifyInstance) => {
     registerStaffUnblockUserRoute(instance)
     registerStaffBlockOrganizationRoute(instance)
     registerStaffUnblockOrganizationRoute(instance)
+    registerListAiPromptsRoute(instance)
+    registerGetAiPromptHistoryRoute(instance)
+    registerSaveAiPromptDraftRoute(instance)
+    registerPreviewAiPromptRoute(instance)
+    registerActivateAiPromptVersionRoute(instance)
+    registerResetAiPromptToDefaultRoute(instance)
   }, { prefix })
 }

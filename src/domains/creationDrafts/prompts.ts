@@ -31,7 +31,7 @@ The proposal:
 - members: people of the organization listed below (their userId) who work on it, ADMIN for whoever leads it, MEMBER otherwise. Only people listed: match the files' names and emails against them, never guess between two.
 ${COMMON_RULES}`
 
-export const systemPrompt = (template: string, locale: Locale) => template.replace("{{language}}", LANGUAGES[locale])
+export const systemPrompt = (template: string, locale: Locale) => template.replaceAll("{{language}}", LANGUAGES[locale])
 
 /** The conversation so far, oldest first, without the new message. */
 export const conversationText = (messages: CreationDraftMessage[]) => messages.length === 0
