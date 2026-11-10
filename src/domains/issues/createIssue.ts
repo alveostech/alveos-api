@@ -1,8 +1,9 @@
 import { eq, sql } from "drizzle-orm"
 import { issueListItemSchema } from "./schema"
+import { CHECKLIST_TEXT_SCHEMA, checklistOwnerError, reminderFor } from "./checklist"
 import { FIELD_VALUE_PROPERTIES, listTypeFields, toNewIssueValueRows, type FieldValueInput } from "./fields"
 import { DUE_SCHEMA, LABEL_SCHEMA, PRIORITY_SCHEMA, canUseProject, closedAtFor, findIssueInDepartment, isAssignable, issueAssigneeError, issueProjectError, recordEvents, toListItem } from "./issues"
-import { confirmIssueDraft, draftFileToIssueSource, findIssueDraftToConfirm } from "$domains/creationDrafts/issueDrafts"
+import { confirmIssueDraft, deleteConfirmedDraftFiles, findIssueDraftToConfirm } from "$domains/creationDrafts/issueDrafts"
 import { departmentHandlerSchema, messageSchema } from "$domains/issueStatuses/statuses"
 import { departmentsTable } from "$schemas/DepartmentsTable"
 import { JsonSchemaFastifyInstance } from "$types"
@@ -17,6 +18,10 @@ const issuesService = service("issues")
 const issueFieldValuesService = service("issueFieldValues")
 const issueStatusesService = service("issueStatuses")
 const issueTypesService = service("issueTypes")
+const issueChecklistItemsService = service("issueChecklistItems")
+
+/** An item the issue's checklist starts with. */
+export type NewChecklistItemInput = { text: string, assigneeId?: number | null, due?: string | null, reminder?: boolean }
 
 type CreateIssueInput = {
   /** Who creates it. */
@@ -38,7 +43,9 @@ type CreateIssueInput = {
   fields?: FieldValueInput[]
   /** The project it goes in, one of the actor's. */
   projectId?: number | null
-  /** The actor's open issue draft in the department, analyzed to fill the form: its file becomes the issue's first source. */
+  /** The items its checklist starts with, in order; each assignee is one of the department's or the project's people. */
+  checklist?: NewChecklistItemInput[]
+  /** The actor's open issue draft in the department, analyzed to fill the form: its file is deleted once the issue exists. */
   draftId?: number | null
 }
 
@@ -57,10 +64,10 @@ export const takeIssueNumber = async(departmentId: number) => {
 
 /**
  * Creates an issue in its home department; shared by the route and the MCP tool. With `draftId`, the draft is
- * confirmed with the issue (once: a second try is 409) and its file then becomes the issue's first source,
- * reviewed in the background; the issue stays if that step fails.
+ * confirmed with the issue (once: a second try is 409) and its file, which only served to fill in the form,
+ * is deleted: the issue has no sources from it. `checklist`: the items it starts with, e.g. read in that file.
  */
-export const createIssue = async({ actorId, departmentId, title, description = "", typeId, priority, statusId, assigneeId = null, due = null, labels = [], requesterName = null, fields = [], projectId = null, draftId = null }: CreateIssueInput) => {
+export const createIssue = async({ actorId, departmentId, title, description = "", typeId, priority, statusId, assigneeId = null, due = null, labels = [], requesterName = null, fields = [], projectId = null, checklist = [], draftId = null }: CreateIssueInput) => {
   const [type] = await issueTypesService.list({ where: { id: typeId, departmentId }, limit: 1 })
   if (!type || type.archived) {
     return fail(400, `Issue type ${typeId} can't be used in this department`)
@@ -82,6 +89,11 @@ export const createIssue = async({ actorId, departmentId, title, description = "
   }
   if (assigneeId !== null && !(await isAssignable(departmentId, assigneeId, projectId))) {
     return fail(400, issueAssigneeError)
+  }
+  for (const { assigneeId: owner = null } of checklist) {
+    if (owner !== null && !(await isAssignable(departmentId, owner, projectId))) {
+      return fail(400, checklistOwnerError)
+    }
   }
 
   const fieldValues = toNewIssueValueRows(await listTypeFields(typeId), fields)
@@ -123,13 +135,24 @@ export const createIssue = async({ actorId, departmentId, title, description = "
     if (fieldValues.rows.length > 0) {
       await issueFieldValuesService.insert(fieldValues.rows.map(row => ({ ...row, issueId: issue.id })))
     }
+    // part of the creation: no "item added" event for each
+    if (checklist.length > 0) {
+      await issueChecklistItemsService.insert(checklist.map(item => ({
+        issueId: issue.id,
+        text: item.text.trim(),
+        creatorId: actorId,
+        assigneeId: item.assigneeId ?? null,
+        due: item.due ?? null,
+        reminder: reminderFor(item.due ?? null, item.reminder ?? false),
+      })))
+    }
     return issue.id
   })
   if (issueId === null) {
     return fail(409, "The draft was already confirmed")
   }
   if (draftId !== null) {
-    await draftFileToIssueSource({ draftId, issueId, departmentId, uploaderId: actorId })
+    await deleteConfirmedDraftFiles(draftId)
   }
 
   const created = await findIssueInDepartment(departmentId, issueId)
@@ -159,7 +182,17 @@ export default (server: JsonSchemaFastifyInstance) => {
           due: DUE_SCHEMA,
           labels: { type: "array", maxItems: 20, items: LABEL_SCHEMA },
           projectId: { type: ["number", "null"] },
-          // from createIssueDraft, once its file is uploaded: the file becomes the issue's first source
+          checklist: {
+            type: "array",
+            maxItems: 50,
+            items: {
+              type: "object",
+              properties: { text: CHECKLIST_TEXT_SCHEMA, assigneeId: { type: ["number", "null"] }, due: DUE_SCHEMA, reminder: { type: "boolean" } },
+              required: ["text"],
+              additionalProperties: false,
+            },
+          },
+          // from createIssueDraft, once its file is uploaded: the file is deleted once the issue exists
           draftId: { type: ["number", "null"] },
           requesterName: { type: ["string", "null"], maxLength: 255 },
           fields: {

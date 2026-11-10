@@ -1,23 +1,18 @@
-import { randomUUID } from "crypto"
 import { and, eq } from "drizzle-orm"
 import { creationDraftFilesBucket } from "./files"
-import { attachmentsBucket } from "$domains/issues/conversation"
-import { createIssueSource } from "$domains/issues/createIssueSource"
 import { listTypeFields } from "$domains/issues/fields"
 import { listDepartmentIssueLabels } from "$domains/issues/listDepartmentIssueLabels"
-import { creationDraftsTable } from "$schemas"
+import { creationDraftFilesTable, creationDraftsTable, transcriptionsTable } from "$schemas"
 import type { CreationDraftSchema } from "$schemas/CreationDraftsTable"
 import { AI_USAGE_OPERATION } from "$types/aiUsage"
 import { ASSISTANT_FILE_STATUS } from "$types/assistant"
 import { CREATION_DRAFT_KIND, CREATION_DRAFT_STATUS, type IssueProposal } from "$types/creationDrafts"
-import { CUSTOM_FIELD_KIND, ISSUE_ATTACHMENT_STATUS, ISSUE_PRIORITY } from "$types/issues"
-import { TRANSCRIPTION_STATUS } from "$types/transcriptions"
+import { CUSTOM_FIELD_KIND, ISSUE_PRIORITY } from "$types/issues"
 import { fail, ok } from "$utils/actionResult"
 import { db } from "$utils/drizzle/transaction"
 import { MAX_MODEL_TEXT_LENGTH, UnreadableFileError, readFileForModel } from "$utils/fileForModel"
 import { generateJson } from "$utils/llm"
 import service from "$utils/service"
-import { isRecording } from "$utils/transcription"
 import { AI_PROMPT_KEY } from "$types/aiPrompts"
 import { promptFor } from "$utils/prompts"
 
@@ -25,10 +20,9 @@ const creationDraftsService = service("creationDrafts")
 const creationDraftFilesService = service("creationDraftFiles")
 const issueTypesService = service("issueTypes")
 const organizationUsersService = service("organizationUsers")
-const issueAttachmentsService = service("issueAttachments")
-const transcriptionsService = service("transcriptions")
 
 const MAX_PROPOSED_LABELS = 5
+const MAX_PROPOSED_CHECKLIST_ITEMS = 20
 
 export const EMPTY_ISSUE_PROPOSAL: IssueProposal = {
   title: null,
@@ -39,12 +33,16 @@ export const EMPTY_ISSUE_PROPOSAL: IssueProposal = {
   requesterName: null,
   assigneeId: null,
   fields: [],
+  checklist: [],
 }
 
 const nullable = (type: string) => ({ type: [type, "null"] })
 
 /** What the model answers: every property present, `null` (or empty) where the file says nothing. */
-type ModelProposal = Omit<IssueProposal, "fields"> & { fields: { fieldId: number, value: string | null }[] }
+type ModelProposal = Omit<IssueProposal, "fields" | "checklist"> & {
+  fields: { fieldId: number, value: string | null }[]
+  checklist: NonNullable<IssueProposal["checklist"]>
+}
 
 const MODEL_SCHEMA = {
   type: "object",
@@ -66,14 +64,24 @@ const MODEL_SCHEMA = {
         additionalProperties: false,
       },
     },
+    checklist: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: { text: { type: "string" }, assigneeId: nullable("integer"), due: nullable("string") },
+        required: ["text", "assigneeId", "due"],
+        additionalProperties: false,
+      },
+    },
   },
-  required: ["title", "description", "priority", "due", "labels", "requesterName", "assigneeId", "fields"],
+  required: ["title", "description", "priority", "due", "labels", "requesterName", "assigneeId", "fields", "checklist"],
   additionalProperties: false,
 }
 
 /** The system prompt of an issue read from a file, in the code: the default the staff can replace (see `promptFor`). */
 export const ISSUE_FROM_FILE_SYSTEM_PROMPT = `You help a support team open a new issue from a file: a call transcript, an email, a document, a screenshot or a photo.
 Read the file and fill in the issue's fields with what it says. Fill in only what the file supports; leave the rest null or empty — a wrong value costs more than an empty one.
+The file isn't read again once the issue is created: everything the team needs from it goes in the issue now.
 
 - "title": a short summary of the problem or request, under 100 characters.
 - "description": what the file says that the team needs to act on (Markdown), "" if it says nothing useful.
@@ -83,6 +91,8 @@ Read the file and fill in the issue's fields with what it says. Fill in only wha
 - "requesterName": who is asking (a customer's or a colleague's name), only when the issue type has a requester; else null.
 - "assigneeId": only if the file says who should take it, from "People".
 - "fields": values for the fields listed under "Fields"; for a select field the value is one of its options (several separated by ", " for a multi-select); dates as YYYY-MM-DD.
+- "checklist": the concrete steps or follow-ups the file asks for (e.g. "Call the customer back", "Send the corrected invoice"), up to ${MAX_PROPOSED_CHECKLIST_ITEMS}, each a short imperative;
+  "assigneeId" only if the file says who does it, from "People", and "due" (YYYY-MM-DD) only if it gives a date; [] when it asks for none.
 
 Use only the ids listed in the prompt. Write in the language of the file.`
 
@@ -197,6 +207,12 @@ export const proposeIssueFromDraftFile = async({ draft, typeId }: { draft: Creat
     requesterName: type.hasRequester ? answer.requesterName?.trim().slice(0, 255) || null : null,
     assigneeId: answer.assigneeId !== null && personIds.has(answer.assigneeId) ? answer.assigneeId : null,
     fields: proposedFields,
+    checklist: answer.checklist.flatMap(item => {
+      const text = item.text.trim().slice(0, 1000)
+      return text
+        ? [{ text, assigneeId: item.assigneeId !== null && personIds.has(item.assigneeId) ? item.assigneeId : null, due: isDate(item.due) ? item.due : null }]
+        : []
+    }).slice(0, MAX_PROPOSED_CHECKLIST_ITEMS),
   }
   return ok(proposal)
 }
@@ -239,48 +255,18 @@ export const confirmIssueDraft = async(draftId: number) => {
 }
 
 /**
- * Once the issue exists: the confirmed draft's file is copied to the issue's attachments and becomes its first
- * source, reviewed in the background as any source. A recording already transcribed keeps its transcription
- * (moved off the draft); one that isn't is transcribed again from its copy. The draft's copy is deleted after.
- * Resolves to `false` when the file couldn't be copied (logged): the issue stays, without its source.
+ * Once the issue exists: the confirmed draft's file only served to fill in the form, so it's deleted with its
+ * transcription; the issue keeps nothing of it. The draft's row stays CONFIRMED (so it makes one issue) until the
+ * stale drafts job deletes it. A stored object left behind is only logged.
  */
-export const draftFileToIssueSource = async({ draftId, issueId, departmentId, uploaderId }: { draftId: number, issueId: number, departmentId: number, uploaderId: number }) => {
-  const file = await draftFile(draftId)
-  if (!file) {
-    return false
+export const deleteConfirmedDraftFiles = async(draftId: number) => {
+  const files = await db().delete(creationDraftFilesTable)
+    .where(eq(creationDraftFilesTable.draftId, draftId))
+    .returning({ s3Key: creationDraftFilesTable.s3Key })
+  await db().delete(transcriptionsTable).where(eq(transcriptionsTable.creationDraftId, draftId))
+  for (const { s3Key } of files) {
+    await creationDraftFilesBucket.bucket.deleteObject(s3Key).catch((error: unknown) => {
+      console.error(`Draft file ${s3Key} not deleted`, error)
+    })
   }
-  const s3Key = attachmentsBucket.key(issueId, randomUUID())
-  try {
-    await attachmentsBucket.bucket.copyFrom(creationDraftFilesBucket.bucket, file.s3Key, s3Key)
-  } catch (error) {
-    console.error(`Draft file ${file.id} not copied to issue ${issueId}`, error)
-    return false
-  }
-
-  const transcription = isRecording(file) && file.transcriptionId ? await transcriptionsService.get(file.transcriptionId) : null
-  const transcribed = transcription?.status === TRANSCRIPTION_STATUS.DONE ? transcription : null
-  const attachment = await issueAttachmentsService.insert({
-    issueId,
-    uploaderId,
-    s3Key,
-    fileName: file.fileName,
-    mimeType: file.mimeType,
-    size: file.size,
-    durationSeconds: file.durationSeconds,
-    transcriptionId: transcribed?.id ?? null,
-    status: ISSUE_ATTACHMENT_STATUS.READY,
-  })
-  if (transcribed) {
-    // off the draft: deleting the draft would delete it with itself
-    await transcriptionsService.update(transcribed.id, { creationDraftId: null })
-  }
-  const source = await createIssueSource({ uploaderId, departmentId, issueId, attachmentId: attachment.id })
-  if (source.error) {
-    console.error(`Draft file ${file.id} not made a source of issue ${issueId}: ${source.error.message}`)
-  }
-
-  await creationDraftFilesBucket.bucket.deleteObject(file.s3Key).catch((error: unknown) => {
-    console.error(`Draft file ${file.s3Key} not deleted`, error)
-  })
-  return source.error === undefined
 }

@@ -2,6 +2,7 @@ import { after, before, describe, it } from "node:test"
 import assert from "node:assert"
 import client from "$sdk/client"
 import { postgresInstance } from "$utils/drizzle/instance"
+import service from "$utils/service"
 import { addOrganizationMember, createOrganizationFixture, loginAs } from "./_fixtures"
 
 // None of these calls the language model: the files are "PDFs" it can't read, so the analysis is refused before
@@ -104,7 +105,7 @@ void describe("issue drafts", () => {
     assert.strictEqual((await client.creationDrafts.analyzeIssueDraft({ draftId: draft.id, typeId })).status, 404)
   })
 
-  void it("makes one issue, whose first source is the draft's file", async() => {
+  void it("makes one issue, keeping nothing of the draft's file: no source, no attachment", async() => {
     await loginAs(fixture.member.email)
     const draft = await createDraft()
     assert.strictEqual((await createIssue(draft.id)).status, 400, "a draft without its file")
@@ -114,12 +115,34 @@ void describe("issue drafts", () => {
     assert.strictEqual(created.status, 200)
     const sources = await client.issues.listIssueSources({ handler: { targetIssueId: created.data.id }, issueId: created.data.id })
     assert.strictEqual(sources.status, 200)
-    assert.strictEqual(sources.data.length, 1)
-    assert.strictEqual(sources.data[0]?.fileName, "customer-call.pdf")
+    assert.deepStrictEqual(sources.data, [])
+    assert.deepStrictEqual(await service("issueAttachments").list({ where: { issueId: created.data.id } }), [])
+    assert.deepStrictEqual(await service("creationDraftFiles").list({ where: { draftId: draft.id } }), [])
 
     const confirmed = await client.creationDrafts.getCreationDraft({ draftId: draft.id })
     assert.strictEqual(confirmed.data.status, "CONFIRMED")
     assert.strictEqual((await createIssue(draft.id)).status, 409)
+  })
+
+  void it("starts the issue's checklist with the items given", async() => {
+    await loginAs(fixture.member.email)
+    const created = await client.issues.createIssue({
+      handler: department,
+      title: "Follow-ups from a call",
+      typeId,
+      priority: "MEDIUM",
+      checklist: [{ text: "Call the customer back", due: "2030-01-15", reminder: true }, { text: "Send the corrected invoice", assigneeId: fixture.member.id }],
+    })
+    assert.strictEqual(created.status, 200)
+    const items = await service("issueChecklistItems").list({ where: { issueId: created.data.id }, orderBy: { id: "asc" } })
+    assert.deepStrictEqual(items.map(({ text, assigneeId, due, reminder }) => ({ text, assigneeId, due, reminder })), [
+      { text: "Call the customer back", assigneeId: null, due: "2030-01-15", reminder: true },
+      { text: "Send the corrected invoice", assigneeId: fixture.member.id, due: null, reminder: false },
+    ])
+
+    const outsider = await addOrganizationMember(fixture.organizationId, "checklist-outsider")
+    const refused = await client.issues.createIssue({ handler: department, title: "Owned elsewhere", typeId, priority: "MEDIUM", checklist: [{ text: "Not theirs", assigneeId: outsider.id }] })
+    assert.strictEqual(refused.status, 400)
   })
 
   void it("is only its creator's, in its own department", async() => {

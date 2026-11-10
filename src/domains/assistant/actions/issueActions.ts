@@ -1,5 +1,6 @@
 import { z } from "zod"
-import { createIssue } from "$domains/issues/createIssue"
+import { CHECKLIST_TEXT_SCHEMA } from "$domains/issues/checklist"
+import { type NewChecklistItemInput, createIssue } from "$domains/issues/createIssue"
 import { FIELD_VALUE_PROPERTIES, type FieldValueInput } from "$domains/issues/fields"
 import { DUE_SCHEMA, LABEL_SCHEMA, PRIORITY_SCHEMA, canUseProject, findIssueInDepartment, isAssignable, issueAssigneeError, issueProjectError } from "$domains/issues/issues"
 import { canReopenIssue, isReopening, reopenForbiddenError, reopenReasonError } from "$domains/issues/reopen"
@@ -39,8 +40,9 @@ export type IssueProposal = {
   labels?: string[]
   requesterName: string | null
   projectId: number | null
-  /** Custom field values: only the person's edits set them. */
+  /** Custom field values and the checklist it starts with: only the person's edits set them. */
   fields?: FieldValueInput[]
+  checklist?: NewChecklistItemInput[]
 }
 
 /** JSON Schema of `IssueProposal`: the editable values of a proposal, and the edits the person confirms it with. */
@@ -65,6 +67,16 @@ export const issueProposalSchema = {
         type: "object",
         properties: { fieldId: { type: "number" }, ...FIELD_VALUE_PROPERTIES },
         required: ["fieldId"],
+        additionalProperties: false,
+      },
+    },
+    checklist: {
+      type: "array",
+      maxItems: 50,
+      items: {
+        type: "object",
+        properties: { text: CHECKLIST_TEXT_SCHEMA, assigneeId: { type: ["number", "null"] }, due: DUE_SCHEMA, reminder: { type: "boolean" } },
+        required: ["text"],
         additionalProperties: false,
       },
     },
@@ -117,7 +129,7 @@ export const createIssueAction = defineAction({
     name: "propose_create_issue",
     description: "Propose a new issue in one of the person's departments, e.g. for each problem or request found in a shared file. "
       + "Get valid ids with get_department_options first; pick a type without required fields. "
-      + "If the person is in any project (list_projects) and hasn't said whether the issue belongs to one, ask them which, or none, before proposing it. "
+      + "Put it in one of the person's projects (list_projects) whenever one fits: pick it from the context, ask which if several could, omit it only when none fits. "
       + "It's only created once the person confirms it in the app, where they can also edit it: say it's proposed, never that it's done.",
   },
   input: z.strictObject({

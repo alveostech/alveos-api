@@ -114,6 +114,17 @@ export const ISSUE_PROPOSAL_SCHEMA = {
         additionalProperties: false,
       },
     },
+    // missing on proposals saved before checklists
+    checklist: {
+      type: "array",
+      maxItems: 50,
+      items: {
+        type: "object",
+        properties: { text: { type: "string", maxLength: 1000 }, assigneeId: { type: ["number", "null"] }, due: DATE },
+        required: ["text", "assigneeId", "due"],
+        additionalProperties: false,
+      },
+    },
   },
   required: ["title", "description", "priority", "due", "labels", "requesterName", "assigneeId", "fields"],
   additionalProperties: false,

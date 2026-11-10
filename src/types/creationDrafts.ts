@@ -80,6 +80,8 @@ export type IssueProposal = {
   assigneeId: number | null
   /** a select field's `optionIds`, a text or date field's `value` */
   fields: { fieldId: number, value: string | null, optionIds: number[] }[]
+  /** the items its checklist starts with (due: YYYY-MM-DD); missing on proposals saved before checklists */
+  checklist?: { text: string, assigneeId: number | null, due: string | null }[]
 }
 
 export type CreationDraftProposal = OrganizationProposal | ProjectProposal | IssueProposal
