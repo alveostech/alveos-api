@@ -33,6 +33,7 @@ export interface UserPublicSchema {
     | "SKY"
     | "PURPLE";
   locale: "EN" | "IT" | "DE" | "RO" | null;
+  lastActiveAt: null;
   creationTimestamp: any;
 }
 
@@ -70,6 +71,7 @@ export interface UserExtendedSchema {
     | "SKY"
     | "PURPLE";
   locale: "EN" | "IT" | "DE" | "RO" | null;
+  lastActiveAt: null;
   creationTimestamp: any;
   displayName: string;
 }
@@ -97,6 +99,7 @@ export interface UserWithOrganizationsSchema {
     | "SKY"
     | "PURPLE";
   locale: "EN" | "IT" | "DE" | "RO" | null;
+  lastActiveAt: null;
   creationTimestamp: any;
   organizationUsers: {
     /**
@@ -206,6 +209,7 @@ export interface OrganizationUserPublicSchema {
     | "SKY"
     | "PURPLE";
   locale: "EN" | "IT" | "DE" | "RO" | null;
+  lastActiveAt: null;
   creationTimestamp: any;
   blocked: boolean;
   departments: {
@@ -331,6 +335,7 @@ export interface DepartmentUserPublicSchema {
     | "SKY"
     | "PURPLE";
   locale: "EN" | "IT" | "DE" | "RO" | null;
+  lastActiveAt: null;
   creationTimestamp: any;
   blocked: boolean;
   openIssueCount: number;
@@ -2785,6 +2790,7 @@ export class Api<
             | "SKY"
             | "PURPLE";
           locale: "EN" | "IT" | "DE" | "RO" | null;
+          lastActiveAt: null;
           creationTimestamp: any;
         }[],
         any
@@ -2835,6 +2841,7 @@ export class Api<
             | "SKY"
             | "PURPLE";
           locale: "EN" | "IT" | "DE" | "RO" | null;
+          lastActiveAt: null;
           creationTimestamp: any;
         },
         {
@@ -2900,6 +2907,7 @@ export class Api<
             | "SKY"
             | "PURPLE";
           locale: "EN" | "IT" | "DE" | "RO" | null;
+          lastActiveAt: null;
           creationTimestamp: any;
         },
         {
@@ -3041,6 +3049,7 @@ export class Api<
             | "SKY"
             | "PURPLE";
           locale: "EN" | "IT" | "DE" | "RO" | null;
+          lastActiveAt: null;
           creationTimestamp: any;
         },
         {
@@ -3111,6 +3120,7 @@ export class Api<
             | "SKY"
             | "PURPLE";
           locale: "EN" | "IT" | "DE" | "RO" | null;
+          lastActiveAt: null;
           creationTimestamp: any;
           organizationUsers: {
             /**
@@ -3282,6 +3292,7 @@ export class Api<
             | "SKY"
             | "PURPLE";
           locale: "EN" | "IT" | "DE" | "RO" | null;
+          lastActiveAt: null;
           creationTimestamp: any;
         },
         | {
@@ -3371,6 +3382,7 @@ export class Api<
             | "SKY"
             | "PURPLE";
           locale: "EN" | "IT" | "DE" | "RO" | null;
+          lastActiveAt: null;
           creationTimestamp: any;
         },
         | {
@@ -3550,6 +3562,7 @@ export class Api<
               | "SKY"
               | "PURPLE";
             locale: "EN" | "IT" | "DE" | "RO" | null;
+            lastActiveAt: null;
             creationTimestamp: any;
             blocked: boolean;
             departments: {
@@ -4119,6 +4132,7 @@ export class Api<
               | "SKY"
               | "PURPLE";
             locale: "EN" | "IT" | "DE" | "RO" | null;
+            lastActiveAt: null;
             creationTimestamp: any;
             blocked: boolean;
             openIssueCount: number;
@@ -15103,6 +15117,340 @@ export class Api<
         format: "json",
         ...params,
       }),
+
+    /**
+     * No description
+     *
+     * @tags staff
+     * @name GetPlatformOverview
+     * @summary The platform at a glance: organizations, people, recent activity and AI cost
+     * @request POST:/staff/platform/overview
+     */
+    getPlatformOverview: (data: object, params: RequestParams = {}) =>
+      this.request<
+        {
+          organizations: number;
+          users: {
+            total: number;
+            staff: number;
+            pending: number;
+            blocked: number;
+            active7Days: number;
+            active30Days: number;
+          };
+          aiCost: {
+            /** @format date-time */
+            since: string;
+            thisMonthUsd: number;
+            lastMonthUsd: number;
+            callsThisMonth: number;
+            unpricedCallsThisMonth: number;
+          };
+        },
+        any
+      >({
+        path: `/staff/platform/overview`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags staff
+     * @name ListPlatformOrganizations
+     * @summary Get every organization on the platform, with how it uses it
+     * @request POST:/staff/platform/organizations/list
+     */
+    listPlatformOrganizations: (
+      data: {
+        /** @min 1 */
+        page?: number;
+        /**
+         * @min 1
+         * @max 100
+         */
+        nItems?: number;
+        sorter?:
+          | "name"
+          | "-name"
+          | "creationTimestamp"
+          | "-creationTimestamp"
+          | "aiCost"
+          | "-aiCost"
+          | "lastActivity"
+          | "-lastActivity";
+        /** @maxLength 255 */
+        q?: string;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          items: {
+            id: number;
+            name: string;
+            /** @format date-time */
+            creationTimestamp: string;
+            members: number;
+            activeMembers: number;
+            /** @format date-time */
+            lastActivityAt: null | string;
+            departments: number;
+            issuesOpened: number;
+            assistantConversations: number;
+            aiCostThisMonthUsd: number;
+          }[];
+          pagination: {
+            page: number;
+            totalPages: number;
+            totalItems: number;
+            nItems: number;
+          };
+        },
+        any
+      >({
+        path: `/staff/platform/organizations/list`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description From the first day of this month (UTC) to now unless `from` / `to` say otherwise; at most a year.
+     *
+     * @tags staff
+     * @name GetPlatformOrganizationUsage
+     * @summary One organization's AI usage and cost over a range
+     * @request POST:/staff/platform/organizations/usage
+     */
+    getPlatformOrganizationUsage: (
+      data: {
+        organizationId: number;
+        /** @format date-time */
+        from?: string;
+        /** @format date-time */
+        to?: string;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          organization: {
+            id: number;
+            name: string;
+            /** @format date-time */
+            creationTimestamp: string;
+          };
+          /** @format date-time */
+          from: string;
+          /** @format date-time */
+          to: string;
+          costUsd: number;
+          calls: number;
+          unpricedCalls: number;
+          byOperation: {
+            operation:
+              | "KNOWLEDGE_INDEXING"
+              | "KNOWLEDGE_SEARCH"
+              | "ISSUE_INDEXING"
+              | "ISSUE_SEARCH"
+              | "SOURCE_REVIEW"
+              | "ASSISTANT"
+              | "REPLY_DRAFT"
+              | "ARTICLE_DRAFT"
+              | "TRANSCRIPTION"
+              | "CREATION_DRAFT";
+            calls: number;
+            unpricedCalls: number;
+            inputTokens: number;
+            outputTokens: number;
+            costUsd: number;
+          }[];
+          byDay: {
+            day: string;
+            calls: number;
+            costUsd: number;
+          }[];
+          byUser: {
+            user: {
+              id: number;
+              name: string;
+              email: string;
+            };
+            calls: number;
+            costUsd: number;
+          }[];
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/staff/platform/organizations/usage`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags staff
+     * @name ListPlatformUsers
+     * @summary Get every account on the platform, with its organizations, activity and AI cost
+     * @request POST:/staff/platform/users/list
+     */
+    listPlatformUsers: (
+      data: {
+        /** @min 1 */
+        page?: number;
+        /**
+         * @min 1
+         * @max 100
+         */
+        nItems?: number;
+        sorter?:
+          | "name"
+          | "-name"
+          | "email"
+          | "-email"
+          | "creationTimestamp"
+          | "-creationTimestamp"
+          | "lastActiveAt"
+          | "-lastActiveAt"
+          | "aiCost"
+          | "-aiCost";
+        /** @maxLength 255 */
+        q?: string;
+        role?: "CUSTOMER" | "STAFF";
+        blocked?: boolean;
+        organizationId?: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          items: {
+            id: number;
+            name: string;
+            email: string;
+            avatarColor:
+              | "BLUE"
+              | "CYAN"
+              | "VIOLET"
+              | "PINK"
+              | "EMERALD"
+              | "ORANGE"
+              | "SKY"
+              | "PURPLE";
+            role: "CUSTOMER" | "STAFF";
+            accountCompleted: boolean;
+            blocked: boolean;
+            /** @format date-time */
+            lastActiveAt: null | string;
+            /** @format date-time */
+            creationTimestamp: string;
+            organizations: {
+              id: number;
+              name: string;
+              role: "ADMIN" | "MEMBER";
+              blocked: boolean;
+            }[];
+            aiCostThisMonthUsd: number;
+          }[];
+          pagination: {
+            page: number;
+            totalPages: number;
+            totalItems: number;
+            nItems: number;
+          };
+        },
+        any
+      >({
+        path: `/staff/platform/users/list`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description From the first day of this month (UTC) to now unless `from` / `to` say otherwise; at most a year.
+     *
+     * @tags staff
+     * @name GetPlatformAiUsage
+     * @summary The platform's AI usage and cost over a range
+     * @request POST:/staff/platform/ai-usage
+     */
+    getPlatformAiUsage: (
+      data: {
+        /** @format date-time */
+        from?: string;
+        /** @format date-time */
+        to?: string;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /** @format date-time */
+          from: string;
+          /** @format date-time */
+          to: string;
+          costUsd: number;
+          calls: number;
+          unpricedCalls: number;
+          byOperation: {
+            operation:
+              | "KNOWLEDGE_INDEXING"
+              | "KNOWLEDGE_SEARCH"
+              | "ISSUE_INDEXING"
+              | "ISSUE_SEARCH"
+              | "SOURCE_REVIEW"
+              | "ASSISTANT"
+              | "REPLY_DRAFT"
+              | "ARTICLE_DRAFT"
+              | "TRANSCRIPTION"
+              | "CREATION_DRAFT";
+            calls: number;
+            unpricedCalls: number;
+            inputTokens: number;
+            outputTokens: number;
+            costUsd: number;
+          }[];
+          byDay: {
+            day: string;
+            calls: number;
+            costUsd: number;
+          }[];
+          byOrganization: {
+            organization: {
+              id: number;
+              name: string;
+            };
+            calls: number;
+            costUsd: number;
+          }[];
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/staff/platform/ai-usage`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
   };
   creationDrafts = {
     /**
@@ -16332,6 +16680,7 @@ export class Api<
               | "SKY"
               | "PURPLE";
             locale: "EN" | "IT" | "DE" | "RO" | null;
+            lastActiveAt: null;
             creationTimestamp: any;
             organizationUsers: {
               /**
@@ -16492,6 +16841,7 @@ export class Api<
             | "SKY"
             | "PURPLE";
           locale: "EN" | "IT" | "DE" | "RO" | null;
+          lastActiveAt: null;
           creationTimestamp: any;
         },
         {

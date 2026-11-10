@@ -30,6 +30,8 @@ export const usersTable = pgTable("Users", {
   avatarColor: avatarColorEnum().notNull().default(AVATAR_COLOR.BLUE),
   // from the Accept-Language of their requests; null until they use the app, then emails go out in English
   locale: userLocaleEnum(),
+  // the last time they used the app, to the hour (the preHandler writes it at most once an hour); null if never
+  lastActiveAt: timestamp({ withTimezone: true }),
   creationTimestamp: timestamp({ withTimezone: true }).notNull().defaultNow(),
 }, table => [
   // one account per email in any case — see `findUserByEmail`

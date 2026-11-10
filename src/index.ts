@@ -50,6 +50,9 @@ import S3, { bucketConfigs } from "$utils/S3"
 
 const server = Fastify().withTypeProvider<JsonSchemaToTsProvider>()
 
+// How often a signed-in user's lastActiveAt is written: the staff dashboard counts active users by the day
+const ACTIVITY_WRITE_INTERVAL_MS = 60 * 60 * 1000
+
 server.register(fastifyStatic, {
   root: `${__dirname}/public`,
 })
@@ -103,6 +106,12 @@ void (async() => {
     if (locale && locale !== user.locale) {
       await service("users").update(user.id, { locale })
       user.locale = locale
+    }
+    // what "active" means on the staff dashboard: written at most once an hour, not on every request
+    const now = new Date()
+    if (!user.lastActiveAt || now.getTime() - user.lastActiveAt.getTime() >= ACTIVITY_WRITE_INTERVAL_MS) {
+      await service("users").update(user.id, { lastActiveAt: now })
+      user.lastActiveAt = now
     }
     req.user = user
   })

@@ -1,0 +1,1 @@
+ALTER TABLE "Users" ADD COLUMN "lastActiveAt" timestamp with time zone;

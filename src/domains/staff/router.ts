@@ -7,6 +7,11 @@ import registerRevokeStaffRoute from "./revokeStaff"
 import registerListStaffAuditLogRoute from "./listStaffAuditLog"
 import registerListAiModelPricesRoute from "./listAiModelPrices"
 import registerSetAiModelPriceRoute from "./setAiModelPrice"
+import registerGetPlatformOverviewRoute from "./getPlatformOverview"
+import registerListPlatformOrganizationsRoute from "./listPlatformOrganizations"
+import registerGetPlatformOrganizationUsageRoute from "./getPlatformOrganizationUsage"
+import registerListPlatformUsersRoute from "./listPlatformUsers"
+import registerGetPlatformAiUsageRoute from "./getPlatformAiUsage"
 
 // The staff dashboard's routes: Alveos staff only, across every organization
 const prefix = "/staff"
@@ -22,5 +27,10 @@ export default (server: JsonSchemaFastifyInstance) => {
     registerListStaffAuditLogRoute(instance)
     registerListAiModelPricesRoute(instance)
     registerSetAiModelPriceRoute(instance)
+    registerGetPlatformOverviewRoute(instance)
+    registerListPlatformOrganizationsRoute(instance)
+    registerGetPlatformOrganizationUsageRoute(instance)
+    registerListPlatformUsersRoute(instance)
+    registerGetPlatformAiUsageRoute(instance)
   }, { prefix })
 }
