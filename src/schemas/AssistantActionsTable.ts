@@ -20,7 +20,8 @@ export const assistantActionStatusEnum = pgEnum("ASSISTANT_ACTION_STATUS", [
 ])
 
 // Something Alvy proposed to do for the person who asked. Kept here, not sent back by the client, so
-// what's confirmed is exactly what was proposed; permissions are checked when it's confirmed
+// what's confirmed is exactly what was proposed, or what the person edited it to (a create-issue
+// proposal), checked again; permissions are checked when it's confirmed
 export const assistantActionsTable = pgTable("AssistantActions", {
   id: serial().primaryKey(),
   organizationId: integer().notNull().references(() => organizationsTable.id, { onDelete: "cascade" }),

@@ -67,23 +67,42 @@ const findProposed = async({ user, organizationId }: ActionContext, actionId: nu
 /**
  * Does what the person confirmed, as they are now: permissions are checked again, since they may
  * have changed since it was proposed. A refusal is kept on the action (FAILED), not thrown.
+ * With `edits` (for an action with `revise`), it does the edited action instead and keeps it as
+ * proposed: a refusal is returned and the action stays PROPOSED, for the person to fix their edits.
  */
-export const confirmAction = async(ctx: ActionContext, actionId: number) => {
+export const confirmAction = async(ctx: ActionContext, actionId: number, edits?: unknown) => {
   const found = await findProposed(ctx, actionId)
   if (found.error) {
     return found
   }
   const row = found.data
   const action = ACTIONS[row.type]
-  const target = action.target(ctx, row.input)
+  let input = row.input
+  let preview = row.preview
+  if (edits !== undefined) {
+    if (!action.revise) {
+      return fail(400, "This action can't be edited")
+    }
+    const revised = await action.revise(ctx, edits)
+    if (revised.error) {
+      return revised
+    }
+    // every action's `Stored` is a plain object
+    input = revised.data.stored as Record<string, unknown>
+    preview = revised.data.preview
+  }
+  const target = action.target(ctx, input)
   const result = !await isAuthorized(ctx.user, action.security, target)
     ? fail(403, NOT_ALLOWED)
     : await isInArchivedDepartment(target)
       ? fail(409, archivedDepartmentError)
-      : await action.execute(ctx, row.input)
+      : await action.execute(ctx, input)
+  if (result.error && edits !== undefined) {
+    return result
+  }
   await assistantActionsService.update(actionId, result.error
     ? { status: ASSISTANT_ACTION_STATUS.FAILED, error: result.error.message, resolvedTimestamp: new Date() }
-    : { status: ASSISTANT_ACTION_STATUS.DONE, outcome: result.data, resolvedTimestamp: new Date() })
+    : { status: ASSISTANT_ACTION_STATUS.DONE, outcome: result.data, input, preview, resolvedTimestamp: new Date() })
   return ok(toActionView(await assistantActionsService.getOrFail(actionId)))
 }
 

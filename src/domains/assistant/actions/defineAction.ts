@@ -12,6 +12,8 @@ export type ActionContext = { user: UserSchema, organizationId: number, exchange
  * Something Alvy can propose to do. `prepare` runs when it's proposed: it checks the action can be
  * done and describes it; `stored` is what's kept and what `execute` runs once it's confirmed.
  * `security` is the mirrored route's, checked against `target` both when proposed and when confirmed.
+ * `revise`, for an action the person can edit before confirming: checks their edits, which replace
+ * `stored` whole (already validated against the confirm route's schema), and describes them again.
  * Methods, not function properties, so every definition fits the registry's `unknown` `Stored`.
  */
 export type ActionDefinition<Input extends z.ZodObject, Stored> = {
@@ -19,6 +21,7 @@ export type ActionDefinition<Input extends z.ZodObject, Stored> = {
   input: Input
   security: SecurityNode
   prepare(ctx: ActionContext, input: z.infer<Input>): Promise<ActionResult<{ stored: Stored, preview: AssistantActionPreview }>>
+  revise?(ctx: ActionContext, edits: Stored): Promise<ActionResult<{ stored: Stored, preview: AssistantActionPreview }>>
   target(ctx: ActionContext, stored: Stored): HandlerTarget
   execute(ctx: ActionContext, stored: Stored): Promise<ActionResult<AssistantActionOutcome>>
 }

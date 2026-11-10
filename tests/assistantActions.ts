@@ -95,6 +95,79 @@ void describe("assistant actions", () => {
     await client.organizations.setOrganizationUserDepartments({ handler, userId: fixture.member.id, departments: [{ departmentId, role: "MEMBER" }] })
   })
 
+  void describe("in a project", () => {
+    let projectId: number
+    let otherProjectId: number
+
+    before(async() => {
+      await loginAs(fixture.admin.email)
+      const department = { targetDepartmentId: departmentId }
+      const { data: project } = await client.projects.createProject({ handler: department, name: "Alvy launch", members: [{ userId: fixture.member.id, role: "MEMBER" }] })
+      projectId = project.id
+      const { data: other } = await client.projects.createProject({ handler: department, name: "Not the member's", members: [] })
+      otherProjectId = other.id
+    })
+
+    void it("creates the issue in the project it was proposed for", async() => {
+      const proposed = await proposeAction(await as(fixture.member.id), ASSISTANT_ACTION_TYPE.CREATE_ISSUE, {
+        departmentId, typeId, title: "Launch checklist", description: "", priority: "MEDIUM", projectId,
+      })
+      assert.ok(proposed.data, proposed.error?.message)
+      assert.strictEqual(proposed.data.preview.project, "Alvy launch")
+      assert.strictEqual(proposed.data.issue?.projectId, projectId)
+
+      await loginAs(fixture.member.email)
+      const confirmed = await client.assistant.confirmAssistantAction({ handler, actionId: proposed.data.id })
+      assert.ok(confirmed.data.outcome?.kind === "issue")
+      const issue = await service("issues").getOrFail(confirmed.data.outcome.issueId)
+      assert.strictEqual(issue.projectId, projectId)
+    })
+
+    void it("isn't proposed for a project the person isn't in", async() => {
+      const proposed = await proposeAction(await as(fixture.member.id), ASSISTANT_ACTION_TYPE.CREATE_ISSUE, {
+        departmentId, typeId, title: "Someone else's project", description: "", priority: "MEDIUM", projectId: otherProjectId,
+      })
+      assert.strictEqual(proposed.error?.status, 400)
+    })
+  })
+
+  void describe("confirmed with the person's edits", () => {
+    const edited = (changes: Record<string, unknown> = {}) => ({
+      departmentId, typeId, title: "Edited title", description: "Edited", priority: "LOW" as const,
+      assigneeId: null, requesterName: null, projectId: null, ...changes,
+    })
+
+    void it("creates the issue as edited", async() => {
+      const action = await proposeIssue(fixture.member.id, "As proposed")
+      assert.strictEqual(action.issue?.title, "As proposed")
+
+      await loginAs(fixture.member.email)
+      const confirmed = await client.assistant.confirmAssistantAction({ handler, actionId: action.id, issue: edited({ labels: ["edited"] }) })
+      assert.strictEqual(confirmed.status, 200)
+      assert.strictEqual(confirmed.data.status, "DONE")
+      assert.strictEqual(confirmed.data.preview.title, "Edited title")
+      assert.ok(confirmed.data.outcome?.kind === "issue")
+      const issue = await service("issues").getOrFail(confirmed.data.outcome.issueId)
+      assert.strictEqual(issue.title, "Edited title")
+      assert.strictEqual(issue.priority, "LOW")
+      assert.deepStrictEqual(issue.labels, ["edited"])
+    })
+
+    void it("refuses an edit into a department the person isn't in, and keeps it proposed", async() => {
+      const action = await proposeIssue(fixture.member.id, "Moved away")
+      await loginAs(fixture.admin.email)
+      const { data: elsewhere } = await client.departments.createDepartment({ handler, name: "Not the member's desk", template: "SUPPORT" })
+      const { data: types } = await client.issueTypes.listIssueTypes({ handler: { targetDepartmentId: elsewhere.id } })
+      const elsewhereTypeId = types.find(type => !type.archived)?.id ?? 0
+
+      await loginAs(fixture.member.email)
+      const refused = await client.assistant.confirmAssistantAction({ handler, actionId: action.id, issue: edited({ departmentId: elsewhere.id, typeId: elsewhereTypeId }) })
+      assert.strictEqual(refused.status, 403)
+      const confirmed = await client.assistant.confirmAssistantAction({ handler, actionId: action.id })
+      assert.strictEqual(confirmed.data.status, "DONE")
+    })
+  })
+
   void it("isn't proposed to someone who couldn't confirm it", async() => {
     const proposed = await proposeAction(await as(fixture.member.id), ASSISTANT_ACTION_TYPE.CREATE_ARTICLE_DRAFT, {
       departmentId: null,

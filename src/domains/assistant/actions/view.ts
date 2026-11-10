@@ -1,10 +1,25 @@
+import { type IssueProposal, issueProposalSchema } from "./issueActions"
 import type { AssistantActionSchema } from "$schemas/AssistantActionsTable"
+import { ASSISTANT_ACTION_STATUS, ASSISTANT_ACTION_TYPE } from "$types/assistant"
 
-/** An action as the app shows it: what Alvy proposed, where it stands, and what came of it. */
-export type AssistantActionView = Pick<AssistantActionSchema, "id" | "type" | "status" | "preview" | "outcome" | "error">
+/**
+ * An action as the app shows it: what Alvy proposed, where it stands, and what came of it. `issue`:
+ * a create-issue proposal's values while it's proposed, for the form the person edits it in.
+ */
+export type AssistantActionView = Pick<AssistantActionSchema, "id" | "type" | "status" | "preview" | "outcome" | "error"> & { issue: IssueProposal | null }
 
-export const toActionView = ({ id, type, status, preview, outcome, error }: AssistantActionSchema): AssistantActionView =>
-  ({ id, type, status, preview, outcome, error })
+export const toActionView = ({ id, type, status, preview, outcome, error, input }: AssistantActionSchema): AssistantActionView => ({
+  id,
+  type,
+  status,
+  preview,
+  outcome,
+  error,
+  // stored by createIssueAction, so an IssueProposal (`projectId` missing on proposals stored before projects)
+  issue: type === ASSISTANT_ACTION_TYPE.CREATE_ISSUE && status === ASSISTANT_ACTION_STATUS.PROPOSED
+    ? { projectId: null, ...input } as IssueProposal
+    : null,
+})
 
 const nullableString = { type: ["string", "null"] }
 
@@ -21,6 +36,7 @@ export const assistantActionSchema = {
       type: "object",
       properties: {
         department: { type: "string" },
+        project: nullableString,
         space: { type: "string" },
         issueType: { type: "string" },
         key: { type: "string" },
@@ -81,6 +97,7 @@ export const assistantActionSchema = {
     },
     // why it failed, once confirmed
     error: nullableString,
+    issue: { anyOf: [issueProposalSchema, { type: "null" }] },
   },
-  required: ["id", "type", "status", "preview", "outcome", "error"],
+  required: ["id", "type", "status", "preview", "outcome", "error", "issue"],
 } as const

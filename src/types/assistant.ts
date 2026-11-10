@@ -78,6 +78,8 @@ export type AssistantIssueChange = {
 export type AssistantActionPreview = {
   /** CREATE_ISSUE: the department it goes in. */
   department?: string
+  /** CREATE_ISSUE: the project it goes in, if any. */
+  project?: string | null
   /** Knowledge actions: the space's name (the organization's or a department's). */
   space?: string
   issueType?: string
