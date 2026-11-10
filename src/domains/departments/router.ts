@@ -6,6 +6,8 @@ import registerListDepartmentUsersRoute from "./listDepartmentUsers"
 import registerCreateDepartmentRoute from "./createDepartment"
 import registerUpdateDepartmentRoute from "./updateDepartment"
 import registerDeleteDepartmentRoute from "./deleteDepartment"
+import registerArchiveDepartmentRoute from "./archiveDepartment"
+import registerRestoreDepartmentRoute from "./restoreDepartment"
 import registerAddDepartmentUsersRoute from "./addDepartmentUsers"
 import registerUpdateDepartmentUserRoute from "./updateDepartmentUser"
 import registerRemoveDepartmentUserRoute from "./removeDepartmentUser"
@@ -22,6 +24,8 @@ export default (server: JsonSchemaFastifyInstance) => {
     registerCreateDepartmentRoute(instance)
     registerUpdateDepartmentRoute(instance)
     registerDeleteDepartmentRoute(instance)
+    registerArchiveDepartmentRoute(instance)
+    registerRestoreDepartmentRoute(instance)
     registerAddDepartmentUsersRoute(instance)
     registerUpdateDepartmentUserRoute(instance)
     registerRemoveDepartmentUserRoute(instance)

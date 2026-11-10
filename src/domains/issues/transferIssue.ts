@@ -49,6 +49,9 @@ export const transferIssue = async({ actorId, departmentId, issueId, toDepartmen
   if (!to) {
     return fail(400, "An issue can only move within its organization")
   }
+  if (to.archivedAt) {
+    return fail(400, "That department is archived: it takes no issues")
+  }
   const [type] = await issueTypesService.list({ where: { id: typeId, departmentId: toDepartmentId }, limit: 1 })
   if (!type || type.archived) {
     return fail(400, `Issue type ${typeId} can't be used in this department`)

@@ -10,7 +10,8 @@ export const getUserWithOrganizations = (userId: number) => usersService.getOrFa
       where: { blocked: false },
       with: {
         organization: true,
-        departmentUsers: { with: { department: true } },
+        // an archived department is out of the person's departments: it's in the organization's archive
+        departmentUsers: { where: { department: { archivedAt: { isNull: true } } }, with: { department: true } },
       },
     },
   },

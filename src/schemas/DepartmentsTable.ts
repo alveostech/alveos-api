@@ -1,5 +1,6 @@
 import { boolean, integer, pgTable, serial, timestamp, unique, varchar } from "drizzle-orm/pg-core"
 import { organizationsTable } from "./OrganizationsTable"
+import { usersTable } from "./UsersTable"
 
 export const departmentsTable = pgTable("Departments", {
   id: serial().primaryKey(),
@@ -12,6 +13,10 @@ export const departmentsTable = pgTable("Departments", {
   // close issues left in a Done status for `autoCloseDays` without a reply
   autoCloseEnabled: boolean().notNull().default(true),
   autoCloseDays: integer().notNull().default(7),
+  // set when an org admin archives it: hidden from listings, its issues read-only, until restored or deleted
+  archivedAt: timestamp({ withTimezone: true }),
+  // null once the account is deleted
+  archivedById: integer().references(() => usersTable.id, { onDelete: "set null" }),
   creationTimestamp: timestamp({ withTimezone: true }).notNull().defaultNow(),
 }, table => [
   unique().on(table.organizationId, table.issuePrefix),

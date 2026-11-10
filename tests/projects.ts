@@ -210,8 +210,16 @@ void describe("projects", () => {
     assert.strictEqual((await client.projects.getProject({ handler: { targetProjectId: project.id } })).status, 403)
   })
 
-  void it("deleteProject: organization admins, inside their organization", async() => {
+  void it("deleteProject: organization admins, inside their organization, once archived", async() => {
     const project = await createProject("Delete me")
+    await loginAs(fixture.admin.email)
+    assert.strictEqual((await client.projects.deleteProject({ handler: organization, projectId: project.id })).status, 409, "not archived yet")
+    await client.projects.updateProject({ handler: { targetProjectId: project.id }, status: "ARCHIVED" })
+    const archivedOnes = await client.projects.listOrganizationProjects({ handler: organization, archived: true })
+    assert.ok(archivedOnes.data.items.some(({ id }) => id === project.id))
+    assert.ok(archivedOnes.data.items.every(({ status }) => status === "ARCHIVED"))
+    const activeOnes = await client.projects.listOrganizationProjects({ handler: organization, archived: false })
+    assert.ok(!activeOnes.data.items.some(({ id }) => id === project.id))
     await loginAs(leadAdmin.email)
     assert.strictEqual((await client.projects.deleteProject({ handler: organization, projectId: project.id })).status, 403)
     await loginAs(other.admin.email)
@@ -223,10 +231,14 @@ void describe("projects", () => {
     assert.strictEqual((await client.projects.deleteProject({ handler: organization, projectId: project.id })).status, 200)
   })
 
-  void it("deleteDepartment:409 while it leads a project", async() => {
+  void it("deleteDepartment:409 while it leads a project, archived or not", async() => {
     await createProject("Holds the department")
     await loginAs(fixture.admin.email)
-    const { status } = await client.departments.deleteDepartment({ handler: organization, departmentId: lead.targetDepartmentId })
+    const departmentId = lead.targetDepartmentId
+    await client.departments.archiveDepartment({ handler: organization, departmentId })
+    const { status, data } = await client.departments.deleteDepartment({ handler: organization, departmentId })
     assert.strictEqual(status, 409)
+    assert.match((data as unknown as { message: string }).message, /Holds the department/)
+    await client.departments.restoreDepartment({ handler: organization, departmentId })
   })
 })

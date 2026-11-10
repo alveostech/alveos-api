@@ -167,6 +167,7 @@ void describe("issues in a project", () => {
     const { data: project } = await client.projects.createProject({ handler: department, name: "Short lived", members: [{ userId: insider.id, role: "MEMBER" }] })
     const issue = await createIssue("Outlives it", project.id)
     await loginAs(fixture.admin.email)
+    await client.projects.updateProject({ handler: { targetProjectId: project.id }, status: "ARCHIVED" })
     await client.projects.deleteProject({ handler: organization, projectId: project.id })
     const { data } = await client.issues.getIssue({ handler: department, issueId: issue.id })
     assert.strictEqual(data.project, null)

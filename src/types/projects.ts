@@ -22,5 +22,3 @@ export enum PROJECT_USER_ROLE {
   MEMBER = "MEMBER",
 }
 
-/** How long org admins can restore an archived project before the archived projects job deletes it. */
-export const ARCHIVED_PROJECT_DAYS = 90

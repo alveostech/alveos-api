@@ -96,9 +96,11 @@ void describe("departments", () => {
     assert.deepStrictEqual(sales.admins.map(({ id }) => id), [fixture.member.id])
   })
 
-  void it("deleteDepartment:200, then 404 once it's gone", async() => {
+  void it("deleteDepartment:409 until archived, then 200, then 404 once it's gone", async() => {
     const { data: department } = await client.departments.createDepartment({ handler, name: "Logistics" })
 
+    assert.strictEqual((await client.departments.deleteDepartment({ handler, departmentId: department.id })).status, 409)
+    assert.strictEqual((await client.departments.archiveDepartment({ handler, departmentId: department.id })).status, 200)
     const deleted = await client.departments.deleteDepartment({ handler, departmentId: department.id })
     assert.strictEqual(deleted.status, 200)
 

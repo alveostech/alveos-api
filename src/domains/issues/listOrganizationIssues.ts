@@ -25,7 +25,8 @@ export const listOrganizationIssues = async({ organizationId, userId, ...input }
   const isAdmin = await isOrganizationAdmin(userId, organizationId)
   return listIssues(
     {
-      department: { organizationId },
+      // an archived department's issues are read on its own board, not in the organization's listings
+      department: { organizationId, archivedAt: { isNull: true } },
       RAW: table => offTriage(table as typeof issuesTable),
       ...(!isAdmin && {
         AND: [

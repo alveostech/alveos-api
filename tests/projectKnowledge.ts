@@ -183,6 +183,7 @@ void describe("project knowledge", () => {
     await client.knowledge.createKnowledgeFolder({ handler, name: "Notes" })
     await client.knowledge.createKnowledgeArticle({ handler, title: "Temporary note", content: "Gone soon." })
 
+    await client.projects.updateProject({ handler: { targetProjectId: project.id }, status: "ARCHIVED" })
     assert.strictEqual((await client.projects.deleteProject({ handler: organization, projectId: project.id })).status, 200)
     assert.strictEqual(await service("knowledgeItems").count({ where: { projectId: project.id } }), 0)
     assert.strictEqual(await service("knowledgeFolders").count({ where: { projectId: project.id } }), 0)

@@ -20,7 +20,7 @@ export const listMyTriageIssues = async({ userId, page, nItems }: { userId: numb
   const { items, pagination } = await issuesService.paginatedList(
     {
       where: {
-        department: { departmentUsers: { organizationUser: { userId, blocked: false } } },
+        department: { archivedAt: { isNull: true }, departmentUsers: { organizationUser: { userId, blocked: false } } },
         RAW: table => needsTriage(table as typeof issuesTable),
         AND: [issueVisibleTo(userId)],
       },

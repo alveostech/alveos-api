@@ -204,6 +204,23 @@ function evaluate(node: SecurityNode, userRoles: USER_ROLE[]): boolean {
   }
 }
 
+export const archivedDepartmentError = "This department is archived: its issues are read-only until an organization admin restores it"
+
+// operations that only read: what an archived department still allows (operationIds and MCP tool names start with a verb)
+const READ_OPERATION = /^(get|list|search|find|read|download|count)(?=[A-Z_]|$)/
+
+/** Whether an operation (a route's `operationId`, an MCP tool's name) only reads. */
+export const isReadOperation = (operation: string | undefined) => operation !== undefined && READ_OPERATION.test(operation)
+
+/** Whether `target` points to an archived department, directly or through one of its issues. */
+export const isInArchivedDepartment = async(target: HandlerTarget) => {
+  const departmentId = await resolveTargetDepartmentId(target)
+  if (!departmentId) {
+    return false
+  }
+  return await service("departments").count({ where: { id: departmentId, archivedAt: { isNotNull: true } } }) > 0
+}
+
 /**
  * Whether `user` satisfies `security` towards `target`: the check `securityHook` runs on a route,
  * for callers outside a route (the MCP tools).
@@ -237,11 +254,16 @@ export async function securityHook(req: FastifyRequest, reply: FastifyReply): Pr
     return
   }
 
-  if (await isAuthorized(req.user, security, getHandlerTarget(req))) {
-    return
+  const target = getHandlerTarget(req)
+  if (!await isAuthorized(req.user, security, target)) {
+    return reply.status(403).send({ message: "Forbidden" })
   }
 
-  return reply.status(403).send({ message: "Forbidden" })
+  // an archived department is read-only: anything else it's the target of is refused, whoever asks
+  const { operationId } = req.routeOptions.schema as { operationId?: string } | undefined ?? {}
+  if (!isReadOperation(operationId) && await isInArchivedDepartment(target)) {
+    return reply.status(409).send({ message: archivedDepartmentError })
+  }
 }
 
 // #region Helpers

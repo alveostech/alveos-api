@@ -1,7 +1,7 @@
 import type { z } from "zod"
 import { ASSISTANT_ACTION_STATUS, ASSISTANT_ACTION_TYPE, type AssistantActionEvidence } from "$types/assistant"
 import { fail, ok } from "$utils/actionResult"
-import { isAuthorized } from "$utils/auth/securityHook"
+import { archivedDepartmentError, isAuthorized, isInArchivedDepartment } from "$utils/auth/securityHook"
 import service from "$utils/service"
 import type { ActionContext, ActionDefinition } from "./defineAction"
 import { createIssueAction, updateIssueAction } from "./issueActions"
@@ -35,6 +35,10 @@ export const proposeAction = async(ctx: ActionContext, type: ASSISTANT_ACTION_TY
   const { stored, preview } = prepared.data
   if (!await isAuthorized(ctx.user, action.security, action.target(ctx, stored))) {
     return fail(403, NOT_ALLOWED)
+  }
+  // every action changes something: none in an archived department
+  if (await isInArchivedDepartment(action.target(ctx, stored))) {
+    return fail(409, archivedDepartmentError)
   }
   const row = await assistantActionsService.insert({
     organizationId: ctx.organizationId,
@@ -71,9 +75,12 @@ export const confirmAction = async(ctx: ActionContext, actionId: number) => {
   }
   const row = found.data
   const action = ACTIONS[row.type]
-  const result = await isAuthorized(ctx.user, action.security, action.target(ctx, row.input))
-    ? await action.execute(ctx, row.input)
-    : fail(403, NOT_ALLOWED)
+  const target = action.target(ctx, row.input)
+  const result = !await isAuthorized(ctx.user, action.security, target)
+    ? fail(403, NOT_ALLOWED)
+    : await isInArchivedDepartment(target)
+      ? fail(409, archivedDepartmentError)
+      : await action.execute(ctx, row.input)
   await assistantActionsService.update(actionId, result.error
     ? { status: ASSISTANT_ACTION_STATUS.FAILED, error: result.error.message, resolvedTimestamp: new Date() }
     : { status: ASSISTANT_ACTION_STATUS.DONE, outcome: result.data, resolvedTimestamp: new Date() })
