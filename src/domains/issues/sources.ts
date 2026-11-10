@@ -107,7 +107,10 @@ export const reviewSource = async(source: Pick<IssueSourceSchema, "issueId" | "a
   }
 
   const { issue, fields } = brief
-  const statuses = options.data.statuses.filter(status => status.kind !== ISSUE_STATUS_KIND.DONE && status.id !== issue.status.id)
+  // a closed issue is reopened by a person, with a reason: a source proposes no status for it
+  const statuses = issue.status.kind === ISSUE_STATUS_KIND.DONE
+    ? []
+    : options.data.statuses.filter(status => status.kind !== ISSUE_STATUS_KIND.DONE && status.id !== issue.status.id)
   const settableFields = fields.filter(field => !field.archived)
   const prompt = [
     brief.text,

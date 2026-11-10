@@ -14,7 +14,9 @@ import {
   recordEvents,
   toListItem,
 } from "./issues"
+import { REOPEN_REASON_SCHEMA, canReopenIssue, isReopening, reopenForbiddenError, reopenReasonError } from "./reopen"
 import { slaClockFor } from "./sla"
+import { currentIssueSourceId } from "./sourceContext"
 import { shareCounts } from "./shares"
 import { messageSchema } from "$domains/issueStatuses/statuses"
 import type { IssueSchema, NewIssueEventSchema } from "$schemas"
@@ -28,6 +30,7 @@ import service from "$utils/service"
 
 const issuesService = service("issues")
 const issueStatusesService = service("issueStatuses")
+const issueMessagesService = service("issueMessages")
 
 type UpdateIssueInput = {
   /** Who makes the change. */
@@ -43,12 +46,18 @@ type UpdateIssueInput = {
   labels?: string[]
   /** `null` takes it out of its project. */
   projectId?: number | null
+  /** Required to reopen a closed issue (out of a Done status): kept on it as an internal note. */
+  reopenReason?: string
 }
 
 const sameLabels = (a: string[], b: string[]) => a.length === b.length && a.every(label => b.includes(label))
 
-/** Changes an issue's properties (only the ones given), logging each change; shared by the route and the MCP tool. */
-export const updateIssue = async({ actorId, departmentId, issueId, statusId, priority, assigneeId, due, labels: rawLabels, projectId }: UpdateIssueInput) => {
+/**
+ * Changes an issue's properties (only the ones given), logging each change; shared by the route and the MCP tool.
+ * Reopening a closed issue (out of Done) takes a `reopenReason`, saved as an internal note, and is only for its
+ * assignee, its creator and the department's admins (403 for anyone else).
+ */
+export const updateIssue = async({ actorId, departmentId, issueId, statusId, priority, assigneeId, due, labels: rawLabels, projectId, reopenReason }: UpdateIssueInput) => {
   const issue = await findIssueInDepartment(departmentId, issueId)
   if (!issue) {
     return fail(404, `Issue ${issueId} not found`)
@@ -56,11 +65,21 @@ export const updateIssue = async({ actorId, departmentId, issueId, statusId, pri
 
   const changes: Partial<IssueSchema> = {}
   const events: Pick<NewIssueEventSchema, "kind" | "payload">[] = []
+  let reopenNote: string | null = null
 
   if (statusId !== undefined && statusId !== issue.statusId) {
     const [status] = await issueStatusesService.list({ where: { id: statusId, departmentId }, limit: 1 })
     if (!status) {
       return fail(400, `Status ${statusId} can't be used in this department`)
+    }
+    if (isReopening(issue.status.kind, status.kind)) {
+      if (!await canReopenIssue(actorId, issue, departmentId)) {
+        return fail(403, reopenForbiddenError)
+      }
+      reopenNote = reopenReason?.trim() || null
+      if (!reopenNote) {
+        return fail(400, reopenReasonError)
+      }
     }
     changes.statusId = status.id
     changes.closedAt = closedAtFor(status.kind, issue.closedAt)
@@ -99,6 +118,10 @@ export const updateIssue = async({ actorId, departmentId, issueId, statusId, pri
     await transaction(async() => {
       await issuesService.update(issueId, changes)
       await recordEvents(issueId, actorId, events)
+      if (reopenNote) {
+        // why it was reopened, next to the status change in its conversation
+        await issueMessagesService.insert({ issueId, authorId: actorId, body: reopenNote, internal: true, sourceId: currentIssueSourceId() })
+      }
     })
   }
 
@@ -130,12 +153,16 @@ export default (server: JsonSchemaFastifyInstance) => {
           due: DUE_SCHEMA,
           labels: { type: "array", maxItems: 20, items: LABEL_SCHEMA },
           projectId: { type: ["number", "null"] },
+          // required to move a closed issue out of Done: why, kept as an internal note
+          reopenReason: REOPEN_REASON_SCHEMA,
         },
         required: ["handler", "issueId"],
       },
       response: {
         200: issueListItemSchema,
         400: messageSchema,
+        // reopening a closed issue: only its assignee, its creator or the department's admins
+        403: messageSchema,
         404: messageSchema,
       },
     },
