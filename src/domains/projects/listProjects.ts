@@ -66,6 +66,12 @@ type ListProjectsInput = {
   filters?: StructuredFilter[]
 }
 
+// the organization's listing: the archived projects (to restore or delete), or the others
+const ORGANIZATION_LIST_BODY_SCHEMA = {
+  ...LIST_BODY_SCHEMA,
+  properties: { ...LIST_BODY_SCHEMA.properties, archived: { type: "boolean" } },
+} as const
+
 const listProjects = async(where: ProjectWhere, { userId, page, nItems, filters = [] }: ListProjectsInput) => {
   const conditions = buildFilters(filters, PROJECT_FILTER_FIELDS)
   if (!conditions) {
@@ -78,9 +84,15 @@ const listProjects = async(where: ProjectWhere, { userId, page, nItems, filters 
   return ok({ items: await toProjectSummaries(items, userId), pagination })
 }
 
-/** A page of the organization's projects, archived ones included; shared by the route and the MCP tool. */
-export const listOrganizationProjects = (input: ListProjectsInput) =>
-  listProjects({ organizationId: input.organizationId }, input)
+/**
+ * A page of the organization's projects: the archived ones with `archived`, the others without, both when
+ * it's left out; shared by the route and the MCP tool.
+ */
+export const listOrganizationProjects = ({ archived, ...input }: ListProjectsInput & { archived?: boolean }) =>
+  listProjects({
+    organizationId: input.organizationId,
+    ...archived !== undefined && { status: archived ? PROJECT_STATUS.ARCHIVED : { ne: PROJECT_STATUS.ARCHIVED } },
+  }, input)
 
 /** A page of the projects `userId` is in, without archived ones; shared by the route and the MCP tool. */
 export const listMyProjects = (input: ListProjectsInput) =>
@@ -122,8 +134,8 @@ export default (server: JsonSchemaFastifyInstance) => {
     schema: {
       tags: ["projects"],
       operationId: "listOrganizationProjects",
-      summary: "List an organization's projects",
-      body: LIST_BODY_SCHEMA,
+      summary: "List an organization's projects (archived: true the archived ones, false the others)",
+      body: ORGANIZATION_LIST_BODY_SCHEMA,
       response: LIST_RESPONSE_SCHEMA,
     },
     handler: async(req, reply) => {

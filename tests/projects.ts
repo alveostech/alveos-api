@@ -210,8 +210,16 @@ void describe("projects", () => {
     assert.strictEqual((await client.projects.getProject({ handler: { targetProjectId: project.id } })).status, 403)
   })
 
-  void it("deleteProject: organization admins, inside their organization", async() => {
+  void it("deleteProject: organization admins, inside their organization, once archived", async() => {
     const project = await createProject("Delete me")
+    await loginAs(fixture.admin.email)
+    assert.strictEqual((await client.projects.deleteProject({ handler: organization, projectId: project.id })).status, 409, "not archived yet")
+    await client.projects.updateProject({ handler: { targetProjectId: project.id }, status: "ARCHIVED" })
+    const archivedOnes = await client.projects.listOrganizationProjects({ handler: organization, archived: true })
+    assert.ok(archivedOnes.data.items.some(({ id }) => id === project.id))
+    assert.ok(archivedOnes.data.items.every(({ status }) => status === "ARCHIVED"))
+    const activeOnes = await client.projects.listOrganizationProjects({ handler: organization, archived: false })
+    assert.ok(!activeOnes.data.items.some(({ id }) => id === project.id))
     await loginAs(leadAdmin.email)
     assert.strictEqual((await client.projects.deleteProject({ handler: organization, projectId: project.id })).status, 403)
     await loginAs(other.admin.email)

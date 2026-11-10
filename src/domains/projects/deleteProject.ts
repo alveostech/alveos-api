@@ -1,5 +1,6 @@
 import { messageSchema } from "$domains/issueStatuses/statuses"
 import { JsonSchemaFastifyInstance } from "$types"
+import { PROJECT_STATUS } from "$types/projects"
 import { USER_ROLE } from "$types/roles"
 import { fail, ok } from "$utils/actionResult"
 import { requireRole } from "$utils/auth/securityHook"
@@ -8,12 +9,18 @@ import { deleteProjects } from "./projects"
 
 const projectsService = service("projects")
 
-/** Deletes a project of `organizationId`, with its memberships and knowledge; shared by the route and the MCP tool. */
+/**
+ * Deletes an archived project of `organizationId` for good, with its memberships and knowledge; its issues stay,
+ * out of any project. Only once archived. Shared by the route and the MCP tool.
+ */
 export const deleteProject = async({ organizationId, projectId }: { organizationId: number, projectId: number }) => {
   // the project must belong to the organization the caller is admin of
   const project = await projectsService.get(projectId)
   if (!project || project.organizationId !== organizationId) {
     return fail(404, `Project ${projectId} not found`)
+  }
+  if (project.status !== PROJECT_STATUS.ARCHIVED) {
+    return fail(409, "Archive the project before deleting it")
   }
 
   await deleteProjects([projectId])
@@ -28,7 +35,7 @@ export default (server: JsonSchemaFastifyInstance) => {
     schema: {
       tags: ["projects"],
       operationId: "deleteProject",
-      summary: "Delete a project of an organization",
+      summary: "Delete an archived project of an organization for good (its issues stay, out of any project)",
       body: {
         type: "object",
         properties: {
@@ -49,6 +56,8 @@ export default (server: JsonSchemaFastifyInstance) => {
           additionalProperties: false,
         },
         404: messageSchema,
+        // not archived yet
+        409: messageSchema,
       },
     },
     handler: async(req, reply) => {

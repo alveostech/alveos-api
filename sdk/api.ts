@@ -10519,7 +10519,7 @@ export class Api<
      *
      * @tags projects
      * @name ListOrganizationProjects
-     * @summary List an organization's projects
+     * @summary List an organization's projects (archived: true the archived ones, false the others)
      * @request POST:/projects/list-by-organization
      */
     listOrganizationProjects: (
@@ -10545,6 +10545,7 @@ export class Api<
            */
           values: string[];
         }[];
+        archived?: boolean;
       },
       params: RequestParams = {},
     ) =>
@@ -11199,7 +11200,7 @@ export class Api<
      *
      * @tags projects
      * @name DeleteProject
-     * @summary Delete a project of an organization
+     * @summary Delete an archived project of an organization for good (its issues stay, out of any project)
      * @request POST:/projects/delete
      */
     deleteProject: (
