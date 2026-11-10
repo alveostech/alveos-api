@@ -25,13 +25,17 @@ export const issueVisibleTo = (userId: number) => {
   }
 }
 
-/** Issues `userId` can reach through a department or project, for the "my" listings: not what was shared with them. */
+/**
+ * Issues `userId` can reach through a department or project, for the "my" listings: not what was shared with
+ * them, nor what's in an archived department.
+ */
 export const issueInReachOf = (userId: number) => {
   const me = { userId, blocked: false }
+  const active = { archivedAt: { isNull: true as const } }
   return {
     OR: [
-      { department: { departmentUsers: { organizationUser: me } } },
-      { project: { members: { organizationUser: me } } },
+      { department: { ...active, departmentUsers: { organizationUser: me } } },
+      { department: active, project: { members: { organizationUser: me } } },
     ],
   }
 }

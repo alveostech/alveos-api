@@ -18,13 +18,15 @@ type ListOrganizationDepartmentsInput = {
   page?: number
   nItems?: number
   sorter?: DepartmentsSorter
+  /** The archived ones instead of the others. */
+  archived?: boolean
 }
 
 /** A page of an organization's departments, with member count, admins and issue counts; shared by the route and the MCP tool. */
-export const listOrganizationDepartments = async({ organizationId, page, nItems, sorter }: ListOrganizationDepartmentsInput) => {
+export const listOrganizationDepartments = async({ organizationId, page, nItems, sorter, archived = false }: ListOrganizationDepartmentsInput) => {
   const { items, pagination } = await departmentsService.paginatedList(
     {
-      where: { organizationId },
+      where: { organizationId, archivedAt: archived ? { isNotNull: true } : { isNull: true } },
       page,
       nItems,
       orderBy: sorter ? [sorter] : undefined,
@@ -71,7 +73,7 @@ export default (server: JsonSchemaFastifyInstance) => {
     schema: {
       tags: ["departments"],
       operationId: "listOrganizationDepartments",
-      summary: "Get all departments for an organization, with their member count and admins",
+      summary: "Get an organization's departments (the archived ones with archived: true), with their member count and admins",
       body: {
         type: "object",
         properties: {
@@ -85,6 +87,8 @@ export default (server: JsonSchemaFastifyInstance) => {
           page: { type: "number" },
           nItems: { type: "number" },
           sorter: { type: "string", enum: SORTER_ENUM },
+          // true: the archived departments instead of the others
+          archived: { type: "boolean" },
         },
         required: ["handler"],
       },
@@ -109,8 +113,8 @@ export default (server: JsonSchemaFastifyInstance) => {
       },
     },
     handler: async(req, reply) => {
-      const { page, nItems, sorter } = req.body
-      return reply.send(await listOrganizationDepartments({ organizationId: req.body.handler.targetOrganizationId, page, nItems, sorter }))
+      const { page, nItems, sorter, archived } = req.body
+      return reply.send(await listOrganizationDepartments({ organizationId: req.body.handler.targetOrganizationId, page, nItems, sorter, archived }))
     },
   })
 }

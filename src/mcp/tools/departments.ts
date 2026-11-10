@@ -11,6 +11,8 @@ import { getDepartment } from "$domains/departments/getDepartment"
 import { createDepartment } from "$domains/departments/createDepartment"
 import { updateDepartment } from "$domains/departments/updateDepartment"
 import { deleteDepartment } from "$domains/departments/deleteDepartment"
+import { archiveDepartment } from "$domains/departments/archiveDepartment"
+import { restoreDepartment } from "$domains/departments/restoreDepartment"
 import { addDepartmentUsers } from "$domains/departments/addDepartmentUsers"
 import { updateDepartmentUser } from "$domains/departments/updateDepartmentUser"
 import { removeDepartmentUser } from "$domains/departments/removeDepartmentUser"
@@ -93,9 +95,33 @@ export const registerDepartmentsTools = (mcpServer: McpServer, ctx: McpContext) 
   }, async({ departmentId, name }) => actionResult(await updateDepartment({ departmentId, name })))
 
   registerSecuredTool(mcpServer, ctx, {
+    name: "archive_department",
+    title: "Archive a department",
+    description: "Archive a department of an organization: it leaves the listings and its issues become read-only, "
+      + "until it's restored or deleted. Requires being an admin of the organization.",
+    scope: OAUTH_SCOPE.DEPARTMENTS_WRITE,
+    inputSchema: z.strictObject({ organizationId: organizationIdInput, departmentId: departmentIdInput }),
+    security: requireRole(USER_ROLE.ORGANIZATION_ADMIN),
+    target: ({ organizationId }) => ({ targetOrganizationId: organizationId }),
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  }, async({ organizationId, departmentId }) => actionResult(await archiveDepartment({ organizationId, departmentId, actorId: ctx.user.id })))
+
+  registerSecuredTool(mcpServer, ctx, {
+    name: "restore_department",
+    title: "Restore a department",
+    description: "Restore an archived department: listed again, its issues editable. Requires being an admin of the organization.",
+    scope: OAUTH_SCOPE.DEPARTMENTS_WRITE,
+    inputSchema: z.strictObject({ organizationId: organizationIdInput, departmentId: departmentIdInput }),
+    security: requireRole(USER_ROLE.ORGANIZATION_ADMIN),
+    target: ({ organizationId }) => ({ targetOrganizationId: organizationId }),
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  }, async({ organizationId, departmentId }) => actionResult(await restoreDepartment({ organizationId, departmentId })))
+
+  registerSecuredTool(mcpServer, ctx, {
     name: "delete_department",
     title: "Delete a department",
-    description: "Permanently delete a department of an organization, with all its memberships. "
+    description: "Permanently delete an archived department, with all its issues, knowledge and memberships "
+      + "(archive it first; one leading projects can't be deleted). "
       + "Requires being an admin of the organization. Confirm with the user before calling it.",
     scope: OAUTH_SCOPE.DEPARTMENTS_WRITE,
     inputSchema: z.strictObject({ organizationId: organizationIdInput, departmentId: departmentIdInput }),

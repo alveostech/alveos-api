@@ -223,10 +223,14 @@ void describe("projects", () => {
     assert.strictEqual((await client.projects.deleteProject({ handler: organization, projectId: project.id })).status, 200)
   })
 
-  void it("deleteDepartment:409 while it leads a project", async() => {
+  void it("deleteDepartment:409 while it leads a project, archived or not", async() => {
     await createProject("Holds the department")
     await loginAs(fixture.admin.email)
-    const { status } = await client.departments.deleteDepartment({ handler: organization, departmentId: lead.targetDepartmentId })
+    const departmentId = lead.targetDepartmentId
+    await client.departments.archiveDepartment({ handler: organization, departmentId })
+    const { status, data } = await client.departments.deleteDepartment({ handler: organization, departmentId })
     assert.strictEqual(status, 409)
+    assert.match((data as unknown as { message: string }).message, /Holds the department/)
+    await client.departments.restoreDepartment({ handler: organization, departmentId })
   })
 })

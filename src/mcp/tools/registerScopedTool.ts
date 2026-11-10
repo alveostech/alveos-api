@@ -2,7 +2,7 @@ import type { CallToolResult, McpServer, ServerContext, StandardSchemaWithJSON, 
 import type { SecurityNode } from "$types"
 import type { OAUTH_SCOPE } from "$types/oauth"
 import type { ActionResult } from "$utils/actionResult"
-import { type HandlerTarget, isAuthorized } from "$utils/auth/securityHook"
+import { type HandlerTarget, archivedDepartmentError, isAuthorized, isInArchivedDepartment, isReadOperation } from "$utils/auth/securityHook"
 import type { McpContext } from "../context"
 
 type ScopedTool<Input extends StandardSchemaWithJSON | undefined> = {
@@ -55,6 +55,10 @@ export const registerSecuredTool = <Input extends StandardSchemaWithJSON>(
   const securedHandler: SecuredToolCallback<Input> = async(args, extra) => {
     if (!await isAuthorized(ctx.user, security, target(args))) {
       return errorResult("Forbidden: you don't have the permissions for this action")
+    }
+    // as on the routes: an archived department is read-only
+    if (!isReadOperation(tool.name) && await isInArchivedDepartment(target(args))) {
+      return errorResult(archivedDepartmentError)
     }
     return handler(args, extra)
   }

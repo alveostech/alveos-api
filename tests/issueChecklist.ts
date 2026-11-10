@@ -216,7 +216,7 @@ void describe("issue checklist", () => {
     await client.issues.updateIssue({ handler, issueId: closing.id, statusId: doneStatus })
     assert.deepStrictEqual(await myItemTexts(), ["Sooner", "Later", "No date"])
 
-    await client.issues.updateIssue({ handler, issueId: closing.id, statusId: openStatus })
+    await client.issues.updateIssue({ handler, issueId: closing.id, statusId: openStatus, reopenReason: "Not done after all" })
     assert.deepStrictEqual(await myItemTexts(), ["On a closed issue", "Sooner", "Later", "No date"])
     await loginAs(fixture.admin.email)
   })

@@ -394,6 +394,7 @@ void describe("mcp tools", () => {
       const users = await callTool<{ items: { id: number, role: string }[] }>(adminToken, "list_department_users", { departmentId })
       assert.deepStrictEqual(users.structuredContent.items.map(({ id, role }) => ({ id, role })), [{ id: member.id, role: "MEMBER" }])
 
+      assert.ok(!(await callTool(adminToken, "archive_department", { organizationId, departmentId })).isError)
       const deleted = await callTool<{ id: number }>(adminToken, "delete_department", { organizationId, departmentId })
       assert.strictEqual(deleted.structuredContent.id, departmentId)
     } finally {

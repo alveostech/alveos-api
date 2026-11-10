@@ -161,6 +161,8 @@ export interface UserWithOrganizationsSchema {
          * @max 2147483647
          */
         autoCloseDays: number;
+        archivedAt: null;
+        archivedById: number | null;
         creationTimestamp: any;
       };
     }[];
@@ -253,6 +255,8 @@ export interface DepartmentSchema {
    * @max 2147483647
    */
   autoCloseDays: number;
+  archivedAt: null;
+  archivedById: number | null;
   creationTimestamp: any;
 }
 
@@ -282,6 +286,8 @@ export interface DepartmentSummarySchema {
    * @max 2147483647
    */
   autoCloseDays: number;
+  archivedAt: null;
+  archivedById: number | null;
   creationTimestamp: any;
   memberCount: number;
   admins: {
@@ -3161,6 +3167,8 @@ export class Api<
                  * @max 2147483647
                  */
                 autoCloseDays: number;
+                archivedAt: null;
+                archivedById: number | null;
                 creationTimestamp: any;
               };
             }[];
@@ -3857,7 +3865,7 @@ export class Api<
      *
      * @tags departments
      * @name ListOrganizationDepartments
-     * @summary Get all departments for an organization, with their member count and admins
+     * @summary Get an organization's departments (the archived ones with archived: true), with their member count and admins
      * @request POST:/departments/list-by-organization
      */
     listOrganizationDepartments: (
@@ -3868,6 +3876,7 @@ export class Api<
         page?: number;
         nItems?: number;
         sorter?: "name" | "-name" | "creationTimestamp" | "-creationTimestamp";
+        archived?: boolean;
       },
       params: RequestParams = {},
     ) =>
@@ -3899,6 +3908,8 @@ export class Api<
              * @max 2147483647
              */
             autoCloseDays: number;
+            archivedAt: null;
+            archivedById: number | null;
             creationTimestamp: any;
             memberCount: number;
             admins: {
@@ -3975,6 +3986,8 @@ export class Api<
            * @max 2147483647
            */
           autoCloseDays: number;
+          archivedAt: null;
+          archivedById: number | null;
           creationTimestamp: any;
         },
         {
@@ -4108,6 +4121,8 @@ export class Api<
            * @max 2147483647
            */
           autoCloseDays: number;
+          archivedAt: null;
+          archivedById: number | null;
           creationTimestamp: any;
         },
         {
@@ -4178,6 +4193,8 @@ export class Api<
            * @max 2147483647
            */
           autoCloseDays: number;
+          archivedAt: null;
+          archivedById: number | null;
           creationTimestamp: any;
         },
         {
@@ -4197,7 +4214,7 @@ export class Api<
      *
      * @tags departments
      * @name DeleteDepartment
-     * @summary Delete a department of an organization, with all its memberships
+     * @summary Delete an archived department for good, with its issues, knowledge and memberships
      * @request POST:/departments/delete
      */
     deleteDepartment: (
@@ -4218,6 +4235,126 @@ export class Api<
         }
       >({
         path: `/departments/delete`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags departments
+     * @name ArchiveDepartment
+     * @summary Archive a department: hidden from listings, its issues read-only, until restored or deleted
+     * @request POST:/departments/archive
+     */
+    archiveDepartment: (
+      data: {
+        handler: {
+          targetOrganizationId: number;
+        };
+        departmentId: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          id: number;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          organizationId: number;
+          /** @maxLength 255 */
+          name: string;
+          /** @maxLength 10 */
+          issuePrefix: string;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          nextIssueNumber: number;
+          autoCloseEnabled: boolean;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          autoCloseDays: number;
+          archivedAt: null;
+          archivedById: number | null;
+          creationTimestamp: any;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/departments/archive`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags departments
+     * @name RestoreDepartment
+     * @summary Restore an archived department: listed again, its issues editable
+     * @request POST:/departments/restore
+     */
+    restoreDepartment: (
+      data: {
+        handler: {
+          targetOrganizationId: number;
+        };
+        departmentId: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          id: number;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          organizationId: number;
+          /** @maxLength 255 */
+          name: string;
+          /** @maxLength 10 */
+          issuePrefix: string;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          nextIssueNumber: number;
+          autoCloseEnabled: boolean;
+          /**
+           * @min -2147483648
+           * @max 2147483647
+           */
+          autoCloseDays: number;
+          archivedAt: null;
+          archivedById: number | null;
+          creationTimestamp: any;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/departments/restore`,
         method: "POST",
         body: data,
         type: ContentType.Json,
@@ -16075,6 +16212,8 @@ export class Api<
                    * @max 2147483647
                    */
                   autoCloseDays: number;
+                  archivedAt: null;
+                  archivedById: number | null;
                   creationTimestamp: any;
                 };
               }[];
