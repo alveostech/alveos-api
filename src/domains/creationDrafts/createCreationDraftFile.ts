@@ -1,6 +1,7 @@
 import { randomUUID } from "crypto"
 import { findDraft } from "./drafts"
-import { CREATION_DRAFT_FILE_COLUMNS, MAX_DRAFT_FILES, creationDraftFilesBucket } from "./files"
+import { CREATION_DRAFT_FILE_COLUMNS, MAX_DRAFT_FILES, MAX_ISSUE_DRAFT_FILES, creationDraftFilesBucket } from "./files"
+import { CREATION_DRAFT_KIND } from "$types/creationDrafts"
 import { creationDraftFileSchema } from "./schema"
 import { ASSISTANT_FILE_MIME_TYPES, ASSISTANT_IMAGE_MIME_TYPES, MAX_ASSISTANT_FILE_SIZE, MAX_ASSISTANT_IMAGE_SIZE } from "$domains/assistant/files"
 import { messageSchema } from "$domains/issueStatuses/statuses"
@@ -38,8 +39,9 @@ export const createCreationDraftFile = async({ user, draftId, fileName, mimeType
   if (refusal) {
     return fail(400, refusal)
   }
-  if (await creationDraftFilesService.count({ where: { draftId } }) >= MAX_DRAFT_FILES) {
-    return fail(400, `A draft can have at most ${MAX_DRAFT_FILES} files`)
+  const maxFiles = found.data.kind === CREATION_DRAFT_KIND.ISSUE ? MAX_ISSUE_DRAFT_FILES : MAX_DRAFT_FILES
+  if (await creationDraftFilesService.count({ where: { draftId } }) >= maxFiles) {
+    return fail(400, maxFiles === 1 ? "An issue draft takes one file" : `A draft can have at most ${maxFiles} files`)
   }
 
   const { url: uploadUrl, key: s3Key } = await creationDraftFilesBucket.putObjectSignedUrl(draftId, randomUUID(), {

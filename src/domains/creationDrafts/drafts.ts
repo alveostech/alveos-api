@@ -1,7 +1,7 @@
 import { CREATION_DRAFT_FILE_COLUMNS } from "./files"
 import type { CreationDraftSchema } from "$schemas/CreationDraftsTable"
 import type { UserSchema } from "$schemas/UsersTable"
-import { CREATION_DRAFT_KIND, CREATION_DRAFT_STATUS, type OrganizationProposal, type ProjectProposal } from "$types/creationDrafts"
+import { CREATION_DRAFT_KIND, CREATION_DRAFT_STATUS, type IssueProposal, type OrganizationProposal, type ProjectProposal } from "$types/creationDrafts"
 import { USER_ROLE } from "$types/roles"
 import { fail, ok } from "$utils/actionResult"
 import { isAuthorized, requireRole } from "$utils/auth/securityHook"
@@ -16,17 +16,25 @@ export const MAX_DRAFT_MESSAGES = 30
 /** Who can work on a project draft: an admin of its department, as for createProject. */
 export const projectDraftSecurity = requireRole(USER_ROLE.DEPARTMENT_ADMIN)
 
+/** Who can work on an issue draft: whoever can create issues in its department, as for createIssue. */
+export const issueDraftSecurity = requireRole(USER_ROLE.DEPARTMENT_MEMBER, USER_ROLE.DEPARTMENT_ADMIN)
+
+const DEPARTMENT_SECURITY = {
+  [CREATION_DRAFT_KIND.PROJECT]: projectDraftSecurity,
+  [CREATION_DRAFT_KIND.ISSUE]: issueDraftSecurity,
+}
+
 /**
  * The person's own draft (404 for anyone else's), still OPEN unless `confirmed` is allowed (409). A project
- * draft also needs its creator to still be an admin of its department.
+ * or an issue draft also needs its creator to still hold the role its department asks for.
  */
 export const findDraft = async(user: UserSchema | null, draftId: number, { allowConfirmed = false } = {}) => {
   const draft = await creationDraftsService.get(draftId)
   if (!user || !draft || draft.creatorId !== user.id) {
     return fail(404, `Draft ${draftId} not found`)
   }
-  if (draft.kind === CREATION_DRAFT_KIND.PROJECT
-    && !(draft.departmentId && await isAuthorized(user, projectDraftSecurity, { targetDepartmentId: draft.departmentId }))) {
+  if (draft.kind !== CREATION_DRAFT_KIND.ORGANIZATION
+    && !(draft.departmentId && await isAuthorized(user, DEPARTMENT_SECURITY[draft.kind], { targetDepartmentId: draft.departmentId }))) {
     return fail(404, `Draft ${draftId} not found`)
   }
   if (!allowConfirmed && draft.status !== CREATION_DRAFT_STATUS.OPEN) {
@@ -41,6 +49,10 @@ export const missingFields = ({ kind, proposal }: Pick<CreationDraftSchema, "kin
     const organization = proposal as OrganizationProposal | null
     return organization?.name?.trim() ? [] : ["name"]
   }
+  if (kind === CREATION_DRAFT_KIND.ISSUE) {
+    const issue = proposal as IssueProposal | null
+    return issue?.title?.trim() ? [] : ["title"]
+  }
   const project = proposal as ProjectProposal | null
   return [
     ...project?.name?.trim() ? [] : ["name"],
@@ -51,7 +63,8 @@ export const missingFields = ({ kind, proposal }: Pick<CreationDraftSchema, "kin
 /** The draft as the API returns it, with its uploaded (or uploading) files. */
 export const toCreationDraft = async(draft: CreationDraftSchema) => {
   const files = await creationDraftFilesService.list({ where: { draftId: draft.id }, columns: CREATION_DRAFT_FILE_COLUMNS, orderBy: { id: "asc" } })
-  const organization = draft.kind === CREATION_DRAFT_KIND.ORGANIZATION
+  // the proposal goes in the property of the draft's kind, null in the others
+  const proposalOf = (kind: CREATION_DRAFT_KIND) => (draft.kind === kind ? draft.proposal : null)
   return {
     id: draft.id,
     kind: draft.kind,
@@ -59,8 +72,9 @@ export const toCreationDraft = async(draft: CreationDraftSchema) => {
     organizationId: draft.organizationId,
     departmentId: draft.departmentId,
     messages: draft.messages,
-    organizationProposal: organization ? draft.proposal as OrganizationProposal | null : null,
-    projectProposal: organization ? null : draft.proposal as ProjectProposal | null,
+    organizationProposal: proposalOf(CREATION_DRAFT_KIND.ORGANIZATION) as OrganizationProposal | null,
+    projectProposal: proposalOf(CREATION_DRAFT_KIND.PROJECT) as ProjectProposal | null,
+    issueProposal: proposalOf(CREATION_DRAFT_KIND.ISSUE) as IssueProposal | null,
     missing: missingFields(draft),
     files,
   }

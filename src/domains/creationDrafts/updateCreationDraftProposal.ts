@@ -23,6 +23,10 @@ export const updateCreationDraftProposal = async({ user, draftId, organizationPr
     return fail(found.error.status, found.error.message)
   }
   const draft = found.data
+  if (draft.kind === CREATION_DRAFT_KIND.ISSUE) {
+    // the form holds the person's edits; the issue is created from it
+    return fail(400, "An issue draft's proposal can't be edited")
+  }
   const proposal = draft.kind === CREATION_DRAFT_KIND.ORGANIZATION
     ? organizationProposal && normalizeOrganizationProposal(organizationProposal)
     : projectProposal && await normalizeProjectProposal(projectProposal, draft.organizationId ?? 0)

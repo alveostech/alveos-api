@@ -11,8 +11,11 @@ import registerSendCreationDraftMessageStreamRoute from "./sendCreationDraftMess
 import registerUpdateCreationDraftProposalRoute from "./updateCreationDraftProposal"
 import registerConfirmOrganizationDraftRoute from "./confirmOrganizationDraft"
 import registerConfirmProjectDraftRoute from "./confirmProjectDraft"
+import registerCreateIssueDraftRoute from "./createIssueDraft"
+import registerAnalyzeIssueDraftRoute from "./analyzeIssueDraft"
 
-// Creating an organization or a project from files and a conversation with the language model
+// Creating an organization or a project from files and a conversation with the language model,
+// or filling in a new issue from one file
 const prefix = "/creation-drafts"
 
 export default (server: JsonSchemaFastifyInstance) => {
@@ -30,5 +33,7 @@ export default (server: JsonSchemaFastifyInstance) => {
     registerUpdateCreationDraftProposalRoute(instance)
     registerConfirmOrganizationDraftRoute(instance)
     registerConfirmProjectDraftRoute(instance)
+    registerCreateIssueDraftRoute(instance)
+    registerAnalyzeIssueDraftRoute(instance)
   }, { prefix })
 }

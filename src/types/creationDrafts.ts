@@ -1,7 +1,11 @@
+import type { ISSUE_PRIORITY } from "$types/issues"
+
 /** What a creation draft creates once confirmed. */
 export enum CREATION_DRAFT_KIND {
   ORGANIZATION = "ORGANIZATION",
   PROJECT = "PROJECT",
+  /** An issue filled in from one file: no conversation, one proposal of its fields. */
+  ISSUE = "ISSUE",
 }
 
 export enum CREATION_DRAFT_STATUS {
@@ -58,4 +62,22 @@ export type ProjectProposal = {
   members: { userId: number, role: "ADMIN" | "MEMBER" }[]
 }
 
-export type CreationDraftProposal = OrganizationProposal | ProjectProposal
+/**
+ * An issue's fields as the model read them in the draft's file, for the New issue form to fill in. Ids are
+ * the department's real people, and the issue type's fields and options, checked by the server.
+ */
+export type IssueProposal = {
+  title: string | null
+  description: string
+  priority: ISSUE_PRIORITY | null
+  /** YYYY-MM-DD */
+  due: string | null
+  labels: string[]
+  /** only for a type with a requester */
+  requesterName: string | null
+  assigneeId: number | null
+  /** a select field's `optionIds`, a text or date field's `value` */
+  fields: { fieldId: number, value: string | null, optionIds: number[] }[]
+}
+
+export type CreationDraftProposal = OrganizationProposal | ProjectProposal | IssueProposal

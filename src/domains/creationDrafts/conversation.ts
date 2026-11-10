@@ -39,6 +39,9 @@ export const startDraftMessage = async({ user, draftId, text, fileIds }: DraftMe
     return fail(found.error.status, found.error.message)
   }
   const draft = found.data
+  if (draft.kind === CREATION_DRAFT_KIND.ISSUE) {
+    return fail(400, "An issue draft has no conversation: analyze its file instead")
+  }
   if (draft.messages.filter(({ role }) => role === "user").length >= MAX_DRAFT_MESSAGES) {
     return fail(400, `A draft takes at most ${MAX_DRAFT_MESSAGES} messages`)
   }
