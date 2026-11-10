@@ -7137,6 +7137,8 @@ export class Api<
         /** @maxItems 20 */
         labels?: string[];
         projectId?: number | null;
+        /** @maxLength 5000 */
+        reopenReason?: string;
       },
       params: RequestParams = {},
     ) =>

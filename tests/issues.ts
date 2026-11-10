@@ -90,6 +90,7 @@ void describe("issues", () => {
       handler,
       issueId: issue.id,
       statusId: openStatuses()[0],
+      reopenReason: "The pump is noisy again",
       assigneeId: fixture.member.id,
       due: "2026-12-01",
       labels: ["pump", " pump ", "noise"],

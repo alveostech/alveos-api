@@ -24,8 +24,9 @@ void describe("issue SLA", () => {
     return data
   }
 
+  // a reason goes along: only reopening a closed issue needs it
   const moveTo = (issueId: number, kind: keyof typeof statusOf) =>
-    client.issues.updateIssue({ handler, issueId, statusId: statusOf[kind] })
+    client.issues.updateIssue({ handler, issueId, statusId: statusOf[kind], reopenReason: "Not solved after all" })
 
   /** Moves the issue's clock back, as if it was opened (and its current stop started) `minutes` earlier. */
   const shiftBack = async(issueId: number, minutes: number) => {
