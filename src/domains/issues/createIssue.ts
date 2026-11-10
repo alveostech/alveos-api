@@ -2,6 +2,7 @@ import { eq, sql } from "drizzle-orm"
 import { issueListItemSchema } from "./schema"
 import { FIELD_VALUE_PROPERTIES, listTypeFields, toNewIssueValueRows, type FieldValueInput } from "./fields"
 import { DUE_SCHEMA, LABEL_SCHEMA, PRIORITY_SCHEMA, canUseProject, closedAtFor, findIssueInDepartment, isAssignable, issueAssigneeError, issueProjectError, recordEvents, toListItem } from "./issues"
+import { confirmIssueDraft, draftFileToIssueSource, findIssueDraftToConfirm } from "$domains/creationDrafts/issueDrafts"
 import { departmentHandlerSchema, messageSchema } from "$domains/issueStatuses/statuses"
 import { departmentsTable } from "$schemas/DepartmentsTable"
 import { JsonSchemaFastifyInstance } from "$types"
@@ -37,6 +38,8 @@ type CreateIssueInput = {
   fields?: FieldValueInput[]
   /** The project it goes in, one of the actor's. */
   projectId?: number | null
+  /** The actor's open issue draft in the department, analyzed to fill the form: its file becomes the issue's first source. */
+  draftId?: number | null
 }
 
 /** Takes the department's next issue number; the row stays locked until the transaction ends. */
@@ -52,8 +55,12 @@ export const takeIssueNumber = async(departmentId: number) => {
   return row.next - 1
 }
 
-/** Creates an issue in its home department; shared by the route and the MCP tool. */
-export const createIssue = async({ actorId, departmentId, title, description = "", typeId, priority, statusId, assigneeId = null, due = null, labels = [], requesterName = null, fields = [], projectId = null }: CreateIssueInput) => {
+/**
+ * Creates an issue in its home department; shared by the route and the MCP tool. With `draftId`, the draft is
+ * confirmed with the issue (once: a second try is 409) and its file then becomes the issue's first source,
+ * reviewed in the background; the issue stays if that step fails.
+ */
+export const createIssue = async({ actorId, departmentId, title, description = "", typeId, priority, statusId, assigneeId = null, due = null, labels = [], requesterName = null, fields = [], projectId = null, draftId = null }: CreateIssueInput) => {
   const [type] = await issueTypesService.list({ where: { id: typeId, departmentId }, limit: 1 })
   if (!type || type.archived) {
     return fail(400, `Issue type ${typeId} can't be used in this department`)
@@ -82,7 +89,18 @@ export const createIssue = async({ actorId, departmentId, title, description = "
     return fail(400, fieldValues.error)
   }
 
+  if (draftId !== null) {
+    const draft = await findIssueDraftToConfirm({ draftId, actorId, departmentId })
+    if (draft.error) {
+      return fail(draft.error.status, draft.error.message)
+    }
+  }
+
   const issueId = await transaction(async() => {
+    // first, so the same draft makes one issue
+    if (draftId !== null && !await confirmIssueDraft(draftId)) {
+      return null
+    }
     const issue = await issuesService.insert({
       departmentId,
       projectId,
@@ -107,6 +125,12 @@ export const createIssue = async({ actorId, departmentId, title, description = "
     }
     return issue.id
   })
+  if (issueId === null) {
+    return fail(409, "The draft was already confirmed")
+  }
+  if (draftId !== null) {
+    await draftFileToIssueSource({ draftId, issueId, departmentId, uploaderId: actorId })
+  }
 
   const created = await findIssueInDepartment(departmentId, issueId)
   return created ? ok(toListItem(created)) : fail(404, `Issue ${issueId} not found`)
@@ -135,6 +159,8 @@ export default (server: JsonSchemaFastifyInstance) => {
           due: DUE_SCHEMA,
           labels: { type: "array", maxItems: 20, items: LABEL_SCHEMA },
           projectId: { type: ["number", "null"] },
+          // from createIssueDraft, once its file is uploaded: the file becomes the issue's first source
+          draftId: { type: ["number", "null"] },
           requesterName: { type: ["string", "null"], maxLength: 255 },
           fields: {
             type: "array",
@@ -153,6 +179,7 @@ export default (server: JsonSchemaFastifyInstance) => {
         200: issueListItemSchema,
         400: messageSchema,
         404: messageSchema,
+        409: messageSchema,
       },
     },
     handler: async(req, reply) => {
