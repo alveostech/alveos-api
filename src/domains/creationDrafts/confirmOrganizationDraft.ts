@@ -15,7 +15,7 @@ import { JsonSchemaFastifyInstance } from "$types"
 import { CREATION_DRAFT_KIND, CREATION_DRAFT_STATUS, type OrganizationProposal } from "$types/creationDrafts"
 import { DEPARTMENT_USER_ROLE } from "$types/departments"
 import { ORGANIZATION_USER_ROLE } from "$types/organizations"
-import { PROJECT_USER_ROLE } from "$types/projects"
+import { PROJECT_STATUS, PROJECT_USER_ROLE } from "$types/projects"
 import { fail, ok } from "$utils/actionResult"
 import { requireAuth } from "$utils/auth/securityHook"
 import { db, transaction } from "$utils/drizzle/transaction"
@@ -24,6 +24,7 @@ import service from "$utils/service"
 
 const organizationsService = service("organizations")
 const organizationUsersService = service("organizationUsers")
+const projectsService = service("projects")
 
 type InviteOutcome = { email: string, status: "INVITED" | "ADDED" | "FAILED" }
 
@@ -31,7 +32,7 @@ type InviteOutcome = { email: string, status: "INVITED" | "ADDED" | "FAILED" }
  * Creates the organization of an OPEN organization draft, with `proposal` as the person last edited it:
  * the organization with its creator as admin, its departments (in one transaction, the draft CONFIRMED in it,
  * so confirming twice creates one), then the people ticked in `invite` (each invite on its own: a failed email
- * fails that one only), the projects (the creator an admin of each), the summary article and the files, at the
+ * fails that one only), the projects (the creator an admin of each, finished ones COMPLETED), the summary article and the files, at the
  * root of its knowledge base. The draft's AI usage and transcriptions move to the organization.
  */
 export const confirmOrganizationDraft = async({ user, draftId, proposal: rawProposal, invite, locale }: {
@@ -123,8 +124,13 @@ export const confirmOrganizationDraft = async({ user, draftId, proposal: rawProp
         return memberId && memberId !== user.id ? [{ userId: memberId, role: PROJECT_USER_ROLE.MEMBER }] : []
       }),
     ]
-    const result = await createProject({ leadDepartmentId, userId: user.id, ...project, members })
+    const { completed, ...fields } = project
+    const result = await createProject({ leadDepartmentId, userId: user.id, ...fields, members })
     if (result.data) {
+      // finished already: kept as history, never deleted like an archived one
+      if (completed) {
+        await projectsService.update(result.data.id, { status: PROJECT_STATUS.COMPLETED })
+      }
       projects++
     }
   }

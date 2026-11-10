@@ -56,6 +56,7 @@ export const readOrganizationProposal = (input: unknown, current: OrganizationPr
     projects: field(input, "projects", value => objects(value).map(project => ({
       name: text(project.name),
       description: text(project.description),
+      completed: project.completed === true,
       leadDepartment: textOrNull(project.leadDepartment),
       startDate: date(project.startDate),
       endDate: date(project.endDate),
@@ -112,6 +113,7 @@ export const normalizeOrganizationProposal = (proposal: OrganizationProposal): O
     projects: distinct(proposal.projects, ({ name }) => key(name)).map(project => datesInOrder({
       name: project.name.trim(),
       description: project.description.trim(),
+      completed: project.completed,
       leadDepartment: project.leadDepartment ? departmentNames.get(key(project.leadDepartment)) ?? null : null,
       startDate: project.startDate,
       endDate: project.endDate,

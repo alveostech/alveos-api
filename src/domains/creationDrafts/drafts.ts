@@ -65,6 +65,7 @@ export const toCreationDraft = async(draft: CreationDraftSchema) => {
   const files = await creationDraftFilesService.list({ where: { draftId: draft.id }, columns: CREATION_DRAFT_FILE_COLUMNS, orderBy: { id: "asc" } })
   // the proposal goes in the property of the draft's kind, null in the others
   const proposalOf = (kind: CREATION_DRAFT_KIND) => (draft.kind === kind ? draft.proposal : null)
+  const organization = proposalOf(CREATION_DRAFT_KIND.ORGANIZATION) as OrganizationProposal | null
   return {
     id: draft.id,
     kind: draft.kind,
@@ -72,7 +73,8 @@ export const toCreationDraft = async(draft: CreationDraftSchema) => {
     organizationId: draft.organizationId,
     departmentId: draft.departmentId,
     messages: draft.messages,
-    organizationProposal: proposalOf(CREATION_DRAFT_KIND.ORGANIZATION) as OrganizationProposal | null,
+    // a proposal saved before projects could be completed has none: still going on
+    organizationProposal: organization && { ...organization, projects: organization.projects.map(project => ({ ...project, completed: (project as { completed?: boolean }).completed ?? false })) },
     projectProposal: proposalOf(CREATION_DRAFT_KIND.PROJECT) as ProjectProposal | null,
     issueProposal: proposalOf(CREATION_DRAFT_KIND.ISSUE) as IssueProposal | null,
     missing: missingFields(draft),
