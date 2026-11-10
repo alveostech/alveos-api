@@ -25,7 +25,7 @@ export const projectsTable = pgTable("Projects", {
   name: varchar({ length: 255 }).notNull(),
   description: text().notNull().default(""),
   status: projectStatusEnum().notNull().default(PROJECT_STATUS.ACTIVE),
-  // set when archived, cleared when restored: the archived projects job deletes it after ARCHIVED_PROJECT_DAYS
+  // set when archived, cleared when restored: the archives job deletes it after the organization's archivedProjectsRetentionDays, if set
   archivedAt: timestamp({ withTimezone: true }),
   startDate: date({ mode: "string" }),
   endDate: date({ mode: "string" }),
