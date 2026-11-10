@@ -2281,7 +2281,11 @@ export interface StaffAuditEntrySchema {
    * @max 2147483647
    */
   id: number;
-  action: "STAFF_INVITED" | "STAFF_INVITE_RESENT" | "STAFF_REVOKED";
+  action:
+    | "STAFF_INVITED"
+    | "STAFF_INVITE_RESENT"
+    | "STAFF_REVOKED"
+    | "AI_MODEL_PRICE_SET";
   details: Partial<Record<string, any>>;
   creationTimestamp: any;
   actor: {
@@ -3819,7 +3823,7 @@ export class Api<
      *
      * @tags organizations
      * @name GetOrganizationAiUsage
-     * @summary An organization's AI usage this month: input tokens and calls per operation, and per person
+     * @summary An organization's AI usage this month: tokens and calls per operation, and per person
      * @request POST:/organizations/ai-usage
      */
     getOrganizationAiUsage: (
@@ -3835,6 +3839,7 @@ export class Api<
           /** @format date-time */
           since: string;
           inputTokens: number;
+          outputTokens: number;
           byOperation: {
             operation:
               | "KNOWLEDGE_INDEXING"
@@ -3849,6 +3854,7 @@ export class Api<
               | "CREATION_DRAFT";
             calls: number;
             inputTokens: number;
+            outputTokens: number;
           }[];
           byUser: {
             user: {
@@ -3857,6 +3863,7 @@ export class Api<
             };
             calls: number;
             inputTokens: number;
+            outputTokens: number;
           }[];
         },
         any
@@ -14930,7 +14937,11 @@ export class Api<
              * @max 2147483647
              */
             id: number;
-            action: "STAFF_INVITED" | "STAFF_INVITE_RESENT" | "STAFF_REVOKED";
+            action:
+              | "STAFF_INVITED"
+              | "STAFF_INVITE_RESENT"
+              | "STAFF_REVOKED"
+              | "AI_MODEL_PRICE_SET";
             details: Partial<Record<string, any>>;
             creationTimestamp: any;
             actor: {
@@ -14975,6 +14986,117 @@ export class Api<
         }
       >({
         path: `/staff/audit-log/list`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags staff
+     * @name ListAiModelPrices
+     * @summary Get every AI model's price, and the models used without one
+     * @request POST:/staff/ai-model-prices/list
+     */
+    listAiModelPrices: (data: object, params: RequestParams = {}) =>
+      this.request<
+        {
+          items: {
+            modelId: string;
+            price: {
+              id: number;
+              inputUsdPerMTok: number;
+              outputUsdPerMTok: number;
+              audioUsdPerMinute: null | number;
+              author: {
+                id: number;
+                name: string;
+              } | null;
+              /** @format date-time */
+              creationTimestamp: string;
+            } | null;
+            history: {
+              id: number;
+              inputUsdPerMTok: number;
+              outputUsdPerMTok: number;
+              audioUsdPerMinute: null | number;
+              author: {
+                id: number;
+                name: string;
+              } | null;
+              /** @format date-time */
+              creationTimestamp: string;
+            }[];
+            calls: number;
+            unpricedCalls: number;
+          }[];
+        },
+        any
+      >({
+        path: `/staff/ai-model-prices/list`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * @description Calls already priced keep their cost. The model's calls recorded without a price are priced at this one.
+     *
+     * @tags staff
+     * @name SetAiModelPrice
+     * @summary Set an AI model's price from now on
+     * @request POST:/staff/ai-model-prices/set
+     */
+    setAiModelPrice: (
+      data: {
+        /**
+         * @minLength 1
+         * @maxLength 255
+         */
+        modelId: string;
+        /**
+         * @min 0
+         * @max 1000
+         */
+        inputUsdPerMTok: number;
+        /**
+         * @min 0
+         * @max 1000
+         */
+        outputUsdPerMTok: number;
+        /**
+         * @min 0
+         * @max 100
+         */
+        audioUsdPerMinute?: number | null;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          modelId: string;
+          price: {
+            id: number;
+            inputUsdPerMTok: number;
+            outputUsdPerMTok: number;
+            audioUsdPerMinute: null | number;
+            author: {
+              id: number;
+              name: string;
+            } | null;
+            /** @format date-time */
+            creationTimestamp: string;
+          };
+          pricedCalls: number;
+        },
+        any
+      >({
+        path: `/staff/ai-model-prices/set`,
         method: "POST",
         body: data,
         type: ContentType.Json,

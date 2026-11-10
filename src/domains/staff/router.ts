@@ -5,6 +5,8 @@ import registerInviteStaffRoute from "./inviteStaff"
 import registerResendStaffInviteRoute from "./resendStaffInvite"
 import registerRevokeStaffRoute from "./revokeStaff"
 import registerListStaffAuditLogRoute from "./listStaffAuditLog"
+import registerListAiModelPricesRoute from "./listAiModelPrices"
+import registerSetAiModelPriceRoute from "./setAiModelPrice"
 
 // The staff dashboard's routes: Alveos staff only, across every organization
 const prefix = "/staff"
@@ -18,5 +20,7 @@ export default (server: JsonSchemaFastifyInstance) => {
     registerResendStaffInviteRoute(instance)
     registerRevokeStaffRoute(instance)
     registerListStaffAuditLogRoute(instance)
+    registerListAiModelPricesRoute(instance)
+    registerSetAiModelPriceRoute(instance)
   }, { prefix })
 }

@@ -7,6 +7,7 @@ export const staffAuditActionEnum = pgEnum("STAFF_AUDIT_ACTION", [
   STAFF_AUDIT_ACTION.STAFF_INVITED,
   STAFF_AUDIT_ACTION.STAFF_INVITE_RESENT,
   STAFF_AUDIT_ACTION.STAFF_REVOKED,
+  STAFF_AUDIT_ACTION.AI_MODEL_PRICE_SET,
 ])
 
 // Who on the staff did what, from the staff dashboard: written in the same transaction as the action.

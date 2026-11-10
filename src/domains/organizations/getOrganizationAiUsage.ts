@@ -14,7 +14,7 @@ const MAX_USERS = 10
 const monthStart = (now: Date) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1))
 
 /**
- * An organization's AI usage this month (UTC): input tokens and calls per operation, and the people who
+ * An organization's AI usage this month (UTC): input and output tokens and calls per operation, and the people who
  * used the most (background indexing has no person). For cost tracking and, later, AI credits.
  */
 export const getOrganizationAiUsage = async(organizationId: number, now = new Date()) => {
@@ -23,12 +23,12 @@ export const getOrganizationAiUsage = async(organizationId: number, now = new Da
 
   const [operations, people] = await Promise.all([
     db()
-      .select({ operation: usage.operation, calls: count(), inputTokens: sum(usage.inputTokens) })
+      .select({ operation: usage.operation, calls: count(), inputTokens: sum(usage.inputTokens), outputTokens: sum(usage.outputTokens) })
       .from(usage)
       .where(inPeriod)
       .groupBy(usage.operation),
     db()
-      .select({ id: usersTable.id, name: usersTable.name, calls: count(), inputTokens: sum(usage.inputTokens) })
+      .select({ id: usersTable.id, name: usersTable.name, calls: count(), inputTokens: sum(usage.inputTokens), outputTokens: sum(usage.outputTokens) })
       .from(usage)
       .innerJoin(usersTable, eq(usersTable.id, usage.userId))
       .where(inPeriod)
@@ -40,20 +40,22 @@ export const getOrganizationAiUsage = async(organizationId: number, now = new Da
   // every operation listed, at 0 when unused, in a fixed order
   const byOperation = Object.values(AI_USAGE_OPERATION).map(operation => {
     const row = operations.find(candidate => candidate.operation === operation)
-    return { operation, calls: row?.calls ?? 0, inputTokens: Number(row?.inputTokens ?? 0) }
+    return { operation, calls: row?.calls ?? 0, inputTokens: Number(row?.inputTokens ?? 0), outputTokens: Number(row?.outputTokens ?? 0) }
   })
 
   return {
     since: since.toISOString(),
     inputTokens: byOperation.reduce((total, { inputTokens }) => total + inputTokens, 0),
+    outputTokens: byOperation.reduce((total, { outputTokens }) => total + outputTokens, 0),
     byOperation,
-    byUser: people.map(({ id, name, calls, inputTokens }) => ({ user: { id, name }, calls, inputTokens: Number(inputTokens ?? 0) })),
+    byUser: people.map(({ id, name, calls, inputTokens, outputTokens }) => ({ user: { id, name }, calls, inputTokens: Number(inputTokens ?? 0), outputTokens: Number(outputTokens ?? 0) })),
   }
 }
 
 const countsSchema = {
   calls: { type: "number" },
   inputTokens: { type: "number" },
+  outputTokens: { type: "number" },
 } as const
 
 export default (server: JsonSchemaFastifyInstance) => {
@@ -64,7 +66,7 @@ export default (server: JsonSchemaFastifyInstance) => {
     schema: {
       tags: ["organizations"],
       operationId: "getOrganizationAiUsage",
-      summary: "An organization's AI usage this month: input tokens and calls per operation, and per person",
+      summary: "An organization's AI usage this month: tokens and calls per operation, and per person",
       body: {
         type: "object",
         properties: {
@@ -83,6 +85,7 @@ export default (server: JsonSchemaFastifyInstance) => {
             // start of the period: the first day of the month, UTC
             since: { type: "string", format: "date-time" },
             inputTokens: { type: "number" },
+            outputTokens: { type: "number" },
             byOperation: {
               type: "array",
               items: {
@@ -91,7 +94,7 @@ export default (server: JsonSchemaFastifyInstance) => {
                   operation: { type: "string", enum: Object.values(AI_USAGE_OPERATION) },
                   ...countsSchema,
                 },
-                required: ["operation", "calls", "inputTokens"],
+                required: ["operation", "calls", "inputTokens", "outputTokens"],
               },
             },
             byUser: {
@@ -106,11 +109,11 @@ export default (server: JsonSchemaFastifyInstance) => {
                   },
                   ...countsSchema,
                 },
-                required: ["user", "calls", "inputTokens"],
+                required: ["user", "calls", "inputTokens", "outputTokens"],
               },
             },
           },
-          required: ["since", "inputTokens", "byOperation", "byUser"],
+          required: ["since", "inputTokens", "outputTokens", "byOperation", "byUser"],
         },
       },
     },

@@ -1,4 +1,4 @@
-import { index, integer, pgEnum, pgTable, serial, timestamp, varchar } from "drizzle-orm/pg-core"
+import { bigint, index, integer, pgEnum, pgTable, serial, timestamp, varchar } from "drizzle-orm/pg-core"
 import { creationDraftsTable } from "./CreationDraftsTable"
 import { organizationsTable } from "./OrganizationsTable"
 import { usersTable } from "./UsersTable"
@@ -33,6 +33,9 @@ export const aiUsageTable = pgTable("AiUsage", {
   outputTokens: integer().notNull().default(0),
   // the seconds of audio a transcription model billed (its tokens are 0); null for every other call
   audioSeconds: integer(),
+  // what the call cost, in micro-USD, at the model's price when it was made: a later price change never
+  // rewrites it. Null while the model has no price (filled in once the staff sets one)
+  costMicroUsd: bigint({ mode: "number" }),
   creationTimestamp: timestamp({ withTimezone: true }).notNull().defaultNow(),
 }, table => [
   index().on(table.organizationId, table.creationTimestamp),
