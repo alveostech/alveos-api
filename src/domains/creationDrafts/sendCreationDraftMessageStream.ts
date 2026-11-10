@@ -5,12 +5,12 @@ import { messageSchema } from "$domains/issueStatuses/statuses"
 import { JsonSchemaFastifyInstance } from "$types"
 import { requireAuth } from "$utils/auth/securityHook"
 import { DEFAULT_LOCALE } from "$utils/i18n"
-import { LlmUnavailableError } from "$utils/llm"
+import { streamFailure } from "$utils/llm"
 
 /**
  * A message in a draft's conversation, answered as Server-Sent Events: `delta` ({ text }) for each piece
  * of the answer, `proposal` ({ organizationProposal, projectProposal, missing }) each time the model
- * changes it, then `done` (the creationDraftSchema as it is now) or `error` ({ reason: "unavailable" | "failed" }).
+ * changes it, then `done` (the creationDraftSchema as it is now) or `error` ({ reason: "credits" | "unavailable" | "failed" }).
  * The message is saved before the stream starts; the answer only if the person stays until it's done.
  */
 export default (server: JsonSchemaFastifyInstance) => {
@@ -59,7 +59,7 @@ export default (server: JsonSchemaFastifyInstance) => {
         if (!aborted.signal.aborted) {
           console.error("Creation draft stream failed", error)
         }
-        stream.send("error", { reason: error instanceof LlmUnavailableError ? "unavailable" : "failed" })
+        stream.send("error", { reason: streamFailure(error) })
       }
       stream.end()
     },

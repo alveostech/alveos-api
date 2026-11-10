@@ -15,7 +15,7 @@ import { USER_ROLE } from "$types/roles"
 import { issueInReachOf, issueVisibleTo } from "$utils/auth/issueVisibility"
 import { requireRole } from "$utils/auth/securityHook"
 import { fail, ok } from "$utils/actionResult"
-import { LlmUnavailableError, streamTextWithTools } from "$utils/llm"
+import { LlmUnavailableError, creditsExhaustedSchema, llmRefusal, streamFailure, streamTextWithTools } from "$utils/llm"
 import service from "$utils/service"
 import { messageSchema } from "$domains/issueStatuses/statuses"
 import { AI_PROMPT_KEY } from "$types/aiPrompts"
@@ -250,7 +250,7 @@ export const answerLive = async(started: StartedAsk, input: AskAssistantInput, l
     if (!(error instanceof LlmUnavailableError)) {
       console.error("Assistant answer failed", error)
     }
-    live.finish({ event: "error", data: { reason: error instanceof LlmUnavailableError ? "unavailable" : "failed" } })
+    live.finish({ event: "error", data: { reason: streamFailure(error) } })
   }
 }
 
@@ -364,6 +364,7 @@ export default (server: JsonSchemaFastifyInstance) => {
         400: messageSchema,
         404: messageSchema,
         409: messageSchema,
+        402: creditsExhaustedSchema,
         503: messageSchema,
       },
     },
@@ -373,7 +374,8 @@ export default (server: JsonSchemaFastifyInstance) => {
         result = await askAssistant(askAssistantInput(req.user, req.body))
       } catch (error) {
         if (error instanceof LlmUnavailableError) {
-          return reply.status(503).send({ message: error.message })
+          const { status, body } = llmRefusal(error)
+          return reply.status(status).send(body)
         }
         throw error
       }

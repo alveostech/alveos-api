@@ -6,6 +6,7 @@ import type { TranscriptionSchema } from "$schemas/TranscriptionsTable"
 import { AI_USAGE_OPERATION } from "$types/aiUsage"
 import { TRANSCRIPTION_FAILURE, TRANSCRIPTION_SOURCE, TRANSCRIPTION_STATUS } from "$types/transcriptions"
 import { recordAiUsage } from "$utils/aiUsage"
+import { areCreditsExhausted } from "$utils/credits"
 import service from "$utils/service"
 import { type Transcriber, UnreadableMediaError } from "$utils/transcription"
 import { suggestSpeakers } from "$utils/transcription/speakers"
@@ -56,6 +57,11 @@ export const runTranscription = async({ transcriptionId }: { transcriptionId: nu
 
   try {
     if (transcription.status === TRANSCRIPTION_STATUS.QUEUED) {
+      // a person asked for it: out of AI credits, it isn't started (one already running finishes)
+      if (transcription.organizationId !== null && await areCreditsExhausted(transcription.organizationId)) {
+        await finish(transcription, provider, { status: TRANSCRIPTION_STATUS.FAILED, failure: TRANSCRIPTION_FAILURE.UNAVAILABLE })
+        return null
+      }
       const providerJobId = await provider.start(transcription)
       await transcriptionsService.update(transcriptionId, { status: TRANSCRIPTION_STATUS.PROCESSING, providerJobId, startedTimestamp: new Date() })
       return { checkAfterSeconds: provider.pollSeconds }

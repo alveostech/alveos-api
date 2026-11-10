@@ -126,6 +126,9 @@ export interface UserWithOrganizationsSchema {
       archivedProjectsRetentionDays: number | null;
       archivedDepartmentsRetentionDays: number | null;
       blockedAt: null;
+      monthlyCredits: number | null;
+      overageEnabled: boolean;
+      overageCapCredits: number | null;
       creationTimestamp: any;
     };
     departmentUsers: {
@@ -186,6 +189,9 @@ export interface OrganizationSchema {
   archivedProjectsRetentionDays: number | null;
   archivedDepartmentsRetentionDays: number | null;
   blockedAt: null;
+  monthlyCredits: number | null;
+  overageEnabled: boolean;
+  overageCapCredits: number | null;
   creationTimestamp: any;
 }
 
@@ -2299,7 +2305,9 @@ export interface StaffAuditEntrySchema {
     | "ORGANIZATION_UNBLOCKED"
     | "AI_PROMPT_DRAFT_SAVED"
     | "AI_PROMPT_ACTIVATED"
-    | "AI_PROMPT_RESET";
+    | "AI_PROMPT_RESET"
+    | "CREDIT_PLAN_SET"
+    | "CREDITS_GRANTED";
   details: Partial<Record<string, any>>;
   creationTimestamp: any;
   actor: {
@@ -3156,6 +3164,9 @@ export class Api<
               archivedProjectsRetentionDays: number | null;
               archivedDepartmentsRetentionDays: number | null;
               blockedAt: null;
+              monthlyCredits: number | null;
+              overageEnabled: boolean;
+              overageCapCredits: number | null;
               creationTimestamp: any;
             };
             departmentUsers: {
@@ -3471,6 +3482,9 @@ export class Api<
           archivedProjectsRetentionDays: number | null;
           archivedDepartmentsRetentionDays: number | null;
           blockedAt: null;
+          monthlyCredits: number | null;
+          overageEnabled: boolean;
+          overageCapCredits: number | null;
           creationTimestamp: any;
         }[],
         any
@@ -3511,6 +3525,9 @@ export class Api<
           archivedProjectsRetentionDays: number | null;
           archivedDepartmentsRetentionDays: number | null;
           blockedAt: null;
+          monthlyCredits: number | null;
+          overageEnabled: boolean;
+          overageCapCredits: number | null;
           creationTimestamp: any;
         },
         {
@@ -3906,6 +3923,50 @@ export class Api<
      * No description
      *
      * @tags organizations
+     * @name GetOrganizationCredits
+     * @summary An organization's AI credits this month: its plan, what it used and what's left
+     * @request POST:/organizations/credits
+     */
+    getOrganizationCredits: (
+      data: {
+        handler: {
+          targetOrganizationId: number;
+        };
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /** @format date-time */
+          since: string;
+          monthlyCredits: null | number;
+          grantedCredits: number;
+          overageEnabled: boolean;
+          overageCapCredits: null | number;
+          usedCredits: number;
+          includedCredits: null | number;
+          limitCredits: null | number;
+          remainingCredits: null | number;
+          overageCredits: number;
+          exhausted: boolean;
+          unpricedCalls: number;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/organizations/credits`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags organizations
      * @name UpdateOrganizationSettings
      * @summary Change an organization's settings, e.g. after how many days archived projects and departments are deleted
      * @request POST:/organizations/settings/update
@@ -3940,6 +4001,9 @@ export class Api<
           archivedProjectsRetentionDays: number | null;
           archivedDepartmentsRetentionDays: number | null;
           blockedAt: null;
+          monthlyCredits: number | null;
+          overageEnabled: boolean;
+          overageCapCredits: number | null;
           creationTimestamp: any;
         },
         {
@@ -7744,9 +7808,13 @@ export class Api<
         {
           body: string;
         },
-        {
-          message: string;
-        }
+        | {
+            message: string;
+            reason: "CREDITS_EXHAUSTED";
+          }
+        | {
+            message: string;
+          }
       >({
         path: `/issues/reply-draft`,
         method: "POST",
@@ -13871,9 +13939,13 @@ export class Api<
             exchangeId: number;
           } | null;
         },
-        {
-          message: string;
-        }
+        | {
+            message: string;
+          }
+        | {
+            message: string;
+            reason: "CREDITS_EXHAUSTED";
+          }
       >({
         path: `/assistant/ask`,
         method: "POST",
@@ -14976,7 +15048,9 @@ export class Api<
               | "ORGANIZATION_UNBLOCKED"
               | "AI_PROMPT_DRAFT_SAVED"
               | "AI_PROMPT_ACTIVATED"
-              | "AI_PROMPT_RESET";
+              | "AI_PROMPT_RESET"
+              | "CREDIT_PLAN_SET"
+              | "CREDITS_GRANTED";
             details: Partial<Record<string, any>>;
             creationTimestamp: any;
             actor: {
@@ -16035,6 +16109,162 @@ export class Api<
         }
       >({
         path: `/staff/ai-prompts/reset`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags staff
+     * @name SetOrganizationCreditPlan
+     * @summary Set an organization's monthly AI credits and overage
+     * @request POST:/staff/credits/plan
+     */
+    setOrganizationCreditPlan: (
+      data: {
+        organizationId: number;
+        /**
+         * @min 0
+         * @max 100000000
+         */
+        monthlyCredits: number | null;
+        overageEnabled: boolean;
+        /**
+         * @min 0
+         * @max 100000000
+         */
+        overageCapCredits: number | null;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /** @format date-time */
+          since: string;
+          monthlyCredits: null | number;
+          grantedCredits: number;
+          overageEnabled: boolean;
+          overageCapCredits: null | number;
+          usedCredits: number;
+          includedCredits: null | number;
+          limitCredits: null | number;
+          remainingCredits: null | number;
+          overageCredits: number;
+          exhausted: boolean;
+          unpricedCalls: number;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/staff/credits/plan`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags staff
+     * @name GrantOrganizationCredits
+     * @summary Top up an organization's AI credits for this month
+     * @request POST:/staff/credits/grant
+     */
+    grantOrganizationCredits: (
+      data: {
+        organizationId: number;
+        /**
+         * @min 1
+         * @max 10000000
+         */
+        credits: number;
+        /**
+         * @minLength 1
+         * @maxLength 1000
+         */
+        reason: string;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          /** @format date-time */
+          since: string;
+          monthlyCredits: null | number;
+          grantedCredits: number;
+          overageEnabled: boolean;
+          overageCapCredits: null | number;
+          usedCredits: number;
+          includedCredits: null | number;
+          limitCredits: null | number;
+          remainingCredits: null | number;
+          overageCredits: number;
+          exhausted: boolean;
+          unpricedCalls: number;
+        },
+        {
+          message: string;
+        }
+      >({
+        path: `/staff/credits/grant`,
+        method: "POST",
+        body: data,
+        type: ContentType.Json,
+        format: "json",
+        ...params,
+      }),
+
+    /**
+     * No description
+     *
+     * @tags staff
+     * @name ListOrganizationCreditGrants
+     * @summary Get an organization's credit top-ups, newest first
+     * @request POST:/staff/credits/grants/list
+     */
+    listOrganizationCreditGrants: (
+      data: {
+        organizationId: number;
+        /** @min 1 */
+        page?: number;
+        /**
+         * @min 1
+         * @max 100
+         */
+        nItems?: number;
+      },
+      params: RequestParams = {},
+    ) =>
+      this.request<
+        {
+          items: {
+            id: number;
+            credits: number;
+            reason: string;
+            author: {
+              id: number;
+              name: string;
+            } | null;
+            /** @format date-time */
+            creationTimestamp: string;
+          }[];
+          pagination: {
+            page: number;
+            totalPages: number;
+            totalItems: number;
+            nItems: number;
+          };
+        },
+        any
+      >({
+        path: `/staff/credits/grants/list`,
         method: "POST",
         body: data,
         type: ContentType.Json,
@@ -17215,9 +17445,13 @@ export class Api<
             optionIds: number[];
           }[];
         },
-        {
-          message: string;
-        }
+        | {
+            message: string;
+          }
+        | {
+            message: string;
+            reason: "CREDITS_EXHAUSTED";
+          }
       >({
         path: `/creation-drafts/issues/analyze`,
         method: "POST",
@@ -17297,6 +17531,9 @@ export class Api<
                 archivedProjectsRetentionDays: number | null;
                 archivedDepartmentsRetentionDays: number | null;
                 blockedAt: null;
+                monthlyCredits: number | null;
+                overageEnabled: boolean;
+                overageCapCredits: number | null;
                 creationTimestamp: any;
               };
               departmentUsers: {
@@ -17383,6 +17620,9 @@ export class Api<
           archivedProjectsRetentionDays: number | null;
           archivedDepartmentsRetentionDays: number | null;
           blockedAt: null;
+          monthlyCredits: number | null;
+          overageEnabled: boolean;
+          overageCapCredits: number | null;
           creationTimestamp: any;
         }[],
         any

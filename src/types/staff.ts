@@ -17,6 +17,9 @@ export enum STAFF_AUDIT_ACTION {
   AI_PROMPT_DRAFT_SAVED = "AI_PROMPT_DRAFT_SAVED",
   AI_PROMPT_ACTIVATED = "AI_PROMPT_ACTIVATED",
   AI_PROMPT_RESET = "AI_PROMPT_RESET",
+  // an organization's monthly allowance and overage set, or credits granted for the month
+  CREDIT_PLAN_SET = "CREDIT_PLAN_SET",
+  CREDITS_GRANTED = "CREDITS_GRANTED",
 }
 
 /**
@@ -38,6 +41,10 @@ export type StaffAuditDetails = {
   [STAFF_AUDIT_ACTION.AI_PROMPT_DRAFT_SAVED]: { promptKey: string, versionId: number }
   [STAFF_AUDIT_ACTION.AI_PROMPT_ACTIVATED]: { promptKey: string, versionId: number, previousVersionId: number | null }
   [STAFF_AUDIT_ACTION.AI_PROMPT_RESET]: { promptKey: string, previousVersionId: number | null }
+  [STAFF_AUDIT_ACTION.CREDIT_PLAN_SET]: { before: CreditPlanDetails, after: CreditPlanDetails }
+  [STAFF_AUDIT_ACTION.CREDITS_GRANTED]: { credits: number, reason: string, grantId: number }
 }
+
+type CreditPlanDetails = { monthlyCredits: number | null, overageEnabled: boolean, overageCapCredits: number | null }
 
 type AiModelPriceDetails = { inputMicroUsdPerMTok: number, outputMicroUsdPerMTok: number, audioMicroUsdPerMinute: number | null }

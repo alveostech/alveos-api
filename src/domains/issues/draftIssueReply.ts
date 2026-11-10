@@ -7,7 +7,7 @@ import { AI_USAGE_OPERATION } from "$types/aiUsage"
 import { USER_ROLE } from "$types/roles"
 import { fail, ok } from "$utils/actionResult"
 import { requireRole, resolveTargetDepartmentId } from "$utils/auth/securityHook"
-import { LlmUnavailableError, generateText } from "$utils/llm"
+import { LlmUnavailableError, creditsExhaustedSchema, generateText, llmRefusal } from "$utils/llm"
 import service from "$utils/service"
 import { AI_PROMPT_KEY } from "$types/aiPrompts"
 import { promptFor } from "$utils/prompts"
@@ -81,6 +81,7 @@ export default (server: JsonSchemaFastifyInstance) => {
           required: ["body"],
         },
         404: messageSchema,
+        402: creditsExhaustedSchema,
         503: messageSchema,
       },
     },
@@ -96,7 +97,8 @@ export default (server: JsonSchemaFastifyInstance) => {
         result = await draftIssueReply({ userId: req.user?.id ?? 0, departmentId, issueId, instructions })
       } catch (error) {
         if (error instanceof LlmUnavailableError) {
-          return reply.status(503).send({ message: error.message })
+          const { status, body } = llmRefusal(error)
+          return reply.status(status).send(body)
         }
         throw error
       }

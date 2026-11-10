@@ -6,7 +6,7 @@ import type { UserSchema } from "$schemas/UsersTable"
 import { JsonSchemaFastifyInstance } from "$types"
 import { fail } from "$utils/actionResult"
 import { requireAuth } from "$utils/auth/securityHook"
-import { LlmUnavailableError } from "$utils/llm"
+import { LlmUnavailableError, creditsExhaustedSchema, llmRefusal } from "$utils/llm"
 
 /** The fields of an issue of `typeId` as the language model reads them in the person's issue draft's file. */
 export const analyzeIssueDraft = async({ user, draftId, typeId }: { user: UserSchema | null, draftId: number, typeId: number }) => {
@@ -41,6 +41,7 @@ export default (server: JsonSchemaFastifyInstance) => {
         400: messageSchema,
         404: messageSchema,
         409: messageSchema,
+        402: creditsExhaustedSchema,
         503: messageSchema,
       },
     },
@@ -50,7 +51,8 @@ export default (server: JsonSchemaFastifyInstance) => {
         result = await analyzeIssueDraft({ user: req.user, ...req.body })
       } catch (error) {
         if (error instanceof LlmUnavailableError) {
-          return reply.status(503).send({ message: "The language model didn't answer: try again" })
+          const { status, body } = llmRefusal(error, "The language model didn't answer: try again")
+          return reply.status(status).send(body)
         }
         throw error
       }

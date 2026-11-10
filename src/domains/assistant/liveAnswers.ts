@@ -13,7 +13,7 @@ export type LiveEvent =
   | { event: "tool", data: { name: string } }
   | { event: "action", data: AssistantActionView }
   | { event: "done", data: unknown }
-  | { event: "error", data: { reason: "unavailable" | "failed" } }
+  | { event: "error", data: { reason: "credits" | "unavailable" | "failed" } }
 
 /** Where an answer being written stands: what's in it so far, for an app that joins midway. */
 export type LiveSnapshot = { text: string, tool: string | null, actions: AssistantActionView[] }

@@ -1,7 +1,9 @@
 import Anthropic from "@anthropic-ai/sdk"
 import env from "$env"
 import { type AiUsageContext, recordAiUsage } from "$utils/aiUsage"
+import { CREDIT_GATED_OPERATIONS, areCreditsExhausted } from "$utils/credits"
 import { isOrganizationSuspended } from "$utils/organizationSuspension"
+import { currentPromptPreview } from "$utils/prompts"
 
 /** The language model is turned off (LLM_PROVIDER=none) or didn't answer usably: routes answer 503. */
 export class LlmUnavailableError extends Error {}
@@ -9,10 +11,39 @@ export class LlmUnavailableError extends Error {}
 /** The organization is blocked by the staff: it spends no AI. Handled like the model being off. */
 export class OrganizationSuspendedError extends LlmUnavailableError {}
 
-/** A blocked organization never reaches the model, whatever asks (a route, a job, Alvy). */
-const refuseSuspended = async({ organizationId }: AiUsageContext) => {
-  if (organizationId !== null && await isOrganizationSuspended(organizationId)) {
+/** The organization used every AI credit it may this month: a call a person asks for is refused. Handled like the model being off. */
+export class CreditsExhaustedError extends LlmUnavailableError {}
+
+/** Why a streamed answer stopped, for the app to say so: out of credits, the model not there, or anything else. */
+export const streamFailure = (error: unknown): "credits" | "unavailable" | "failed" =>
+  error instanceof CreditsExhaustedError ? "credits" : error instanceof LlmUnavailableError ? "unavailable" : "failed"
+
+/** A route's answer to a model call that couldn't be made: 402 CREDITS_EXHAUSTED out of credits, 503 otherwise. */
+export const llmRefusal = (error: LlmUnavailableError, message = error.message) => error instanceof CreditsExhaustedError
+  ? { status: 402 as const, body: { message: error.message, reason: "CREDITS_EXHAUSTED" } }
+  : { status: 503 as const, body: { message } }
+
+/** The 402 a route answers when the organization is out of AI credits. */
+export const creditsExhaustedSchema = {
+  type: "object",
+  properties: { message: { type: "string" }, reason: { type: "string", enum: ["CREDITS_EXHAUSTED"] } },
+  required: ["message", "reason"],
+  additionalProperties: false,
+} as const
+
+/**
+ * A blocked organization never reaches the model, whatever asks (a route, a job, Alvy); one out of credits
+ * not for what a person asks (background work keeps going). The staff's previews are internal cost.
+ */
+const refuseSuspended = async({ organizationId, operation }: AiUsageContext) => {
+  if (organizationId === null) {
+    return
+  }
+  if (await isOrganizationSuspended(organizationId)) {
     throw new OrganizationSuspendedError(`Organization ${organizationId} is suspended`)
+  }
+  if (!currentPromptPreview() && CREDIT_GATED_OPERATIONS.includes(operation) && await areCreditsExhausted(organizationId)) {
+    throw new CreditsExhaustedError(`Organization ${organizationId} has no AI credits left this month`)
   }
 }
 

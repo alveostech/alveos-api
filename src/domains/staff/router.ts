@@ -22,6 +22,9 @@ import registerSaveAiPromptDraftRoute from "./saveAiPromptDraft"
 import registerPreviewAiPromptRoute from "./previewAiPrompt"
 import registerActivateAiPromptVersionRoute from "./activateAiPromptVersion"
 import registerResetAiPromptToDefaultRoute from "./resetAiPromptToDefault"
+import registerSetOrganizationCreditPlanRoute from "./setOrganizationCreditPlan"
+import registerGrantOrganizationCreditsRoute from "./grantOrganizationCredits"
+import registerListOrganizationCreditGrantsRoute from "./listOrganizationCreditGrants"
 
 // The staff dashboard's routes: Alveos staff only, across every organization
 const prefix = "/staff"
@@ -52,5 +55,8 @@ export default (server: JsonSchemaFastifyInstance) => {
     registerPreviewAiPromptRoute(instance)
     registerActivateAiPromptVersionRoute(instance)
     registerResetAiPromptToDefaultRoute(instance)
+    registerSetOrganizationCreditPlanRoute(instance)
+    registerGrantOrganizationCreditsRoute(instance)
+    registerListOrganizationCreditGrantsRoute(instance)
   }, { prefix })
 }

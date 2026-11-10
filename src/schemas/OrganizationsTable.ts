@@ -1,4 +1,4 @@
-import { type AnyPgColumn, integer, pgTable, serial, timestamp, varchar } from "drizzle-orm/pg-core"
+import { type AnyPgColumn, boolean, integer, pgTable, serial, timestamp, varchar } from "drizzle-orm/pg-core"
 import { usersTable } from "./UsersTable"
 
 export const organizationsTable = pgTable("Organizations", {
@@ -12,6 +12,11 @@ export const organizationsTable = pgTable("Organizations", {
   // why, for the staff only (never shown to members)
   blockedReason: varchar({ length: 1000 }),
   blockedById: integer().references((): AnyPgColumn => usersTable.id, { onDelete: "set null" }),
+  // the AI credits it gets each month (UTC), set by the staff; null: no limit (what every organization had before credits)
+  monthlyCredits: integer(),
+  // past the allowance and the month's top-ups: keep going, up to overageCapCredits more (null: no cap), or stop
+  overageEnabled: boolean().notNull().default(false),
+  overageCapCredits: integer(),
   creationTimestamp: timestamp({ withTimezone: true }).notNull().defaultNow(),
 })
 

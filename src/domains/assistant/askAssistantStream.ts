@@ -5,13 +5,13 @@ import { JsonSchemaFastifyInstance } from "$types"
 import { USER_ROLE } from "$types/roles"
 import { requireRole } from "$utils/auth/securityHook"
 import { messageSchema } from "$domains/issueStatuses/statuses"
-import { LlmUnavailableError } from "$utils/llm"
+import { streamFailure } from "$utils/llm"
 
 /**
  * `askAssistant`, answered as it's written: Server-Sent Events, first `conversation` ({ id, title, exchangeId })
  * in a saved conversation, `delta` ({ text }) for each piece of the answer, `tool` ({ name }) as Alvy looks
  * something up, `action` (an assistantActionSchema) as it proposes one, then `done` ({ answer, links,
- * sources, actions }) or `error` ({ reason: "unavailable" | "failed" }). A saved question is answered and
+ * sources, actions }) or `error` ({ reason: "credits" | "unavailable" | "failed" }). A saved question is answered and
  * saved even if the person leaves: `streamAssistantExchange` follows it again, `stopAssistantExchange` stops
  * it. A quick question (not saved) stops when the person leaves.
  */
@@ -64,7 +64,7 @@ export default (server: JsonSchemaFastifyInstance) => {
         if (!aborted.signal.aborted) {
           console.error("Assistant stream failed", error)
         }
-        stream.send("error", { reason: error instanceof LlmUnavailableError ? "unavailable" : "failed" })
+        stream.send("error", { reason: streamFailure(error) })
       }
       stream.end()
     },

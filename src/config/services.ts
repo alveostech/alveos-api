@@ -177,6 +177,11 @@ const serviceConfigs = {
     // newest first: the history reads the latest versions
     defaultOrder: ["-creationTimestamp", "-id"],
   }),
+  creditGrants: CrudMixin({
+    target: "creditGrantsTable",
+    pk: (id: number) => ({ id }),
+    defaultOrder: ["-creationTimestamp", "-id"],
+  }),
   aiModelPrices: CrudMixin({
     target: "aiModelPricesTable",
     pk: (id: number) => ({ id }),
