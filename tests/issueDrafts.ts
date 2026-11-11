@@ -105,7 +105,7 @@ void describe("issue drafts", () => {
     assert.strictEqual((await client.creationDrafts.analyzeIssueDraft({ draftId: draft.id, typeId })).status, 404)
   })
 
-  void it("makes one issue, whose first source is the draft's file", async() => {
+  void it("makes one issue, whose first source is the draft's file, already processed and not reviewed", async() => {
     await loginAs(fixture.member.email)
     const draft = await createDraft()
     assert.strictEqual((await createIssue(draft.id)).status, 400, "a draft without its file")
@@ -116,7 +116,21 @@ void describe("issue drafts", () => {
     const sources = await client.issues.listIssueSources({ handler: { targetIssueId: created.data.id }, issueId: created.data.id })
     assert.strictEqual(sources.status, 200)
     assert.strictEqual(sources.data.length, 1)
-    assert.strictEqual(sources.data[0]?.fileName, "customer-call.pdf")
+    const source = sources.data[0]
+    assert.strictEqual(source?.fileName, "customer-call.pdf")
+    assert.strictEqual(source.status, "PROCESSED", "the model already read it to fill in the form")
+    assert.strictEqual(source.review, null)
+
+    // the file is there to open, for the department, not only for who uploaded it
+    const download = { handler: { targetIssueId: created.data.id }, attachmentId: source.attachmentId }
+    assert.strictEqual((await client.issues.getIssueAttachmentDownloadUrl(download)).status, 200)
+    await loginAs(fixture.admin.email)
+    assert.strictEqual((await client.issues.getIssueAttachmentDownloadUrl(download)).status, 200)
+    const guest = await addOrganizationMember(fixture.organizationId, "draft-source-guest")
+    assert.strictEqual((await client.issues.shareIssue({ handler: department, issueId: created.data.id, userId: guest.id })).status, 200)
+    await loginAs(guest.email)
+    assert.strictEqual((await client.issues.getIssueAttachmentDownloadUrl(download)).status, 404, "a shared issue's sources stay the department's")
+    await loginAs(fixture.member.email)
 
     const confirmed = await client.creationDrafts.getCreationDraft({ draftId: draft.id })
     assert.strictEqual(confirmed.data.status, "CONFIRMED")
