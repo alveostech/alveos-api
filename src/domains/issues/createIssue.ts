@@ -3,7 +3,7 @@ import { issueListItemSchema } from "./schema"
 import { CHECKLIST_TEXT_SCHEMA, checklistOwnerError, reminderFor } from "./checklist"
 import { FIELD_VALUE_PROPERTIES, listTypeFields, toNewIssueValueRows, type FieldValueInput } from "./fields"
 import { DUE_SCHEMA, LABEL_SCHEMA, PRIORITY_SCHEMA, canUseProject, closedAtFor, findIssueInDepartment, isAssignable, issueAssigneeError, issueProjectError, recordEvents, toListItem } from "./issues"
-import { confirmIssueDraft, deleteConfirmedDraftFiles, findIssueDraftToConfirm } from "$domains/creationDrafts/issueDrafts"
+import { confirmIssueDraft, draftFileToIssueSource, findIssueDraftToConfirm } from "$domains/creationDrafts/issueDrafts"
 import { departmentHandlerSchema, messageSchema } from "$domains/issueStatuses/statuses"
 import { departmentsTable } from "$schemas/DepartmentsTable"
 import { JsonSchemaFastifyInstance } from "$types"
@@ -45,7 +45,7 @@ type CreateIssueInput = {
   projectId?: number | null
   /** The items its checklist starts with, in order; each assignee is one of the department's or the project's people. */
   checklist?: NewChecklistItemInput[]
-  /** The actor's open issue draft in the department, analyzed to fill the form: its file is deleted once the issue exists. */
+  /** The actor's open issue draft in the department, analyzed to fill the form: its file becomes the issue's first source. */
   draftId?: number | null
 }
 
@@ -64,8 +64,8 @@ export const takeIssueNumber = async(departmentId: number) => {
 
 /**
  * Creates an issue in its home department; shared by the route and the MCP tool. With `draftId`, the draft is
- * confirmed with the issue (once: a second try is 409) and its file, which only served to fill in the form,
- * is deleted: the issue has no sources from it. `checklist`: the items it starts with, e.g. read in that file.
+ * confirmed with the issue (once: a second try is 409) and its file then becomes the issue's first source,
+ * reviewed in the background; the issue stays if that step fails. `checklist`: the items it starts with, e.g. read in that file.
  */
 export const createIssue = async({ actorId, departmentId, title, description = "", typeId, priority, statusId, assigneeId = null, due = null, labels = [], requesterName = null, fields = [], projectId = null, checklist = [], draftId = null }: CreateIssueInput) => {
   const [type] = await issueTypesService.list({ where: { id: typeId, departmentId }, limit: 1 })
@@ -152,7 +152,7 @@ export const createIssue = async({ actorId, departmentId, title, description = "
     return fail(409, "The draft was already confirmed")
   }
   if (draftId !== null) {
-    await deleteConfirmedDraftFiles(draftId)
+    await draftFileToIssueSource({ draftId, issueId, departmentId, uploaderId: actorId })
   }
 
   const created = await findIssueInDepartment(departmentId, issueId)
@@ -192,7 +192,7 @@ export default (server: JsonSchemaFastifyInstance) => {
               additionalProperties: false,
             },
           },
-          // from createIssueDraft, once its file is uploaded: the file is deleted once the issue exists
+          // from createIssueDraft, once its file is uploaded: the file becomes the issue's first source
           draftId: { type: ["number", "null"] },
           requesterName: { type: ["string", "null"], maxLength: 255 },
           fields: {

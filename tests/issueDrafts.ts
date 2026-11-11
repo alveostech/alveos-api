@@ -105,7 +105,7 @@ void describe("issue drafts", () => {
     assert.strictEqual((await client.creationDrafts.analyzeIssueDraft({ draftId: draft.id, typeId })).status, 404)
   })
 
-  void it("makes one issue, keeping nothing of the draft's file: no source, no attachment", async() => {
+  void it("makes one issue, whose first source is the draft's file", async() => {
     await loginAs(fixture.member.email)
     const draft = await createDraft()
     assert.strictEqual((await createIssue(draft.id)).status, 400, "a draft without its file")
@@ -115,9 +115,8 @@ void describe("issue drafts", () => {
     assert.strictEqual(created.status, 200)
     const sources = await client.issues.listIssueSources({ handler: { targetIssueId: created.data.id }, issueId: created.data.id })
     assert.strictEqual(sources.status, 200)
-    assert.deepStrictEqual(sources.data, [])
-    assert.deepStrictEqual(await service("issueAttachments").list({ where: { issueId: created.data.id } }), [])
-    assert.deepStrictEqual(await service("creationDraftFiles").list({ where: { draftId: draft.id } }), [])
+    assert.strictEqual(sources.data.length, 1)
+    assert.strictEqual(sources.data[0]?.fileName, "customer-call.pdf")
 
     const confirmed = await client.creationDrafts.getCreationDraft({ draftId: draft.id })
     assert.strictEqual(confirmed.data.status, "CONFIRMED")
