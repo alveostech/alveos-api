@@ -12,7 +12,7 @@ const creationDraftFilesService = service("creationDraftFiles")
 
 // every file is read again with each message: a few documents, not a whole archive
 export const MAX_DRAFT_FILES = 10
-// an issue draft's one file: read to fill in the form, deleted once the issue is created
+// an issue draft's one file: it becomes the issue's first source
 export const MAX_ISSUE_DRAFT_FILES = 1
 
 export const CREATION_DRAFT_FILE_COLUMNS = { id: true, fileName: true, mimeType: true, size: true, status: true, durationSeconds: true, creationTimestamp: true } as const
