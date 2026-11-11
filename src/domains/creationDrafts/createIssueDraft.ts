@@ -34,7 +34,7 @@ export default (server: JsonSchemaFastifyInstance) => {
       operationId: "createIssueDraft",
       summary: "Start filling in a new issue from a file",
       description: "Add its one file with `createCreationDraftFile` and `confirmCreationDraftFileUpload`, then call `analyzeIssueDraft`. "
-        + "Pass the draft's id to `createIssue` as `draftId`: the file becomes the issue's first source.",
+        + "Pass the draft's id to `createIssue` as `draftId`: the file becomes the issue's first source, already processed: it isn't reviewed again.",
       body: {
         type: "object",
         properties: { handler: departmentHandlerSchema },

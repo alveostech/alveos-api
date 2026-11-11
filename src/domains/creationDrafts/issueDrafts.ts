@@ -2,7 +2,6 @@ import { randomUUID } from "crypto"
 import { and, eq } from "drizzle-orm"
 import { creationDraftFilesBucket } from "./files"
 import { attachmentsBucket } from "$domains/issues/conversation"
-import { createIssueSource } from "$domains/issues/createIssueSource"
 import { listTypeFields } from "$domains/issues/fields"
 import { listDepartmentIssueLabels } from "$domains/issues/listDepartmentIssueLabels"
 import { creationDraftsTable } from "$schemas"
@@ -11,6 +10,7 @@ import { AI_USAGE_OPERATION } from "$types/aiUsage"
 import { ASSISTANT_FILE_STATUS } from "$types/assistant"
 import { CREATION_DRAFT_KIND, CREATION_DRAFT_STATUS, type IssueProposal } from "$types/creationDrafts"
 import { CUSTOM_FIELD_KIND, ISSUE_ATTACHMENT_STATUS, ISSUE_PRIORITY } from "$types/issues"
+import { ISSUE_SOURCE_STATUS } from "$types/issueSources"
 import { TRANSCRIPTION_STATUS } from "$types/transcriptions"
 import { fail, ok } from "$utils/actionResult"
 import { db } from "$utils/drizzle/transaction"
@@ -27,6 +27,7 @@ const issueTypesService = service("issueTypes")
 const organizationUsersService = service("organizationUsers")
 const issueAttachmentsService = service("issueAttachments")
 const transcriptionsService = service("transcriptions")
+const issueSourcesService = service("issueSources")
 
 const MAX_PROPOSED_LABELS = 5
 const MAX_PROPOSED_CHECKLIST_ITEMS = 20
@@ -262,11 +263,12 @@ export const confirmIssueDraft = async(draftId: number) => {
 
 /**
  * Once the issue exists: the confirmed draft's file is copied to the issue's attachments and becomes its first
- * source, reviewed in the background as any source. A recording already transcribed keeps its transcription
- * (moved off the draft); one that isn't is transcribed again from its copy. The draft's copy is deleted after.
- * Resolves to `false` when the file couldn't be copied (logged): the issue stays, without its source.
+ * source, already PROCESSED and without a review: the model read it once to fill in the form (checklist included),
+ * so it isn't read again. A recording already transcribed keeps its transcription (moved off the draft).
+ * The draft's copy is deleted after. Resolves to `false` when the file couldn't be copied (logged): the issue
+ * stays, without its source.
  */
-export const draftFileToIssueSource = async({ draftId, issueId, departmentId, uploaderId }: { draftId: number, issueId: number, departmentId: number, uploaderId: number }) => {
+export const draftFileToIssueSource = async({ draftId, issueId, uploaderId }: { draftId: number, issueId: number, uploaderId: number }) => {
   const file = await draftFile(draftId)
   if (!file) {
     return false
@@ -296,13 +298,18 @@ export const draftFileToIssueSource = async({ draftId, issueId, departmentId, up
     // off the draft: deleting the draft would delete it with itself
     await transcriptionsService.update(transcribed.id, { creationDraftId: null })
   }
-  const source = await createIssueSource({ uploaderId, departmentId, issueId, attachmentId: attachment.id })
-  if (source.error) {
-    console.error(`Draft file ${file.id} not made a source of issue ${issueId}: ${source.error.message}`)
-  }
+  // no review: what the model read in it is already in the issue, as the person confirmed it
+  await issueSourcesService.insert({
+    issueId,
+    attachmentId: attachment.id,
+    uploaderId,
+    status: ISSUE_SOURCE_STATUS.PROCESSED,
+    processedById: uploaderId,
+    processedTimestamp: new Date(),
+  })
 
   await creationDraftFilesBucket.bucket.deleteObject(file.s3Key).catch((error: unknown) => {
     console.error(`Draft file ${file.s3Key} not deleted`, error)
   })
-  return source.error === undefined
+  return true
 }

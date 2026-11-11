@@ -45,7 +45,7 @@ type CreateIssueInput = {
   projectId?: number | null
   /** The items its checklist starts with, in order; each assignee is one of the department's or the project's people. */
   checklist?: NewChecklistItemInput[]
-  /** The actor's open issue draft in the department, analyzed to fill the form: its file becomes the issue's first source. */
+  /** The actor's open issue draft in the department, analyzed to fill the form: its file becomes the issue's first source, not reviewed. */
   draftId?: number | null
 }
 
@@ -65,7 +65,7 @@ export const takeIssueNumber = async(departmentId: number) => {
 /**
  * Creates an issue in its home department; shared by the route and the MCP tool. With `draftId`, the draft is
  * confirmed with the issue (once: a second try is 409) and its file then becomes the issue's first source,
- * reviewed in the background; the issue stays if that step fails. `checklist`: the items it starts with, e.g. read in that file.
+ * without a review (the form already holds what the model read in it); the issue stays if that step fails. `checklist`: the items it starts with, e.g. read in that file.
  */
 export const createIssue = async({ actorId, departmentId, title, description = "", typeId, priority, statusId, assigneeId = null, due = null, labels = [], requesterName = null, fields = [], projectId = null, checklist = [], draftId = null }: CreateIssueInput) => {
   const [type] = await issueTypesService.list({ where: { id: typeId, departmentId }, limit: 1 })
@@ -152,7 +152,7 @@ export const createIssue = async({ actorId, departmentId, title, description = "
     return fail(409, "The draft was already confirmed")
   }
   if (draftId !== null) {
-    await draftFileToIssueSource({ draftId, issueId, departmentId, uploaderId: actorId })
+    await draftFileToIssueSource({ draftId, issueId, uploaderId: actorId })
   }
 
   const created = await findIssueInDepartment(departmentId, issueId)
