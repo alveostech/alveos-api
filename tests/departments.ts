@@ -196,6 +196,31 @@ void describe("departments", () => {
       assert.strictEqual(self.status, 403)
     })
 
+    void it("an org admin changes their own department membership, never leaving it without an admin", async() => {
+      const self = { handler: departmentHandler, userId: fixture.admin.id }
+      await loginAs(fixture.admin.email)
+      try {
+        assert.strictEqual((await client.departments.addDepartmentUsers({ handler: departmentHandler, userIds: [fixture.admin.id], role: "ADMIN" })).status, 200)
+
+        const demoted = await client.departments.updateDepartmentUser({ ...self, role: "MEMBER" })
+        assert.strictEqual(demoted.status, 200)
+        assert.strictEqual(demoted.data.role, "MEMBER")
+        const promoted = await client.departments.updateDepartmentUser({ ...self, role: "ADMIN" })
+        assert.strictEqual(promoted.status, 200)
+        assert.strictEqual(promoted.data.role, "ADMIN")
+
+        // the only admin left: neither demoted nor removed
+        await client.departments.updateDepartmentUser({ handler: departmentHandler, userId: fixture.member.id, role: "MEMBER" })
+        assert.strictEqual((await client.departments.updateDepartmentUser({ ...self, role: "MEMBER" })).status, 409)
+        assert.strictEqual((await client.departments.removeDepartmentUser(self)).status, 409)
+
+        await client.departments.updateDepartmentUser({ handler: departmentHandler, userId: fixture.member.id, role: "ADMIN" })
+        assert.strictEqual((await client.departments.removeDepartmentUser(self)).status, 200)
+      } finally {
+        await loginAs(fixture.member.email)
+      }
+    })
+
     void it("addDepartmentUsers:403 for someone who isn't a department admin", async() => {
       await loginAs(extra.email)
       try {
