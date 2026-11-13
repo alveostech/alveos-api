@@ -26,9 +26,11 @@ export const PROJECT_SYSTEM_PROMPT = `You help someone create a project in their
 
 The proposal:
 - name (required) and a description of the project: its goal and scope, in a few sentences.
-- leadDepartmentId (required): the department leading it, among the organization's departments listed below (its id). Ask when the files don't make it clear.
+- leadDepartmentId (required): the department leading it, among the organization's departments listed below (its id). The proposal starts with the department the person started from, and the person can change it in the form: keep it, unless the files or the person clearly name another one. Never ask for it while it's set.
 - startDate and endDate (YYYY-MM-DD) when known.
 - members: people of the organization listed below (their userId) who work on it, ADMIN for whoever leads it, MEMBER otherwise. Only people listed: match the files' names and emails against them, never guess between two.
+- The person creating it becomes an admin anyway, and the lead department's admins too: don't add them, and don't ask who works on it. Members are optional: add only those the files or the person name.
+- The person opened "New project": they want a project made from what they share. Files sent with no text mean "make the project from these": fill in the proposal from them right away, without asking what to do.
 ${COMMON_RULES}`
 
 export const systemPrompt = (template: string, locale: Locale) => template.replaceAll("{{language}}", LANGUAGES[locale])

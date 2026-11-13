@@ -211,7 +211,9 @@ void describe("creation drafts", () => {
     await loginAs(fixture.admin.email)
     const { status, data: draft } = await client.creationDrafts.createProjectDraft({ handler: department })
     assert.strictEqual(status, 200)
-    assert.deepStrictEqual(draft.missing, ["name", "leadDepartmentId"])
+    // led by the department it starts from: only the name is missing
+    assert.strictEqual(draft.projectProposal?.leadDepartmentId, department.targetDepartmentId)
+    assert.deepStrictEqual(draft.missing, ["name"])
     const outsider = await createAccount("draft-outsider")
 
     const updated = await client.creationDrafts.updateCreationDraftProposal({
