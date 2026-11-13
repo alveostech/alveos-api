@@ -123,12 +123,12 @@ export const getIssue = async({ departmentId, issueId, userId }: { departmentId:
       ...ISSUE_WITH,
       creator: { columns: PERSON_COLUMNS },
       events: {
-        columns: { id: true, kind: true, payload: true, sourceId: true, creationTimestamp: true },
+        columns: { id: true, kind: true, payload: true, sourceId: true, origin: true, creationTimestamp: true },
         with: { actor: { columns: PERSON_COLUMNS } },
         orderBy: { creationTimestamp: "asc", id: "asc" },
       },
       messages: {
-        columns: { id: true, body: true, internal: true, sourceId: true, creationTimestamp: true },
+        columns: { id: true, body: true, internal: true, sourceId: true, origin: true, creationTimestamp: true },
         with: MESSAGE_WITH,
         orderBy: { creationTimestamp: "asc", id: "asc" },
       },

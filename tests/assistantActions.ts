@@ -63,6 +63,30 @@ void describe("assistant actions", () => {
     assert.strictEqual(again.status, 409)
   })
 
+  void it("marks what Alvy did on an issue, apart from what the person did by hand", async() => {
+    const action = await proposeIssue(fixture.member.id, "Where it came from")
+    await loginAs(fixture.member.email)
+    const confirmed = await client.assistant.confirmAssistantAction({ handler, actionId: action.id })
+    assert.ok(confirmed.data.outcome?.kind === "issue")
+    const { issueId, key } = confirmed.data.outcome
+    const issueHandler = { targetDepartmentId: departmentId }
+
+    await client.issues.updateIssue({ handler: issueHandler, issueId, priority: "LOW" })
+    const message = await client.issues.postIssueMessage({ handler: issueHandler, issueId, body: "By hand", internal: true })
+    assert.strictEqual(message.data.origin, "UI")
+
+    const proposed = await proposeAction(await as(fixture.member.id), ASSISTANT_ACTION_TYPE.UPDATE_ISSUE, { key, priority: "URGENT" })
+    assert.ok(proposed.data, proposed.error?.message)
+    await client.assistant.confirmAssistantAction({ handler, actionId: proposed.data.id })
+
+    const { data: issue } = await client.issues.getIssue({ handler: issueHandler, issueId })
+    assert.deepStrictEqual(
+      issue.events.map(({ kind, origin }) => [kind, origin]),
+      [["CREATED", "ALVY"], ["PRIORITY_CHANGED", "UI"], ["PRIORITY_CHANGED", "ALVY"]],
+    )
+    assert.deepStrictEqual(issue.messages.map(({ origin }) => origin), ["UI"])
+  })
+
   void it("never does a dismissed action", async() => {
     const action = await proposeIssue(fixture.member.id, "Printer on fire")
 

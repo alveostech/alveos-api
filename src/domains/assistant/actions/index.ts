@@ -1,5 +1,7 @@
 import type { z } from "zod"
+import { withIssueOrigin } from "$domains/issues/originContext"
 import { ASSISTANT_ACTION_STATUS, ASSISTANT_ACTION_TYPE, type AssistantActionEvidence } from "$types/assistant"
+import { ISSUE_ORIGIN } from "$types/issues"
 import { fail, ok } from "$utils/actionResult"
 import { archivedDepartmentError, isAuthorized, isInArchivedDepartment } from "$utils/auth/securityHook"
 import service from "$utils/service"
@@ -96,7 +98,8 @@ export const confirmAction = async(ctx: ActionContext, actionId: number, edits?:
     ? fail(403, NOT_ALLOWED)
     : await isInArchivedDepartment(target)
       ? fail(409, archivedDepartmentError)
-      : await action.execute(ctx, input)
+      // what it writes on an issue is marked as made by Alvy
+      : await withIssueOrigin(ISSUE_ORIGIN.ALVY, () => action.execute(ctx, input))
   if (result.error && edits !== undefined) {
     return result
   }

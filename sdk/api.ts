@@ -713,6 +713,7 @@ export interface IssueEventSchema {
     | "PROJECT_CHANGED";
   payload: Partial<Record<string, any>>;
   sourceId: number | null;
+  origin: "UI" | "ALVY" | "MCP" | "PUBLIC_PAGE" | "EMAIL";
   creationTimestamp: any;
   actor: {
     /**
@@ -762,6 +763,7 @@ export interface IssueMessageSchema {
   body: string;
   internal: boolean;
   sourceId: number | null;
+  origin: "UI" | "ALVY" | "MCP" | "PUBLIC_PAGE" | "EMAIL";
   creationTimestamp: any;
   author: {
     /**
@@ -1321,6 +1323,7 @@ export interface IssueDetailSchema {
       | "PROJECT_CHANGED";
     payload: Partial<Record<string, any>>;
     sourceId: number | null;
+    origin: "UI" | "ALVY" | "MCP" | "PUBLIC_PAGE" | "EMAIL";
     creationTimestamp: any;
     actor: {
       /**
@@ -1350,6 +1353,7 @@ export interface IssueDetailSchema {
     body: string;
     internal: boolean;
     sourceId: number | null;
+    origin: "UI" | "ALVY" | "MCP" | "PUBLIC_PAGE" | "EMAIL";
     creationTimestamp: any;
     author: {
       /**
@@ -2225,6 +2229,7 @@ export interface AssistantActionSchema {
   status: "PROPOSED" | "DONE" | "FAILED" | "DISMISSED";
   preview: {
     department?: string;
+    project?: string | null;
     space?: string;
     issueType?: string;
     key?: string;
@@ -2262,6 +2267,46 @@ export interface AssistantActionSchema {
       }
     | null;
   error: string | null;
+  issue: {
+    departmentId: number;
+    typeId: number;
+    /**
+     * @maxLength 255
+     * @pattern \S
+     */
+    title: string;
+    /** @maxLength 20000 */
+    description: string;
+    priority: "URGENT" | "HIGH" | "MEDIUM" | "LOW";
+    assigneeId: number | null;
+    /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+    due?: string | null;
+    /** @maxItems 20 */
+    labels?: string[];
+    /** @maxLength 255 */
+    requesterName: string | null;
+    projectId: number | null;
+    /** @maxItems 100 */
+    fields?: {
+      fieldId: number;
+      /** @maxLength 2000 */
+      value?: string | null;
+      /** @maxItems 100 */
+      optionIds?: number[];
+    }[];
+    /** @maxItems 50 */
+    checklist?: {
+      /**
+       * @maxLength 1000
+       * @pattern \S
+       */
+      text: string;
+      assigneeId?: number | null;
+      /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+      due?: string | null;
+      reminder?: boolean;
+    }[];
+  } | null;
 }
 
 export interface StaffMemberSchema {
@@ -2415,6 +2460,14 @@ export interface IssueProposalSchema {
     value: string | null;
     optionIds: number[];
   }[];
+  /** @maxItems 50 */
+  checklist?: {
+    /** @maxLength 1000 */
+    text: string;
+    assigneeId: number | null;
+    /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+    due: string | null;
+  }[];
 }
 
 export interface CreationDraftFileSchema {
@@ -2520,6 +2573,14 @@ export interface CreationDraftSchema {
       fieldId: number;
       value: string | null;
       optionIds: number[];
+    }[];
+    /** @maxItems 50 */
+    checklist?: {
+      /** @maxLength 1000 */
+      text: string;
+      assigneeId: number | null;
+      /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+      due: string | null;
     }[];
   } | null;
   missing: string[];
@@ -7005,6 +7066,7 @@ export class Api<
               | "PROJECT_CHANGED";
             payload: Partial<Record<string, any>>;
             sourceId: number | null;
+            origin: "UI" | "ALVY" | "MCP" | "PUBLIC_PAGE" | "EMAIL";
             creationTimestamp: any;
             actor: {
               /**
@@ -7034,6 +7096,7 @@ export class Api<
             body: string;
             internal: boolean;
             sourceId: number | null;
+            origin: "UI" | "ALVY" | "MCP" | "PUBLIC_PAGE" | "EMAIL";
             creationTimestamp: any;
             author: {
               /**
@@ -7271,6 +7334,18 @@ export class Api<
         /** @maxItems 20 */
         labels?: string[];
         projectId?: number | null;
+        /** @maxItems 50 */
+        checklist?: {
+          /**
+           * @maxLength 1000
+           * @pattern \S
+           */
+          text: string;
+          assigneeId?: number | null;
+          /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+          due?: string | null;
+          reminder?: boolean;
+        }[];
         draftId?: number | null;
         /** @maxLength 255 */
         requesterName?: string | null;
@@ -7607,6 +7682,7 @@ export class Api<
           body: string;
           internal: boolean;
           sourceId: number | null;
+          origin: "UI" | "ALVY" | "MCP" | "PUBLIC_PAGE" | "EMAIL";
           creationTimestamp: any;
           author: {
             /**
@@ -13895,6 +13971,7 @@ export class Api<
             status: "PROPOSED" | "DONE" | "FAILED" | "DISMISSED";
             preview: {
               department?: string;
+              project?: null | string;
               space?: string;
               issueType?: string;
               key?: string;
@@ -13932,6 +14009,46 @@ export class Api<
                 }
               | null;
             error: null | string;
+            issue: {
+              departmentId: number;
+              typeId: number;
+              /**
+               * @maxLength 255
+               * @pattern \S
+               */
+              title: string;
+              /** @maxLength 20000 */
+              description: string;
+              priority: "URGENT" | "HIGH" | "MEDIUM" | "LOW";
+              assigneeId: number | null;
+              /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+              due?: string | null;
+              /** @maxItems 20 */
+              labels?: string[];
+              /** @maxLength 255 */
+              requesterName: string | null;
+              projectId: number | null;
+              /** @maxItems 100 */
+              fields?: {
+                fieldId: number;
+                /** @maxLength 2000 */
+                value?: string | null;
+                /** @maxItems 100 */
+                optionIds?: number[];
+              }[];
+              /** @maxItems 50 */
+              checklist?: {
+                /**
+                 * @maxLength 1000
+                 * @pattern \S
+                 */
+                text: string;
+                assigneeId?: number | null;
+                /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+                due?: string | null;
+                reminder?: boolean;
+              }[];
+            } | null;
           }[];
           conversation: {
             id: number;
@@ -14325,7 +14442,7 @@ export class Api<
      *
      * @tags assistant
      * @name ConfirmAssistantAction
-     * @summary Do an action the assistant proposed, as the person is now: their permissions are checked again
+     * @summary Do an action the assistant proposed, as the person is now: their permissions are checked again. A create-issue proposal can be confirmed with the person's edits (`issue`): a refusal then leaves it proposed
      * @request POST:/assistant/actions/confirm
      */
     confirmAssistantAction: (
@@ -14334,6 +14451,46 @@ export class Api<
           targetOrganizationId: number;
         };
         actionId: number;
+        issue?: {
+          departmentId: number;
+          typeId: number;
+          /**
+           * @maxLength 255
+           * @pattern \S
+           */
+          title: string;
+          /** @maxLength 20000 */
+          description: string;
+          priority: "URGENT" | "HIGH" | "MEDIUM" | "LOW";
+          assigneeId: number | null;
+          /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+          due?: string | null;
+          /** @maxItems 20 */
+          labels?: string[];
+          /** @maxLength 255 */
+          requesterName: string | null;
+          projectId: number | null;
+          /** @maxItems 100 */
+          fields?: {
+            fieldId: number;
+            /** @maxLength 2000 */
+            value?: string | null;
+            /** @maxItems 100 */
+            optionIds?: number[];
+          }[];
+          /** @maxItems 50 */
+          checklist?: {
+            /**
+             * @maxLength 1000
+             * @pattern \S
+             */
+            text: string;
+            assigneeId?: number | null;
+            /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+            due?: string | null;
+            reminder?: boolean;
+          }[];
+        };
       },
       params: RequestParams = {},
     ) =>
@@ -14349,6 +14506,7 @@ export class Api<
           status: "PROPOSED" | "DONE" | "FAILED" | "DISMISSED";
           preview: {
             department?: string;
+            project?: null | string;
             space?: string;
             issueType?: string;
             key?: string;
@@ -14386,6 +14544,46 @@ export class Api<
               }
             | null;
           error: null | string;
+          issue: {
+            departmentId: number;
+            typeId: number;
+            /**
+             * @maxLength 255
+             * @pattern \S
+             */
+            title: string;
+            /** @maxLength 20000 */
+            description: string;
+            priority: "URGENT" | "HIGH" | "MEDIUM" | "LOW";
+            assigneeId: number | null;
+            /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+            due?: string | null;
+            /** @maxItems 20 */
+            labels?: string[];
+            /** @maxLength 255 */
+            requesterName: string | null;
+            projectId: number | null;
+            /** @maxItems 100 */
+            fields?: {
+              fieldId: number;
+              /** @maxLength 2000 */
+              value?: string | null;
+              /** @maxItems 100 */
+              optionIds?: number[];
+            }[];
+            /** @maxItems 50 */
+            checklist?: {
+              /**
+               * @maxLength 1000
+               * @pattern \S
+               */
+              text: string;
+              assigneeId?: number | null;
+              /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+              due?: string | null;
+              reminder?: boolean;
+            }[];
+          } | null;
         },
         {
           message: string;
@@ -14428,6 +14626,7 @@ export class Api<
           status: "PROPOSED" | "DONE" | "FAILED" | "DISMISSED";
           preview: {
             department?: string;
+            project?: null | string;
             space?: string;
             issueType?: string;
             key?: string;
@@ -14465,6 +14664,46 @@ export class Api<
               }
             | null;
           error: null | string;
+          issue: {
+            departmentId: number;
+            typeId: number;
+            /**
+             * @maxLength 255
+             * @pattern \S
+             */
+            title: string;
+            /** @maxLength 20000 */
+            description: string;
+            priority: "URGENT" | "HIGH" | "MEDIUM" | "LOW";
+            assigneeId: number | null;
+            /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+            due?: string | null;
+            /** @maxItems 20 */
+            labels?: string[];
+            /** @maxLength 255 */
+            requesterName: string | null;
+            projectId: number | null;
+            /** @maxItems 100 */
+            fields?: {
+              fieldId: number;
+              /** @maxLength 2000 */
+              value?: string | null;
+              /** @maxItems 100 */
+              optionIds?: number[];
+            }[];
+            /** @maxItems 50 */
+            checklist?: {
+              /**
+               * @maxLength 1000
+               * @pattern \S
+               */
+              text: string;
+              assigneeId?: number | null;
+              /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+              due?: string | null;
+              reminder?: boolean;
+            }[];
+          } | null;
         },
         {
           message: string;
@@ -14631,6 +14870,7 @@ export class Api<
               status: "PROPOSED" | "DONE" | "FAILED" | "DISMISSED";
               preview: {
                 department?: string;
+                project?: null | string;
                 space?: string;
                 issueType?: string;
                 key?: string;
@@ -14668,6 +14908,46 @@ export class Api<
                   }
                 | null;
               error: null | string;
+              issue: {
+                departmentId: number;
+                typeId: number;
+                /**
+                 * @maxLength 255
+                 * @pattern \S
+                 */
+                title: string;
+                /** @maxLength 20000 */
+                description: string;
+                priority: "URGENT" | "HIGH" | "MEDIUM" | "LOW";
+                assigneeId: number | null;
+                /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+                due?: string | null;
+                /** @maxItems 20 */
+                labels?: string[];
+                /** @maxLength 255 */
+                requesterName: string | null;
+                projectId: number | null;
+                /** @maxItems 100 */
+                fields?: {
+                  fieldId: number;
+                  /** @maxLength 2000 */
+                  value?: string | null;
+                  /** @maxItems 100 */
+                  optionIds?: number[];
+                }[];
+                /** @maxItems 50 */
+                checklist?: {
+                  /**
+                   * @maxLength 1000
+                   * @pattern \S
+                   */
+                  text: string;
+                  assigneeId?: number | null;
+                  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+                  due?: string | null;
+                  reminder?: boolean;
+                }[];
+              } | null;
             }[];
             /** @format date-time */
             askedAt: string;
@@ -16367,6 +16647,14 @@ export class Api<
               value: null | string;
               optionIds: number[];
             }[];
+            /** @maxItems 50 */
+            checklist?: {
+              /** @maxLength 1000 */
+              text: string;
+              assigneeId: null | number;
+              /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+              due: null | string;
+            }[];
           } | null;
           missing: string[];
           files: {
@@ -16500,6 +16788,14 @@ export class Api<
               value: null | string;
               optionIds: number[];
             }[];
+            /** @maxItems 50 */
+            checklist?: {
+              /** @maxLength 1000 */
+              text: string;
+              assigneeId: null | number;
+              /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+              due: null | string;
+            }[];
           } | null;
           missing: string[];
           files: {
@@ -16632,6 +16928,14 @@ export class Api<
               fieldId: number;
               value: null | string;
               optionIds: number[];
+            }[];
+            /** @maxItems 50 */
+            checklist?: {
+              /** @maxLength 1000 */
+              text: string;
+              assigneeId: null | number;
+              /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+              due: null | string;
             }[];
           } | null;
           missing: string[];
@@ -17029,6 +17333,14 @@ export class Api<
               value: null | string;
               optionIds: number[];
             }[];
+            /** @maxItems 50 */
+            checklist?: {
+              /** @maxLength 1000 */
+              text: string;
+              assigneeId: null | number;
+              /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+              due: null | string;
+            }[];
           } | null;
           missing: string[];
           files: {
@@ -17275,7 +17587,7 @@ export class Api<
       }),
 
     /**
-     * @description Add its one file with `createCreationDraftFile` and `confirmCreationDraftFileUpload`, then call `analyzeIssueDraft`. Pass the draft's id to `createIssue` as `draftId`: the file becomes the issue's first source.
+     * @description Add its one file with `createCreationDraftFile` and `confirmCreationDraftFileUpload`, then call `analyzeIssueDraft`. Pass the draft's id to `createIssue` as `draftId`: the file becomes the issue's first source, already processed: it isn't reviewed again.
      *
      * @tags creationDrafts
      * @name CreateIssueDraft
@@ -17375,6 +17687,14 @@ export class Api<
               value: null | string;
               optionIds: number[];
             }[];
+            /** @maxItems 50 */
+            checklist?: {
+              /** @maxLength 1000 */
+              text: string;
+              assigneeId: null | number;
+              /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+              due: null | string;
+            }[];
           } | null;
           missing: string[];
           files: {
@@ -17443,6 +17763,14 @@ export class Api<
             fieldId: number;
             value: null | string;
             optionIds: number[];
+          }[];
+          /** @maxItems 50 */
+          checklist?: {
+            /** @maxLength 1000 */
+            text: string;
+            assigneeId: null | number;
+            /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+            due: null | string;
           }[];
         },
         | {

@@ -16,6 +16,7 @@ import {
 } from "./issues"
 import { REOPEN_REASON_SCHEMA, canReopenIssue, isReopening, reopenForbiddenError, reopenReasonError } from "./reopen"
 import { slaClockFor } from "./sla"
+import { currentIssueOrigin } from "./originContext"
 import { currentIssueSourceId } from "./sourceContext"
 import { shareCounts } from "./shares"
 import { messageSchema } from "$domains/issueStatuses/statuses"
@@ -120,7 +121,7 @@ export const updateIssue = async({ actorId, departmentId, issueId, statusId, pri
       await recordEvents(issueId, actorId, events)
       if (reopenNote) {
         // why it was reopened, next to the status change in its conversation
-        await issueMessagesService.insert({ issueId, authorId: actorId, body: reopenNote, internal: true, sourceId: currentIssueSourceId() })
+        await issueMessagesService.insert({ issueId, authorId: actorId, body: reopenNote, internal: true, sourceId: currentIssueSourceId(), origin: currentIssueOrigin() })
       }
     })
   }

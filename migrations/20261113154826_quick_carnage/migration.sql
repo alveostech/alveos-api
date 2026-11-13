@@ -1,0 +1,3 @@
+CREATE TYPE "ISSUE_ORIGIN" AS ENUM('UI', 'ALVY', 'MCP', 'PUBLIC_PAGE', 'EMAIL');--> statement-breakpoint
+ALTER TABLE "IssueEvents" ADD COLUMN "origin" "ISSUE_ORIGIN" DEFAULT 'UI'::"ISSUE_ORIGIN" NOT NULL;--> statement-breakpoint
+ALTER TABLE "IssueMessages" ADD COLUMN "origin" "ISSUE_ORIGIN" DEFAULT 'UI'::"ISSUE_ORIGIN" NOT NULL;
