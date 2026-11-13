@@ -149,7 +149,8 @@ export const registerDepartmentsTools = (mcpServer: McpServer, ctx: McpContext) 
   registerSecuredTool(mcpServer, ctx, {
     name: "update_department_user",
     title: "Change a member's department role",
-    description: "Change a member's role in a department. The user can't change their own role. "
+    description: "Change a member's role in a department. The user can't change their own role, unless they're an admin "
+      + "of the organization and the department keeps another admin. "
       + "Requires being an admin of the department or of its organization.",
     scope: OAUTH_SCOPE.DEPARTMENTS_WRITE,
     inputSchema: z.strictObject({ departmentId: departmentIdInput, userId: userIdInput, role: departmentRoleInput }),
@@ -161,7 +162,8 @@ export const registerDepartmentsTools = (mcpServer: McpServer, ctx: McpContext) 
   registerSecuredTool(mcpServer, ctx, {
     name: "remove_department_user",
     title: "Remove a member from a department",
-    description: "Remove a member from a department; they stay in the organization. The user can't remove themselves. "
+    description: "Remove a member from a department; they stay in the organization. The user can't remove themselves, "
+      + "unless they're an admin of the organization and the department keeps another admin. "
       + "Requires being an admin of the department or of its organization.",
     scope: OAUTH_SCOPE.DEPARTMENTS_WRITE,
     inputSchema: z.strictObject({ departmentId: departmentIdInput, userId: userIdInput }),

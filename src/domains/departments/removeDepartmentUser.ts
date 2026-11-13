@@ -3,6 +3,7 @@ import { requireRole } from "$utils/auth/securityHook"
 import { USER_ROLE } from "$types/roles"
 import service from "$utils/service"
 import { fail, ok } from "$utils/actionResult"
+import { ownMembershipChangeError } from "./ownMembership"
 
 const departmentUsersService = service("departmentUsers")
 
@@ -15,18 +16,20 @@ type RemoveDepartmentUserInput = {
 
 /** Removes a member from the department (they stay in the organization); shared by the route and the MCP tool. */
 export const removeDepartmentUser = async({ actorId, departmentId, userId }: RemoveDepartmentUserInput) => {
-  // Same rule as the organization's members: nobody removes themselves,
-  // which also keeps at least one admin in the department.
-  if (userId === actorId) {
-    return fail(403, "You can't remove yourself from the department")
-  }
-
   const [membership] = await departmentUsersService.list({
     where: { departmentId, organizationUser: { userId } },
     limit: 1,
   })
   if (!membership) {
     return fail(404, `User ${userId} is not a member of this department`)
+  }
+
+  // nobody removes themselves, except an org admin (see ownMembershipChangeError)
+  if (userId === actorId) {
+    const refused = await ownMembershipChangeError({ actorId, departmentId, membership, keepsAdminRole: false })
+    if (refused) {
+      return fail(refused.status, refused.status === 403 ? "You can't remove yourself from the department" : refused.message)
+    }
   }
 
   await departmentUsersService.delete(membership.id)
@@ -78,6 +81,7 @@ export default (server: JsonSchemaFastifyInstance) => {
         },
         403: messageSchema,
         404: messageSchema,
+        409: messageSchema,
       },
     },
     handler: async(req, reply) => {

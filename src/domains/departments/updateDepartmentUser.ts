@@ -4,6 +4,7 @@ import { USER_ROLE } from "$types/roles"
 import { DEPARTMENT_USER_ROLE } from "$types/departments"
 import service from "$utils/service"
 import { fail, ok } from "$utils/actionResult"
+import { ownMembershipChangeError } from "./ownMembership"
 
 const departmentUsersService = service("departmentUsers")
 
@@ -17,18 +18,20 @@ type UpdateDepartmentUserInput = {
 
 /** Changes a member's role in the department; shared by the route and the MCP tool. */
 export const updateDepartmentUser = async({ actorId, departmentId, userId, role }: UpdateDepartmentUserInput) => {
-  // Same rule as the organization's members: nobody changes their own membership,
-  // which also keeps at least one admin in the department.
-  if (userId === actorId) {
-    return fail(403, "You can't change your own membership")
-  }
-
   const [membership] = await departmentUsersService.list({
     where: { departmentId, organizationUser: { userId } },
     limit: 1,
   })
   if (!membership) {
     return fail(404, `User ${userId} is not a member of this department`)
+  }
+
+  // nobody changes their own membership, except an org admin (see ownMembershipChangeError)
+  if (userId === actorId) {
+    const refused = await ownMembershipChangeError({ actorId, departmentId, membership, keepsAdminRole: role === DEPARTMENT_USER_ROLE.ADMIN })
+    if (refused) {
+      return fail(refused.status, refused.message)
+    }
   }
 
   await departmentUsersService.update(membership.id, { role })
@@ -82,6 +85,7 @@ export default (server: JsonSchemaFastifyInstance) => {
         },
         403: messageSchema,
         404: messageSchema,
+        409: messageSchema,
       },
     },
     handler: async(req, reply) => {
