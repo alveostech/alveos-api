@@ -53,6 +53,18 @@ export enum ISSUE_CHANNEL {
   EMAIL = "EMAIL",
 }
 
+/** Where a change to an issue (an activity-log line, a message) was made from. */
+export enum ISSUE_ORIGIN {
+  /** By hand, in the app. */
+  UI = "UI",
+  /** An action Alvy proposed and the person confirmed. */
+  ALVY = "ALVY",
+  /** A client of the MCP server, e.g. Claude, acting as the person. */
+  MCP = "MCP",
+  PUBLIC_PAGE = "PUBLIC_PAGE",
+  EMAIL = "EMAIL",
+}
+
 /** Where an issue attachment's upload stands: declared, or its file found in storage. */
 export enum ISSUE_ATTACHMENT_STATUS {
   PENDING = "PENDING",

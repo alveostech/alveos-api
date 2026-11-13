@@ -9,6 +9,7 @@ import { USER_ROLE } from "$types/roles"
 import { requireRole, resolveTargetDepartmentId } from "$utils/auth/securityHook"
 import { fail, ok } from "$utils/actionResult"
 import { transaction } from "$utils/drizzle/transaction"
+import { currentIssueOrigin } from "./originContext"
 import { currentIssueSourceId } from "./sourceContext"
 import service from "$utils/service"
 
@@ -69,7 +70,7 @@ export const postIssueMessage = async({
   }
 
   const messageId = await transaction(async() => {
-    const message = await issueMessagesService.insert({ issueId, authorId, body: body.trim(), internal, sourceId: currentIssueSourceId() })
+    const message = await issueMessagesService.insert({ issueId, authorId, body: body.trim(), internal, sourceId: currentIssueSourceId(), origin: currentIssueOrigin() })
     if (attachmentIdSet.length > 0) {
       await issueAttachmentsService.update(attachmentIdSet, { messageId: message.id })
     }
@@ -82,7 +83,7 @@ export const postIssueMessage = async({
   })
 
   return ok(await issueMessagesService.getOrFail(messageId, {
-    columns: { id: true, body: true, internal: true, sourceId: true, creationTimestamp: true },
+    columns: { id: true, body: true, internal: true, sourceId: true, origin: true, creationTimestamp: true },
     with: MESSAGE_WITH,
   }))
 }

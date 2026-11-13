@@ -2,7 +2,8 @@ import { type AnyPgColumn, index, integer, jsonb, pgEnum, pgTable, serial, times
 import { issueSourcesTable } from "./IssueSourcesTable"
 import { issuesTable } from "./IssuesTable"
 import { usersTable } from "./UsersTable"
-import { ISSUE_EVENT_KIND, type IssueEventPayload } from "$types/issues"
+import { issueOriginEnum } from "./IssueOriginEnum"
+import { ISSUE_EVENT_KIND, ISSUE_ORIGIN, type IssueEventPayload } from "$types/issues"
 
 export const issueEventKindEnum = pgEnum("ISSUE_EVENT_KIND", [
   ISSUE_EVENT_KIND.CREATED,
@@ -31,6 +32,8 @@ export const issueEventsTable = pgTable("IssueEvents", {
   payload: jsonb().$type<IssueEventPayload>().notNull(),
   // the source whose review made the change, once accepted; null for a change made by hand
   sourceId: integer().references((): AnyPgColumn => issueSourcesTable.id, { onDelete: "set null" }),
+  // where the change was made from; lines written before the column existed are UI
+  origin: issueOriginEnum().notNull().default(ISSUE_ORIGIN.UI),
   creationTimestamp: timestamp({ withTimezone: true }).notNull().defaultNow(),
 }, table => [
   index().on(table.issueId, table.creationTimestamp),

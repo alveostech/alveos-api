@@ -6,6 +6,7 @@ import { ISSUE_PRIORITY, ISSUE_STATUS_KIND } from "$types/issues"
 import { PROJECT_STATUS } from "$types/projects"
 import { getProjectRoles } from "$utils/auth/securityHook"
 import { db } from "$utils/drizzle/transaction"
+import { currentIssueOrigin } from "./originContext"
 import { currentIssueSourceId } from "./sourceContext"
 import { SLA_TYPE_COLUMNS, slaOf } from "./sla"
 import service from "$utils/service"
@@ -123,7 +124,8 @@ export const closedAtFor = (kind: ISSUE_STATUS_KIND, current: Date | null) =>
 export const recordEvents = async(issueId: number, actorId: number | null, events: Pick<NewIssueEventSchema, "kind" | "payload">[]) => {
   if (events.length > 0) {
     const sourceId = currentIssueSourceId()
-    await issueEventsService.insert(events.map(event => ({ ...event, issueId, actorId, sourceId })))
+    const origin = currentIssueOrigin()
+    await issueEventsService.insert(events.map(event => ({ ...event, issueId, actorId, sourceId, origin })))
   }
 }
 
